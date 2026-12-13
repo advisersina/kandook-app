@@ -15,8 +15,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '24'
           cache: 'npm'
+
+      - name: Verify Node version
+        run: node -v
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -36,6 +39,9 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
       - name: Build debug APK
         run: cd android && ./gradlew assembleDebug
 
@@ -43,4 +49,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kandook-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
