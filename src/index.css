@@ -1,0 +1,96 @@
+@import '@fontsource-variable/vazirmatn';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+  }
+  body {
+    overscroll-behavior-y: contain;
+    overflow-x: hidden;
+  }
+  body {
+    @apply bg-warm text-ink font-sans;
+    font-weight: 400;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    line-height: 1.45;
+    font-weight: 700;
+  }
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid #155447;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+  input, textarea, select, button {
+    font: inherit;
+  }
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d8d5c9;
+    border-radius: 99px;
+  }
+}
+
+@layer components {
+  .ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-variant-numeric: tabular-nums;
+  }
+  .card {
+    @apply bg-card rounded-card border border-[#E7E3D6] shadow-card;
+  }
+  .field {
+    @apply w-full h-12 px-3 rounded-field bg-card border border-[#DDD8C9] text-ink text-[15px] placeholder:text-muted/70
+           transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none;
+  }
+  .field-area {
+    @apply w-full p-3 rounded-field bg-card border border-[#DDD8C9] text-ink text-[15px] placeholder:text-muted/70 leading-7
+           transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none resize-y;
+  }
+  .label {
+    @apply block text-[13px] font-medium text-ink/80 mb-1.5;
+  }
+  .hint {
+    @apply text-xs text-muted leading-6;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(-100%); }
+}
