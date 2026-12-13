@@ -35,6 +35,12 @@
         </provider>
     </application>
 
+    <!-- The app sends SMS but can still be installed on phones and tablets
+         without a telephony radio. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

@@ -1,1 +1,6 @@
 /freebuff-sites-build/
+
+# Signing material must never be committed
+*.keystore
+*.jks
+android/app/release.keystore

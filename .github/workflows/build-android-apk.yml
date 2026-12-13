@@ -55,8 +55,8 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          yes | "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" > /dev/null 2>&1 || true
+          yes | "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools" \
+            || { sleep 10; yes | "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"; }
 
       - name: Decode keystore from secrets
         env:
@@ -73,6 +73,7 @@ jobs:
           CLEAN_KEY_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
           CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d '\r\n')
           keytool -list -keystore android/app/release.keystore -storepass "$CLEAN_STORE_PASS" > /dev/null
+          keytool -list -keystore android/app/release.keystore -storepass "$CLEAN_STORE_PASS" -alias "$CLEAN_KEY_ALIAS" > /dev/null
           echo "KEYSTORE_PASSWORD=$CLEAN_STORE_PASS" >> $GITHUB_ENV
           echo "KEY_ALIAS=$CLEAN_KEY_ALIAS" >> $GITHUB_ENV
           echo "KEY_PASSWORD=$CLEAN_KEY_PASS" >> $GITHUB_ENV
@@ -84,8 +85,27 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --stacktrace
 
+      # A green build is not proof that the APK is installable. Check the real
+      # file: it must exist, be zip aligned, and carry v1 + v2 + v3 signatures.
+      - name: Verify signed APK
+        run: |
+          set -e
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "Release APK was not produced"; exit 1; }
+          ls -l "$APK"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "Using build-tools: $BUILD_TOOLS"
+          echo "--- zipalign check ---"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          echo "--- apksigner verify ---"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          echo "--- manifest badging ---"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" || true
+          cp "$APK" android/app/build/outputs/apk/release/kandook-release.apk
+
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: kandook-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/kandook-release.apk
+          if-no-files-found: error
