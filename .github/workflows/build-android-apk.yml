@@ -56,46 +56,22 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
-          # Accept the SDK licences. "yes" exits first, so ignore its status and
-          # the "broken pipe" message.
-          ( yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 ) || true
+          # API 37 has no "platforms;android-37" package. It ships as a minor
+          # version, "platforms;android-37.0". AGP 9.4 reads that folder for
+          # compileSdk = 37, so no symlink or rename is needed.
+          install() {
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "$@" \
+              || sudo "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "$@"
+          }
 
-          echo "--- API 36/37 platforms that sdkmanager can see ---"
-          "$SDKMANAGER" --list 2>/dev/null | grep -E "platforms;android-3[67]" | sort -u || true
+          # "yes" exits before sdkmanager reads every line. Ignore that status.
+          ( yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 ) \
+            || ( yes | sudo "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 ) \
+            || true
 
-          # API 37 ships with a minor version: android-37.0, android-37.1,
-          # android-37.2. There is no "platforms;android-37" package, so never
-          # ask for that name. Take the first one that exists.
-          PLATFORM=""
-          for pkg in "platforms;android-37.0" "platforms;android-37.1" "platforms;android-37.2"; do
-            if "$SDKMANAGER" --list 2>/dev/null | grep -qF "$pkg"; then
-              echo "Installing $pkg"
-              "$SDKMANAGER" "$pkg" > /dev/null
-              PLATFORM="${pkg#platforms;}"
-              break
-            fi
-          done
-          if [ -z "$PLATFORM" ]; then
-            echo "ERROR: no API 37 platform is available in the SDK repository."
-            exit 1
-          fi
-
-          # Gradle and the Capacitor modules build with compileSdk = 37, which
-          # AGP looks up as the folder "android-37". Link that name to the real
-          # folder, so every module finds the same platform.
-          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-            ln -s "$ANDROID_HOME/platforms/$PLATFORM" "$ANDROID_HOME/platforms/android-37" 2>/dev/null \
-              || sudo ln -s "$ANDROID_HOME/platforms/$PLATFORM" "$ANDROID_HOME/platforms/android-37"
-          fi
-          ls -l "$ANDROID_HOME/platforms"
-
-          "$SDKMANAGER" "platform-tools" > /dev/null
-          if "$SDKMANAGER" --list 2>/dev/null | grep -qF "build-tools;37.0.0"; then
-            "$SDKMANAGER" "build-tools;37.0.0" > /dev/null
-          else
-            echo "build-tools;37.0.0 is not listed; Gradle will use its default."
-          fi
-          echo "SDK ready: platform $PLATFORM"
+          install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+          ls "$ANDROID_HOME/platforms"
+          echo "SDK ready"
 
       - name: Decode keystore from secrets
         env:

@@ -4,3 +4,9 @@
 *.keystore
 *.jks
 android/app/release.keystore
+/.tools/
+android/local.properties
+node_modules/
+*.apk
+android/app/build/
+android/.gradle/

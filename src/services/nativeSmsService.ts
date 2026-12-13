@@ -31,7 +31,7 @@ export async function requestSmsPermissions(): Promise<boolean> {
   if (!isNative()) return true;
   try {
     const res = await SmsSender.requestPermissions();
-    return res?.sms === 'granted' || res?.sms === 'prompt-with-rationale' ? true : (res?.sms === 'granted');
+    return res?.sms === 'granted';
   } catch {
     return false;
   }
