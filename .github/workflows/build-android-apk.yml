@@ -12,10 +12,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node 24
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          check-latest: true
           cache: 'npm'
 
       - name: Verify Node version
@@ -30,11 +31,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Diagnose toolchain
+        run: |
+          which node && node -v
+          which npm && npm -v
+          ./node_modules/.bin/cap --version
+
       - name: Build web bundle
         run: npm run build
 
       - name: Sync Capacitor Android
-        run: npx cap sync android
+        run: ./node_modules/.bin/cap sync android
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
