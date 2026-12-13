@@ -173,7 +173,7 @@ public class SmsSenderPlugin extends Plugin {
     }
 
     @PermissionCallback
-    private void checkPermissions(PluginCall call) {
+    public void onPermissionResult(PluginCall call) {
         // default resolution handled by base; just resolve
         call.resolve();
     }
