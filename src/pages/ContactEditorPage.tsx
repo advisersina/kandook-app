@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowRight, MessageSquareText, Plus, Star, Trash2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
@@ -16,7 +16,8 @@ import {
   useToast,
 } from '../components/ui';
 import { CONSENT_LABELS, SOURCE_LABELS } from '../components/status';
-import { formatJalali, isoNow, isValidMobile, normalizePhone, uid } from '../lib/format';
+import { formatJalali, formatPhone, isoNow, isValidMobile, normalizePhone, uid } from '../lib/format';
+import { contactGroupIds } from '../lib/inboxClassifier';
 import type { Contact, ConsentStatus } from '../lib/types';
 
 const empty: Contact = {
@@ -27,6 +28,10 @@ const empty: Contact = {
   city: '',
   business: '',
   groupId: null,
+  groupIds: [],
+  tags: [],
+  favorite: false,
+  customFields: [],
   createdAt: '',
   source: 'manual',
   consent: 'pending',
@@ -39,10 +44,22 @@ const empty: Contact = {
 export default function ContactEditorPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { contacts, groups, saveContact, deleteContacts, log } = useApp();
+  const { contacts, groups, conversations, saveContact, deleteContacts, log } = useApp();
   const { notify } = useToast();
   const existing = contacts.find((c) => c.id === id);
-  const [form, setForm] = useState<Contact>(existing ?? { ...empty, createdAt: isoNow() });
+  const [form, setForm] = useState<Contact>(() => {
+    if (!existing) return { ...empty, createdAt: isoNow() };
+    return {
+      ...empty,
+      ...existing,
+      groupIds: contactGroupIds(existing),
+      tags: existing.tags ?? [],
+      favorite: Boolean(existing.favorite),
+      customFields: existing.customFields ?? [],
+    };
+  });
+  const [tagsText, setTagsText] = useState((existing?.tags ?? []).join('، '));
+  const [newField, setNewField] = useState({ label: '', value: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -52,7 +69,23 @@ export default function ContactEditorPage() {
     return contacts.find((c) => c.id !== form.id && normalizePhone(c.phone) === normalized);
   }, [contacts, form.phone, form.id]);
 
+  const history = useMemo(() => {
+    const phone = normalizePhone(form.phone);
+    if (!phone) return [];
+    return conversations
+      .filter((c) => normalizePhone(c.phone) === phone)
+      .flatMap((c) => c.messages.map((m) => ({ ...m, conversationId: c.id })))
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+      .slice(0, 8);
+  }, [conversations, form.phone]);
+
   const update = (patch: Partial<Contact>) => setForm((f) => ({ ...f, ...patch }));
+
+  const toggleGroup = (groupId: string) => {
+    const current = form.groupIds ?? [];
+    const next = current.includes(groupId) ? current.filter((g) => g !== groupId) : [...current, groupId];
+    update({ groupIds: next, groupId: next[0] ?? null });
+  };
 
   const save = () => {
     const next: Record<string, string> = {};
@@ -62,12 +95,19 @@ export default function ContactEditorPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    const groupIds = [...new Set([...(form.groupId ? [form.groupId] : []), ...(form.groupIds ?? [])])];
+    const tags = [...new Set(tagsText.split(/[،,]+/).map((t) => t.trim()).filter(Boolean))];
     const contact: Contact = {
       ...form,
       id: form.id || uid('ct'),
       phone: normalizePhone(form.phone)!,
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
+      groupId: groupIds[0] ?? null,
+      groupIds,
+      tags,
+      favorite: Boolean(form.favorite),
+      customFields: (form.customFields ?? []).filter((f) => f.label.trim() && f.value.trim()),
       createdAt: form.createdAt || isoNow(),
       consentDate: form.consent === 'granted' ? form.consentDate ?? isoNow() : null,
       unsubscribedAt: form.unsubscribed ? form.unsubscribedAt ?? isoNow() : null,
@@ -89,16 +129,30 @@ export default function ContactEditorPage() {
       </Link>
 
       <Card className="p-4 sm:p-5">
-        <h1 className="text-[17px] font-bold">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
-        <p className="mt-1 text-[12px] text-muted">
-          {existing ? 'اطلاعات این مخاطب در حافظه محلی به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-[17px] font-bold">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
+            <p className="mt-1 text-[12px] text-muted">
+              {existing ? 'پرونده مخاطب فقط در حافظه محلی این دستگاه به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => update({ favorite: !form.favorite })}
+            aria-label="مخاطب موردعلاقه"
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-[13px] border transition ${
+              form.favorite ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted hover:border-evergreen/40'
+            }`}
+          >
+            <Star size={19} className={form.favorite ? 'fill-gold' : ''} />
+          </button>
+        </div>
 
         {duplicate && (
           <div className="mt-3">
             <Callout tone="warning" title="شماره تکراری">
-              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. برای جلوگیری از ارسال دوباره، پرونده
-              تکراری نسازید.
+              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. مکدان پرونده‌ها را خودکار ادغام نمی‌کند؛ برای جلوگیری از ارسال دوباره، پرونده تکراری نسازید.
+              <Link to={`/contacts/${duplicate.id}`} className="mr-1 font-medium text-evergreen underline">مشاهده پرونده موجود</Link>
             </Callout>
           </div>
         )}
@@ -126,17 +180,76 @@ export default function ContactEditorPage() {
           <Field label="کسب‌وکار / حوزه فعالیت">
             <Input value={form.business} onChange={(e) => update({ business: e.target.value })} placeholder="مثلاً فروشگاه پوشاک" />
           </Field>
-          <Field label="گروه مخاطب">
-            <Select value={form.groupId ?? ''} onChange={(e) => update({ groupId: e.target.value || null })}>
-              <option value="">بدون گروه</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </Select>
+          <Field label="برچسب‌ها" hint="چند برچسب را با کاما جدا کنید: VIP، تهران، پیگیری">
+            <Input value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="VIP، تهران" />
           </Field>
         </div>
 
-        <div className="mt-1 rounded-[13px] border border-[#EDE9DC] bg-warm/50 p-3.5">
+        <div className="mb-4">
+          <p className="label">گروه‌های مخاطب</p>
+          <p className="hint mb-2">یک مخاطب می‌تواند در چند گروه باشد.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {groups.map((g) => {
+              const active = (form.groupIds ?? []).includes(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => toggleGroup(g.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition ${
+                    active ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75 hover:border-evergreen/40'
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: active ? '#EAD28A' : g.color }} />
+                  {g.name}
+                </button>
+              );
+            })}
+            {groups.length === 0 && <span className="text-[11px] text-muted">هنوز گروهی نساخته‌اید. از صفحه مخاطبان گروه بسازید.</span>}
+          </div>
+        </div>
+
+        <div className="mb-4 rounded-[13px] border border-line bg-warm/50 p-3.5">
+          <p className="mb-2 text-[12.5px] font-semibold">اطلاعات تکمیلی</p>
+          {(form.customFields ?? []).length > 0 && (
+            <div className="mb-2 space-y-1.5">
+              {(form.customFields ?? []).map((field, index) => (
+                <div key={`${field.label}-${index}`} className="flex items-center gap-2 rounded-[10px] border border-line bg-card px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10.5px] text-muted">{field.label}</p>
+                    <p className="truncate text-[12px]">{field.value}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="حذف فیلد"
+                    onClick={() => update({ customFields: (form.customFields ?? []).filter((_, i) => i !== index) })}
+                    className="text-muted hover:text-error"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+            <Input value={newField.label} onChange={(e) => setNewField((s) => ({ ...s, label: e.target.value }))} placeholder="عنوان فیلد" className="!h-10 !text-[12px]" />
+            <Input value={newField.value} onChange={(e) => setNewField((s) => ({ ...s, value: e.target.value }))} placeholder="مقدار" className="!h-10 !text-[12px]" />
+            <Button
+              size="sm"
+              variant="outline"
+              icon={<Plus size={14} />}
+              disabled={!newField.label.trim() || !newField.value.trim()}
+              onClick={() => {
+                update({ customFields: [...(form.customFields ?? []), { label: newField.label.trim(), value: newField.value.trim() }] });
+                setNewField({ label: '', value: '' });
+              }}
+            >
+              افزودن
+            </Button>
+          </div>
+        </div>
+
+        <div className="mb-4 rounded-[13px] border border-line bg-warm/50 p-3.5">
           <p className="mb-2 text-[12.5px] font-semibold">رضایت و لغو عضویت</p>
           <div className="grid gap-x-3 sm:grid-cols-2">
             <Field label="وضعیت رضایت تبلیغاتی" hint="بدون رضایت معتبر، مخاطب در کمپین تبلیغاتی انتخاب نمی‌شود.">
@@ -147,7 +260,7 @@ export default function ContactEditorPage() {
               </Select>
             </Field>
             <Field label="تاریخ رضایت" hint={form.consentDate ? formatJalali(form.consentDate) : 'ثبت نشده'}>
-              <div className="flex h-12 items-center rounded-field border border-[#DDD8C9] bg-card px-3">
+              <div className="flex h-12 items-center rounded-field border border-line bg-card px-3">
                 <Badge tone={CONSENT_LABELS[form.consent].tone}>{CONSENT_LABELS[form.consent].label}</Badge>
                 <button
                   className="mr-auto text-[11px] text-evergreen"
@@ -160,12 +273,12 @@ export default function ContactEditorPage() {
             </Field>
           </div>
 
-          <div className="mt-1 border-t border-[#EAE6D9] pt-2">
+          <div className="mt-1 border-t border-line pt-2">
             <Switch
               checked={form.unsubscribed}
               onChange={(v) => update({ unsubscribed: v, unsubscribedAt: v ? isoNow() : null })}
               label="در فهرست عدم ارسال (لغو عضویت)"
-              description="مخاطب لغو عضویت‌شده در هیچ کمپینی قابل انتخاب نیست."
+              description="مخاطب در فهرست سراسری عدم ارسال قرار می‌گیرد و در هیچ کمپینی قابل انتخاب نیست."
             />
             {form.unsubscribed && form.unsubscribedAt && (
               <p className="mt-1 text-[11px] text-muted">تاریخ لغو عضویت: {formatJalali(form.unsubscribedAt)}</p>
@@ -180,9 +293,10 @@ export default function ContactEditorPage() {
         </div>
 
         {existing && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-muted">
             <Badge tone="neutral">منبع: {SOURCE_LABELS[existing.source]}</Badge>
             <span>تاریخ ثبت: {formatJalali(existing.createdAt)}</span>
+            <span className="ltr">{formatPhone(existing.phone)}</span>
           </div>
         )}
 
@@ -196,6 +310,33 @@ export default function ContactEditorPage() {
           )}
         </div>
       </Card>
+
+      {existing && (
+        <Card className="mt-3 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+              <MessageSquareText size={15} className="text-evergreen" /> تاریخچه پیامک این مخاطب
+            </p>
+            <Badge tone="neutral">{history.length.toLocaleString('fa-IR')} پیام</Badge>
+          </div>
+          {history.length === 0 ? (
+            <p className="mt-2 text-[11.5px] leading-6 text-muted">پیامی با این شماره در صندوق محلی ثبت نشده است.</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {history.map((m) => (
+                <li key={`${m.conversationId}-${m.id}`} className="rounded-[11px] border border-line bg-warm/40 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
+                    <span>{m.direction === 'in' ? 'دریافتی' : 'ارسالی'} • {m.status === 'delivered' ? 'تحویل تأییدشده' : m.status === 'failed' ? 'ناموفق' : m.status === 'received' ? 'دریافت‌شده' : 'در حال ارسال'}</span>
+                    <span className="ltr">{formatJalali(m.at, true)}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[11.5px] leading-6 text-ink/80">{m.body}</p>
+                  <Link to={`/inbox/${m.conversationId}`} className="mt-1 inline-block text-[10.5px] text-evergreen hover:underline">مشاهده گفتگو</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <ConfirmDialog
         open={confirmDelete}

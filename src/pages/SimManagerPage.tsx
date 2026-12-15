@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Callout, Card, PageHeader, Select, useToast } from '../components/ui';
+import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, useToast } from '../components/ui';
 import { digitsFa, formatJalali } from '../lib/format';
+import { dayKey } from '../lib/jalali';
 import { evaluatePolicy, findPolicy } from '../lib/campaign';
+import { defaultQuotaParts, simQuotaParts, usedPartsToday } from '../lib/campaignEngine';
 import { isNativeApp } from '../services/smsGateway';
 import type { LineType, Operator, Sim } from '../lib/types';
 
 export default function SimManagerPage() {
-  const { sims, selectSim, updateSim, syncSims, campaigns, policies } = useApp();
+  const { sims, selectSim, updateSim, syncSims, campaigns, quotaLedger } = useApp();
   const { notify } = useToast();
   const [syncing, setSyncing] = useState(false);
 
@@ -25,7 +27,7 @@ export default function SimManagerPage() {
     <div className="animate-fade">
       <PageHeader
         title="مدیریت سیم‌کارت"
-        subtitle="سیم‌کارت‌های واقعی گوشی و خط پیش‌فرض ارسال"
+        subtitle="سیم‌کارت‌های دستگاه، خط پیش‌فرض و سهم روزانه بخش‌های پیامک"
         actions={
           <div className="flex items-center gap-1.5">
             <Button size="sm" variant="outline" icon={<RefreshCw size={15} />} loading={syncing} onClick={() => void sync()}>
@@ -39,14 +41,14 @@ export default function SimManagerPage() {
       />
 
       <Callout tone="info" title="سیم‌کارت‌ها از دستگاه خوانده می‌شوند">
-        کندوک اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
-        خودتان بررسی کنید؛ اندروید همیشه آن‌ها را درست گزارش نمی‌کند.
+        مکدان اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
+        خودتان بررسی کنید؛ اندروید همیشه آن‌ها را درست گزارش نمی‌کند. سهم روزانه بخش‌های پیامک یک تخمین قابل ویرایش است، نه سقف تأییدشده اپراتور.
       </Callout>
 
       {!isNativeApp() && (
         <div className="mt-3">
           <Callout tone="warning" title="ارسال پیامک در مرورگر ممکن نیست">
-            برای خواندن سیم‌کارت و ارسال پیامک، برنامه اندروید کندوک را روی گوشی باز کنید.
+            برای خواندن سیم‌کارت و ارسال پیامک، برنامه اندروید مکدان را روی گوشی باز کنید.
           </Callout>
         </div>
       )}
@@ -67,6 +69,9 @@ export default function SimManagerPage() {
         {sims.map((sim) => {
           const policy = findPolicy(sim);
           const gate = evaluatePolicy(policy, 0);
+          const quota = simQuotaParts(sim);
+          const usedParts = usedPartsToday(quotaLedger, sim.id, dayKey(new Date()));
+          const defaultQuota = defaultQuotaParts(sim.operator, sim.lineType);
           const assignment = campaigns.find(
             (c) => c.simId === sim.id && ['scheduled', 'running', 'paused'].includes(c.status),
           );
@@ -115,6 +120,39 @@ export default function SimManagerPage() {
                     <option value="اعتباری">اعتباری</option>
                   </Select>
                 </label>
+              </div>
+
+              <div className="mt-3 rounded-[12px] border border-[#EDE9DC] bg-warm/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11.5px] font-medium">سهم روزانه بخش‌های پیامک</p>
+                    <p className="mt-0.5 text-[10px] leading-5 text-muted">
+                      امروز {digitsFa(usedParts)} بخش مصرف شده • باقی‌مانده {digitsFa(Math.max(0, quota - usedParts))} بخش
+                    </p>
+                  </div>
+                  <Badge tone={usedParts >= quota ? 'error' : 'success'}>
+                    {digitsFa(quota)} بخش / روز
+                  </Badge>
+                </div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <Field label="سهم قابل ویرایش (بخش پیامک در روز)" className="!mb-0" hint={`پیش‌فرض این نوع خط: ${digitsFa(defaultQuota)} بخش. این عدد سقف تأییدشده اپراتور نیست.`}>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={quota}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        updateSim({ ...sim, dailyQuotaParts: Number.isFinite(value) && value > 0 ? Math.floor(value) : null });
+                      }}
+                      className="ltr text-left"
+                    />
+                  </Field>
+                  {sim.dailyQuotaParts != null && (
+                    <Button size="sm" variant="outline" onClick={() => updateSim({ ...sim, dailyQuotaParts: null })}>
+                      بازگشت به پیش‌فرض
+                    </Button>
+                  )}
+                </div>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px] sm:grid-cols-3">
@@ -169,8 +207,9 @@ export default function SimManagerPage() {
         <ul className="mt-2 space-y-1.5 text-[11.5px] leading-6 text-muted">
           <li>• هر پیام با شناسه اشتراک همان سیم‌کارت ارسال می‌شود.</li>
           <li>• ارسال فقط در بازه مجاز هر روز انجام می‌شود.</li>
-          <li>• سقف روزانه از قاعده اپراتور خوانده می‌شود و قابل ویرایش نیست.</li>
-          <li>• وضعیت «تحویل تأییدشده» را گوشی و اپراتور گزارش می‌دهند؛ اگر گزارش نشود، پیام در وضعیت ارسال‌شده می‌ماند.</li>
+          <li>• سقف قاعده اپراتور از قاعده محلی خوانده می‌شود و قابل ویرایش نیست؛ سهم بخش‌های پیامک را کاربر تعیین می‌کند.</li>
+          <li>• وضعیت «تحویل تأییدشده» را گوشی و اپراتور گزارش می‌دهند؛ اگر گزارش نشود، پیام در وضعیت ارسال‌شده یا در انتظار تحویل می‌ماند.</li>
+          <li>• در اندروید پیش از ۱۲ فقط ارسال با سیم‌کارت پیش‌فرض پیامک پشتیبانی می‌شود؛ مکدان سیم‌کارت دیگری را بی‌صدا جایگزین نمی‌کند.</li>
         </ul>
       </Card>
     </div>

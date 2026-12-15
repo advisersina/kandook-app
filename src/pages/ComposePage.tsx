@@ -15,6 +15,7 @@ import {
 } from '../components/ui';
 import { normalizePhone, smsEstimate } from '../lib/format';
 import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
+import { isNativeApp } from '../services/smsGateway';
 
 export default function ComposePage() {
   const navigate = useNavigate();
@@ -49,6 +50,10 @@ export default function ComposePage() {
       setError('متن پیام را وارد کنید.');
       return;
     }
+    if (!isNativeApp()) {
+      setError('ارسال واقعی پیامک فقط در برنامه اندروید ممکن است. در مرورگر می‌توانید مخاطب و متن را آماده کنید.');
+      return;
+    }
     if (!isWithinSendWindow(new Date())) {
       setError(`ارسال پیام فقط از ساعت ${SEND_WINDOW_LABEL} مجاز است.`);
       return;
@@ -67,7 +72,7 @@ export default function ComposePage() {
     if (messageId) updateMessageStatus(conv.id, messageId, result.ok ? 'submitted' : 'failed');
     setSending(false);
     if (result.ok) {
-      notify('پیامک ارسال شد.', 'success');
+      notify('پیامک برای ارسال ثبت شد؛ تحویل تأییدشده نیست.', 'success');
     } else {
       notify(result.error ?? 'ارسال پیامک ناموفق بود.', 'error');
     }
@@ -82,7 +87,14 @@ export default function ComposePage() {
 
       <Card className="p-4 sm:p-5">
         <h1 className="text-[17px] font-bold">نوشتن پیام جدید</h1>
-        <p className="mt-1 text-[12px] text-muted">یک پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود.</p>
+        <p className="mt-1 text-[12px] leading-6 text-muted">یک پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود. پیام‌های شخصی در صف جدا و به‌ترتیب ارسال می‌شوند.</p>
+        {!isNativeApp() && (
+          <div className="mt-3">
+            <Callout tone="warning" title="حالت مرورگر">
+              ارسال واقعی پیامک فقط در برنامه اندروید ممکن است. در مرورگر می‌توانید مخاطب و متن را آماده کنید، اما پیام ارسال نمی‌شود.
+            </Callout>
+          </div>
+        )}
 
         <div className="mt-4">
           <Field label="گیرنده" required error={error} hint="شماره موبایل ایران با قالب 09xxxxxxxxx">
@@ -105,7 +117,7 @@ export default function ComposePage() {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="جستجوی مخاطب در دفترچه کندوک…"
+                placeholder="جستجوی مخاطب در دفترچه مکدان…"
                 className="!h-10 !bg-card pr-9 text-[12.5px]"
               />
             </div>

@@ -26,7 +26,7 @@ function showDiagnostic(err: unknown): void {
     err instanceof Error
       ? `${err.name}: ${err.message}\n${err.stack ?? ''}`
       : String(err);
-  rootEl.innerHTML = `<div dir="rtl" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;color:#155447;text-align:center;"><div style="max-width:460px;width:100%;"><p style="font-size:17px;font-weight:700;color:#0f766e;">کندوک</p><p style="margin-top:8px;font-size:14px;">خطا در بارگذاری اپلیکیشن</p><pre style="margin-top:12px;font-size:11px;white-space:pre-wrap;word-break:break-word;text-align:left;direction:ltr;background:#f3f1e8;padding:12px;border-radius:8px;max-height:240px;overflow:auto;">${escapeHtml(message)}</pre><p style="margin-top:12px;font-size:12px;color:#6b6b6b;">مرورگر را ببندید و دوباره باز کنید.</p></div></div>`;
+  rootEl.innerHTML = `<div dir="rtl" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;color:#155447;text-align:center;"><div style="max-width:460px;width:100%;"><p style="font-size:17px;font-weight:700;color:#004D40;">مکدان</p><p style="margin-top:8px;font-size:14px;">خطا در بارگذاری اپلیکیشن</p><pre style="margin-top:12px;font-size:11px;white-space:pre-wrap;word-break:break-word;text-align:left;direction:ltr;background:#f3f1e8;padding:12px;border-radius:8px;max-height:240px;overflow:auto;">${escapeHtml(message)}</pre><p style="margin-top:12px;font-size:12px;color:#6b6b6b;">مرورگر را ببندید و دوباره باز کنید.</p></div></div>`;
 }
 
 window.addEventListener('error', (event) => {

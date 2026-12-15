@@ -21,6 +21,7 @@ import SimManagerPage from './pages/SimManagerPage';
 import CompliancePage from './pages/CompliancePage';
 import SettingsPage from './pages/SettingsPage';
 import PrivacyPage from './pages/PrivacyPage';
+import ArchivePage from './pages/ArchivePage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function LoadingShell() {
@@ -30,7 +31,7 @@ function LoadingShell() {
       <Skeleton className="h-32 w-full" />
       <Skeleton className="h-24 w-full" />
       <Skeleton className="h-24 w-full" />
-      <p className="pt-2 text-center text-xs text-muted">در حال آماده‌سازی داده محلی کندوک…</p>
+      <p className="pt-2 text-center text-xs text-muted">در حال آماده‌سازی داده محلی مکدان…</p>
     </div>
   );
 }
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="inbox/new" element={<ComposePage />} />
         <Route path="inbox/:id" element={<ConversationPage />} />
         <Route path="outbox" element={<OutboxPage />} />
+        <Route path="archive" element={<ArchivePage />} />
         <Route path="contacts" element={<ContactsPage />} />
         <Route path="contacts/import" element={<ImportContactsPage />} />
         <Route path="contacts/new" element={<ContactEditorPage />} />

@@ -1,5 +1,5 @@
 import { Badge } from './ui';
-import type { CampaignStatus, InboxCategory, MessageStatus, PolicyStatus } from '../lib/types';
+import type { CampaignStatus, InboxBucket, InboxCategory, MessageStatus, PolicyStatus } from '../lib/types';
 
 export const MESSAGE_STATUS: Record<MessageStatus, { label: string; tone: 'neutral' | 'warning' | 'info' | 'success' | 'error' }> = {
   received: { label: 'دریافت‌شده', tone: 'neutral' },
@@ -33,12 +33,19 @@ export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
+/** Legacy labels kept for old records and pages that still read Conversation.category. */
 export const CATEGORY_LABELS: Record<InboxCategory, string> = {
   personal: 'شخصی',
   campaign: 'کمپین',
   sent: 'ارسالی',
   uncategorized: 'دسته‌بندی‌نشده',
 };
+
+export function bucketTone(bucket: InboxBucket): 'success' | 'info' | 'gold' {
+  if (bucket === 'personal') return 'success';
+  if (bucket === 'organizational') return 'info';
+  return 'gold';
+}
 
 export function PolicyStatusBadge({ status }: { status: PolicyStatus }) {
   const map = {

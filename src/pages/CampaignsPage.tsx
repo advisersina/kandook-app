@@ -16,7 +16,7 @@ const TABS = [
 ];
 
 export default function CampaignsPage() {
-  const { campaigns, contacts, sims, policies } = useApp();
+  const { campaigns, contacts, sims, suppression } = useApp();
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
 
@@ -46,9 +46,14 @@ export default function CampaignsPage() {
         title="کمپین‌ها"
         subtitle="ساخت مرحله‌ای، بازبینی، تأیید نهایی و صف ارسال"
         actions={
-          <Link to="/campaigns/new">
-            <Button size="sm" icon={<Plus size={16} />}>کمپین جدید</Button>
-          </Link>
+          <>
+            <Link to="/archive" className="hidden sm:block">
+              <Button size="sm" variant="outline">بایگانی ناموفق</Button>
+            </Link>
+            <Link to="/campaigns/new">
+              <Button size="sm" icon={<Plus size={16} />}>کمپین جدید</Button>
+            </Link>
+          </>
         }
       />
 
@@ -74,7 +79,7 @@ export default function CampaignsPage() {
         ) : (
           list.map((c) => {
             const sim = sims.find((s) => s.id === c.simId) ?? null;
-            const analysis = buildAudience(c, contacts);
+            const analysis = buildAudience(c, contacts, suppression);
             const gate = evaluatePolicy(findPolicy(sim), analysis.eligible.length);
             return (
               <Link key={c.id} to={`/campaigns/${c.id}`} className="block">
@@ -101,7 +106,7 @@ export default function CampaignsPage() {
                   {(c.status === 'running' || c.status === 'paused' || c.status === 'completed') && (
                     <div className="mt-3">
                       <div className="mb-1 flex items-center justify-between text-[10.5px] text-muted">
-                        <span>پیشرفت شبیه‌سازی</span>
+                        <span>پیشرفت صف</span>
                         <span className="ltr">
                           {digitsFa(c.stats.sent + c.stats.failed)} / {digitsFa(c.stats.eligible)}
                         </span>

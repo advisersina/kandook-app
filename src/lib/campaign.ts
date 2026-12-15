@@ -1,9 +1,10 @@
-import type { Campaign, CampaignAudience, Contact, Conversation, PolicyRule, Sim } from './types';
+import type { Campaign, CampaignAudience, Contact, Conversation, PolicyRule, Sim, SuppressionEntry } from './types';
 import { digitsEn, isoDaysFromNow, normalizePhone, uid } from './format';
 import { clampToSendWindow, isWithinSendWindow, OPERATOR_RULES } from './operatorRules';
 
 export interface AudienceEntry {
   phone: string;
+  originalPhone: string;
   name: string;
   contactId: string | null;
   source: 'contacts' | 'group' | 'manual' | 'file';
@@ -11,17 +12,24 @@ export interface AudienceEntry {
   duplicate: boolean;
   unsubscribed: boolean;
   noConsent: boolean;
+  suppressed: boolean;
+  consentReview: boolean;
+  fileRow: number | null;
   reason: string;
 }
 
 export interface AudienceAnalysis {
   entries: AudienceEntry[];
   totalRaw: number;
+  sourceTotal: number;
+  rangeExcluded: number;
   eligible: AudienceEntry[];
   duplicates: AudienceEntry[];
   invalid: AudienceEntry[];
   unsubscribed: AudienceEntry[];
   noConsent: AudienceEntry[];
+  suppressed: AudienceEntry[];
+  consentReview: number;
 }
 
 const emptyAudience = (): CampaignAudience => ({
@@ -33,22 +41,52 @@ const emptyAudience = (): CampaignAudience => ({
   requireConsent: true,
 });
 
-export function buildAudience(campaign: Campaign, contacts: Contact[]): AudienceAnalysis {
+export function buildAudience(
+  campaign: Campaign,
+  contacts: Contact[],
+  suppressions: SuppressionEntry[] = [],
+): AudienceAnalysis {
   const byId = new Map(contacts.map((c) => [c.id, c]));
+  const suppressedPhones = new Set(
+    suppressions.map((s) => normalizePhone(s.phoneNormalized) ?? s.phoneNormalized).filter(Boolean),
+  );
   const seen = new Set<string>();
   const entries: AudienceEntry[] = [];
   const aud = campaign.audience;
 
-  const add = (phoneRaw: string, base: Omit<AudienceEntry, 'phone' | 'valid' | 'duplicate' | 'unsubscribed' | 'noConsent' | 'reason'>) => {
+  const start = aud.rangeStart != null && Number.isFinite(aud.rangeStart) ? Math.max(1, Math.floor(aud.rangeStart)) : null;
+  const end = aud.rangeEnd != null && Number.isFinite(aud.rangeEnd) ? Math.max(1, Math.floor(aud.rangeEnd)) : null;
+  const fileRows = aud.fileNumbers.filter((row, index) => {
+    if (start == null && end == null) return true;
+    const rowNumber = row.rowNumber ?? index + 1;
+    if (start != null && rowNumber < start) return false;
+    if (end != null && rowNumber > end) return false;
+    return true;
+  });
+  const rangeExcluded = aud.fileNumbers.length - fileRows.length;
+
+  const add = (
+    phoneRaw: string,
+    base: Omit<AudienceEntry, 'phone' | 'originalPhone' | 'valid' | 'duplicate' | 'unsubscribed' | 'noConsent' | 'suppressed' | 'consentReview' | 'fileRow' | 'reason'> & {
+      fileRow?: number | null;
+      consentReview?: boolean;
+    },
+  ) => {
     const phone = normalizePhone(phoneRaw);
+    const fileRow = base.fileRow ?? null;
+    const consentReview = Boolean(base.consentReview);
     if (!phone) {
       entries.push({
         ...base,
+        fileRow,
+        consentReview,
         phone: phoneRaw.trim() || '—',
+        originalPhone: phoneRaw.trim(),
         valid: false,
         duplicate: false,
         unsubscribed: false,
         noConsent: false,
+        suppressed: false,
         reason: 'شماره نامعتبر',
       });
       return;
@@ -56,18 +94,24 @@ export function buildAudience(campaign: Campaign, contacts: Contact[]): Audience
     const contact = base.contactId ? byId.get(base.contactId) : undefined;
     const duplicate = seen.has(phone);
     if (!duplicate) seen.add(phone);
+    const isSuppressed = suppressedPhones.has(phone) || Boolean(contact?.unsubscribed);
+    const lacksConsent = contact ? contact.consent !== 'granted' : false;
     entries.push({
       ...base,
+      fileRow,
+      consentReview,
       phone,
+      originalPhone: phoneRaw.trim(),
       valid: true,
       duplicate,
       unsubscribed: Boolean(contact?.unsubscribed),
-      noConsent: contact ? contact.consent !== 'granted' : false,
+      noConsent: lacksConsent,
+      suppressed: isSuppressed,
       reason: duplicate
         ? 'تکراری در فهرست'
-        : contact?.unsubscribed
-          ? 'لغو عضویت کرده است'
-          : contact && contact.consent !== 'granted'
+        : isSuppressed
+          ? 'در فهرست عدم ارسال است'
+          : lacksConsent
             ? 'رضایت تبلیغاتی ندارد'
             : '',
     });
@@ -97,34 +141,47 @@ export function buildAudience(campaign: Campaign, contacts: Contact[]): Audience
   }
 
   aud.manualNumbers.forEach((raw) =>
-    add(raw, { name: 'ورود دستی', contactId: null, source: 'manual' }),
+    add(raw, { name: 'ورود دستی', contactId: null, source: 'manual', consentReview: true }),
   );
 
-  aud.fileNumbers.forEach((row) => {
+  fileRows.forEach((row, index) => {
+    const originalIndex = aud.fileNumbers.indexOf(row);
     const known = contacts.find((c) => normalizePhone(c.phone) === normalizePhone(row.phone));
     add(row.phone, {
       name: row.name || (known ? `${known.firstName} ${known.lastName}` : 'فایل ورودی'),
       contactId: known?.id ?? null,
       source: 'file',
+      fileRow: row.rowNumber ?? (originalIndex >= 0 ? originalIndex + 1 : index + 1),
+      consentReview: !known,
     });
   });
 
   const duplicates = entries.filter((e) => e.valid && e.duplicate);
   const invalid = entries.filter((e) => !e.valid);
   const unsubscribed = entries.filter((e) => e.valid && !e.duplicate && e.unsubscribed);
-  const noConsent = entries.filter((e) => e.valid && !e.duplicate && !e.unsubscribed && e.noConsent);
+  const noConsent = entries.filter((e) => e.valid && !e.duplicate && !e.unsubscribed && !e.suppressed && e.noConsent);
+  const suppressed = entries.filter((e) => e.valid && !e.duplicate && e.suppressed);
   const eligible = entries.filter(
-    (e) => e.valid && !e.duplicate && !(aud.excludeUnsubscribed && e.unsubscribed) && !(aud.requireConsent && e.noConsent),
+    (e) =>
+      e.valid &&
+      !e.duplicate &&
+      !(aud.excludeUnsubscribed && e.unsubscribed) &&
+      !e.suppressed &&
+      !(aud.requireConsent && e.noConsent),
   );
 
   return {
     entries,
     totalRaw: entries.length,
+    sourceTotal: aud.contactIds.length + aud.groupIds.length + aud.manualNumbers.length + aud.fileNumbers.length,
+    rangeExcluded,
     eligible,
     duplicates,
     invalid,
     unsubscribed,
     noConsent,
+    suppressed,
+    consentReview: entries.filter((e) => e.valid && !e.duplicate && e.consentReview).length,
   };
 }
 
@@ -185,7 +242,7 @@ export function evaluatePolicy(policy: PolicyRule | null, eligibleCount: number,
       allowed: false,
       status: 'unknown',
       title: 'سقف روزانه این خط ثبت نشده است',
-      detail: 'قاعده اپراتور بدون سقف روزانه است. کندوک عددی را حدس نمی‌زند.',
+      detail: 'قاعده اپراتور بدون سقف روزانه است. مکدان عددی را حدس نمی‌زند.',
     };
   }
   const used = usedToday ?? 0;

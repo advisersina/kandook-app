@@ -8,12 +8,12 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function InstallBanner() {
-  if (Capacitor.isNativePlatform()) return null;
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
     const dismissed = localStorage.getItem('kandook-install-dismissed') === '1';
     if (dismissed) return;
 
@@ -54,21 +54,21 @@ export function InstallBanner() {
   return (
     <div
       dir="rtl"
-      className="fixed inset-x-0 bottom-20 z-40 mx-auto w-full max-w-md px-4 sm:bottom-4"
+      className="mb-3 w-full"
       role="region"
       aria-label="نصب اپلیکیشن"
     >
       <div className="flex items-start gap-3 rounded-[14px] border border-evergreen/20 bg-card px-4 py-3 shadow-card">
         <Download size={18} className="mt-0.5 shrink-0 text-evergreen" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-ink">نصب اپلیکیشن کندوک روی گوشی</p>
+          <p className="text-[13px] font-semibold text-ink">نصب اپلیکیشن مکدان روی گوشی</p>
           {isIOS ? (
             <p className="mt-1 text-[12px] leading-6 text-muted">
               در Safari دکمه Share را بزنید و سپس Add to Home Screen را انتخاب کنید.
             </p>
           ) : deferred ? (
             <p className="mt-1 text-[12px] leading-6 text-muted">
-              برای دسترسی سریع‌تر، کندوک را روی صفحهٔ اصلی نصب کنید.
+              برای دسترسی سریع‌تر، مکدان را روی صفحهٔ اصلی نصب کنید.
             </p>
           ) : (
             <p className="mt-1 text-[12px] leading-6 text-muted">

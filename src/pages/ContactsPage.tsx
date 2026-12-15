@@ -4,7 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   FolderPlus,
-  Search,
+  Star,
   Trash2,
   UserPlus,
   Users,
@@ -31,6 +31,7 @@ import {
 import { CONSENT_LABELS, SOURCE_LABELS } from '../components/status';
 import { downloadFile, formatJalali, formatPhone, isoNow, normalizePhone, uid } from '../lib/format';
 import { contactsCsv, downloadContactsXlsx } from '../lib/contactFiles';
+import { contactGroupIds } from '../lib/inboxClassifier';
 import type { Contact, ContactGroup } from '../lib/types';
 
 export default function ContactsPage() {
@@ -39,6 +40,8 @@ export default function ContactsPage() {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [consentFilter, setConsentFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sort, setSort] = useState('newest');
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -62,13 +65,15 @@ export default function ContactsPage() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     let out = contacts.filter((c) => {
-      if (groupFilter !== 'all' && c.groupId !== groupFilter) return false;
+      if (groupFilter !== 'all' && !contactGroupIds(c).includes(groupFilter)) return false;
+      if (tagFilter !== 'all' && !(c.tags ?? []).includes(tagFilter)) return false;
+      if (favoriteOnly && !c.favorite) return false;
       if (consentFilter === 'granted' && c.consent !== 'granted') return false;
       if (consentFilter === 'pending' && c.consent !== 'pending') return false;
       if (consentFilter === 'unsub' && !c.unsubscribed) return false;
       if (duplicatesOnly && !duplicateIds.has(c.id)) return false;
       if (!q) return true;
-      return `${c.firstName} ${c.lastName} ${c.phone} ${c.city} ${c.business}`.toLowerCase().includes(q);
+      return `${c.firstName} ${c.lastName} ${c.phone} ${c.city} ${c.business} ${(c.tags ?? []).join(' ')}`.toLowerCase().includes(q);
     });
     out = [...out].sort((a, b) => {
       if (sort === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -76,7 +81,9 @@ export default function ContactsPage() {
       return `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fa');
     });
     return out;
-  }, [contacts, query, groupFilter, consentFilter, duplicatesOnly, sort, duplicateIds]);
+  }, [contacts, query, groupFilter, tagFilter, favoriteOnly, consentFilter, duplicatesOnly, sort, duplicateIds]);
+
+  const allTags = useMemo(() => [...new Set(contacts.flatMap((c) => c.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fa')), [contacts]);
 
   const eligible = contacts.filter((c) => c.consent === 'granted' && !c.unsubscribed).length;
   const unsub = contacts.filter((c) => c.unsubscribed).length;
@@ -85,19 +92,19 @@ export default function ContactsPage() {
 
   const exportCsv = () => {
     const rows = exportTargets();
-    downloadFile(`kandook-contacts-${Date.now()}.csv`, contactsCsv(rows, groups), 'text/csv');
+    downloadFile(`makdan-contacts-${Date.now()}.csv`, contactsCsv(rows, groups), 'text/csv');
     notify(`${rows.length.toLocaleString('fa-IR')} مخاطب به فایل CSV خروجی منتقل شد.`);
   };
 
   const exportXlsx = async () => {
     const rows = exportTargets();
-    await downloadContactsXlsx(rows, groups, `kandook-contacts-${Date.now()}.xlsx`);
+    await downloadContactsXlsx(rows, groups, `makdan-contacts-${Date.now()}.xlsx`);
     notify(`${rows.length.toLocaleString('fa-IR')} مخاطب به فایل Excel خروجی منتقل شد.`);
   };
 
   const exportJson = () => {
     const data = selected.length > 0 ? contacts.filter((c) => selected.includes(c.id)) : contacts;
-    downloadFile(`kandook-contacts-${Date.now()}.json`, JSON.stringify({ app: 'KANDOOK', kind: 'contacts', exportedAt: isoNow(), contacts: data }, null, 2));
+    downloadFile(`makdan-contacts-${Date.now()}.json`, JSON.stringify({ app: 'MAKDAN', kind: 'contacts', exportedAt: isoNow(), contacts: data }, null, 2));
     notify('فایل JSON روی دستگاه ذخیره شد.');
   };
 
@@ -119,6 +126,10 @@ export default function ContactsPage() {
         city: '',
         business: '',
         groupId: bulkGroup || null,
+        groupIds: bulkGroup ? [bulkGroup] : [],
+        tags: [],
+        favorite: false,
+        customFields: [],
         createdAt: isoNow(),
         source: 'manual',
         consent: bulkConsent,
@@ -172,6 +183,12 @@ export default function ContactsPage() {
               <option key={g.id} value={g.id}>{g.name}</option>
             ))}
           </Select>
+          <Select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="!h-10 !text-[12px]" aria-label="برچسب">
+            <option value="all">همه برچسب‌ها</option>
+            {allTags.map((tag) => (
+              <option key={tag} value={tag}>{tag}</option>
+            ))}
+          </Select>
           <Select value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} className="!h-10 !text-[12px]" aria-label="رضایت">
             <option value="all">همه وضعیت‌ها</option>
             <option value="granted">رضایت داده</option>
@@ -192,6 +209,14 @@ export default function ContactsPage() {
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <button
+            onClick={() => setFavoriteOnly((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] transition ${
+              favoriteOnly ? 'border-gold bg-gold/15 text-[#7A5A11]' : 'border-line text-ink/70 hover:border-evergreen/40'
+            }`}
+          >
+            <Star size={12} className={favoriteOnly ? 'fill-gold text-gold' : ''} /> موردعلاقه‌ها
+          </button>
+          <button
             onClick={() => setDuplicatesOnly((v) => !v)}
             className={`rounded-full border px-3 py-1 text-[11px] transition ${
               duplicatesOnly ? 'border-warning bg-warning/10 text-warning' : 'border-[#E4E0D2] text-ink/70 hover:border-evergreen/40'
@@ -199,11 +224,13 @@ export default function ContactsPage() {
           >
             فقط شماره‌های تکراری ({duplicateIds.size.toLocaleString('fa-IR')})
           </button>
-          {(query || groupFilter !== 'all' || consentFilter !== 'all' || duplicatesOnly) && (
+          {(query || groupFilter !== 'all' || tagFilter !== 'all' || favoriteOnly || consentFilter !== 'all' || duplicatesOnly) && (
             <button
               onClick={() => {
                 setQuery('');
                 setGroupFilter('all');
+                setTagFilter('all');
+                setFavoriteOnly(false);
                 setConsentFilter('all');
                 setDuplicatesOnly(false);
               }}
@@ -254,7 +281,7 @@ export default function ContactsPage() {
             <ContactRow
               key={c.id}
               contact={c}
-              group={groups.find((g) => g.id === c.groupId)}
+              contactGroups={groups.filter((g) => contactGroupIds(c).includes(g.id))}
               duplicate={duplicateIds.has(c.id)}
               checked={selected.includes(c.id)}
               onCheck={(v) => setSelected((prev) => (v ? [...prev, c.id] : prev.filter((id) => id !== c.id)))}
@@ -362,7 +389,7 @@ export default function ContactsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium">{g.name}</p>
                   <p className="text-[10.5px] text-muted">
-                    {contacts.filter((c) => c.groupId === g.id).length.toLocaleString('fa-IR')} مخاطب • {g.description || 'بدون توضیح'}
+                    {contacts.filter((c) => contactGroupIds(c).includes(g.id)).length.toLocaleString('fa-IR')} مخاطب • {g.description || 'بدون توضیح'}
                   </p>
                 </div>
                 <button
@@ -403,13 +430,13 @@ function StatBox({ label, value, tone = 'neutral' }: { label: string; value: num
 
 function ContactRow({
   contact: c,
-  group,
+  contactGroups,
   duplicate,
   checked,
   onCheck,
 }: {
   contact: Contact;
-  group?: ContactGroup;
+  contactGroups: ContactGroup[];
   duplicate: boolean;
   checked: boolean;
   onCheck: (v: boolean) => void;
@@ -422,15 +449,20 @@ function ContactRow({
       <Link to={`/contacts/${c.id}`} className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-[13.5px] font-medium">
+            {c.favorite && <Star size={12} className="ml-1 inline fill-gold text-gold" aria-label="موردعلاقه" />}
             {c.firstName} {c.lastName}
           </p>
           <span className="ltr text-[10.5px] text-muted">{formatPhone(c.phone)}</span>
-          {group && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-evergreen/[0.07] px-1.5 py-0 text-[10px] text-evergreen">
+          {contactGroups.slice(0, 2).map((group) => (
+            <span key={group.id} className="inline-flex items-center gap-1 rounded-full bg-evergreen/[0.07] px-1.5 py-0 text-[10px] text-evergreen">
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: group.color }} />
               {group.name}
             </span>
-          )}
+          ))}
+          {contactGroups.length > 2 && <span className="text-[10px] text-muted">+{contactGroups.length - 2}</span>}
+          {(c.tags ?? []).map((tag) => (
+            <span key={tag} className="rounded-full bg-warm px-1.5 py-0 text-[9.5px] text-muted">#{tag}</span>
+          ))}
           {duplicate && <Badge tone="warning" className="!py-0 !text-[9.5px]">شماره تکراری</Badge>}
         </div>
         <p className="mt-0.5 truncate text-[11px] text-muted">

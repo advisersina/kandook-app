@@ -515,7 +515,7 @@ export const demoSettings: AppSettings = {
   ownerName: 'مالک کسب‌وکار',
   timezone: 'Asia/Tehran',
   defaultSimId: 'sim_1',
-  signature: 'کندوک — مدیریت ارتباطات',
+  signature: 'مکدان — مدیریت ارتباطات',
   createdAt: new Date().toISOString(),
   lastBackupAt: null,
 };

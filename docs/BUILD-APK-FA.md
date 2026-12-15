@@ -1,78 +1,66 @@
-# فرآیند ساخت و نصب APK کندوک (اندروید)
+# ساخت و نصب APK مکدان (اندروید)
 
-این راهنما مراحل اجرای مسیر GitHub Actions را برای ساخت APK کندوک توضیح می‌دهد.
+نسخه فعلی: `2.0.0-beta.1` — `versionCode` ۶ — `applicationId` همچنان `ir.kandook.app`.
+`versionCode` باید از نسخه نصب‌شده روی گوشی بزرگ‌تر باشد تا به‌روزرسانی مستقیم ممکن بماند.
 
 ## پیش‌نیازها
-- حساب GitHub با دسترسی به مخزن پروژه.
-- اتصال Freebuff به GitHub (انجام شده).
-- یک گوشی اندروید برای نصب و تست.
 
-## مرحله ۱ — ثبت تغییرات در Git
-1. در ترمینال پروژه، وضعیت را بررسی کنید:
-   ```bash
-   git status
-   ```
-2. فایل‌های جدید را اضافه کنید:
-   ```bash
-   git add .
-   ```
-3. یک commit با پیام واضح بسازید:
-   ```bash
-   git commit -m "Add Capacitor Android project, SMS bridge, update service"
-   ```
+- JDK 21
+- Android SDK با `platforms;android-37.0` و `build-tools;37.0.0`
+- Node.js و وابستگی‌های پروژه (`npm ci`)
 
-## مرحله ۲ — ارسال به GitHub (Push)
-1. اگر مخزن remote تنظیم نشده است:
-   ```bash
-   git remote add origin https://github.com/<username>/<repo>.git
-   ```
-2. شاخهٔ فعلی را push کنید:
-   ```bash
-   git push -u origin <branch-name>
-   ```
-   یا برای اجرای خودکار workflow، تغییرات را به شاخهٔ `main` یا `master` merge/push کنید.
+## ساخت محلی (دیباگ)
 
-## مرحله ۳ — اجرای Workflow
-1. در GitHub، به تب **Actions** بروید.
-2. workflow با نام **Build Android APK** را انتخاب کنید.
-3. روی **Run workflow** کلیک کنید و شاخهٔ موردنظر را انتخاب کنید (یا منتظر push به main/master بمانید).
-4. منتظر بمانید تا تمام مراحل (Checkout, Setup Node/Java, npm ci, build, cap sync, gradle) با موفقیت تمام شوند.
+```bash
+npm run build
+npx cap sync android
+cd android
+JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDebug
+```
 
-## مرحله ۴ — دانلود APK
-1. پس از پایان موفق، روی اجرای workflow کلیک کنید.
-2. در بخش **Artifacts**، فایل `kandook-release-apk` را دانلود کنید. داخل آن `kandook-release.apk` یعنی نسخهٔ امضاشدهٔ آمادهٔ نصب است.
-3. فایل APK را از حالت فشرده خارج کنید.
+خروجی: `android/app/build/outputs/apk/debug/app-debug.apk`. این APK با کلید دیباگ امضا می‌شود و برای تست است.
 
-## مرحله ۵ — نصب روی گوشی
-1. فایل APK را به گوشی منتقل کنید (کابل، ایمیل یا ابر).
-2. در تنظیمات اندروید، مجوز «نصب از منابع ناشناس» را برای مرورگر/فایل‌منیجر فعال کنید.
-3. روی فایل APK بزنید و نصب را تأیید کنید.
+## ساخت release
 
-## مرحله ۶ — تست روی دستگاه
-- مجوزهای `SEND_SMS` و `READ_PHONE_STATE` را تأیید کنید (پیام‌ها به فارسی نمایش داده می‌شوند).
-- در صفحهٔ تنظیمات، دکمهٔ «بررسی به‌روزرسانی» را بزنید و دیالوگ به‌روزرسانی را بررسی کنید.
-- ارسال پیامک روی SIM انتخاب‌شده را تست کنید.
+کلید امضا در `android/app/release.keystore` قرار دارد و رمزها فقط از متغیرهای محیطی خوانده می‌شوند:
 
-## اگر نصب با پیام «App not installed» متوقف شد
-1. اگر نسخهٔ قبلی (مثلاً APK دیباگ یا APK با کلید دیگر) روی گوشی نصب است، اول آن را حذف کنید:
-   تنظیمات ← برنامه‌ها ← کندوک ← Uninstall. سپس APK جدید را نصب کنید.
-   دلیل: امضای نسخهٔ جدید با امضای نسخهٔ قبلی یکسان نیست و اندروید نصب را رد می‌کند.
-2. اگر نسخهٔ قبلی حذف نمی‌شود، از مسیر تنظیمات ← برنامه‌ها ← کندوک ← «حذف برای همهٔ کاربران» استفاده کنید.
-3. `versionCode` نسخهٔ جدید باید بزرگ‌تر از نسخهٔ نصب‌شده باشد (اکنون ۴ است).
-4. اندروید گوشی باید ۸.۰ (API 26) یا بالاتر باشد؛ `minSdk` برنامه ۲۶ است.
-5. مطمئن شوید خود فایل `.apk` را نصب می‌کنید. فایل دانلودشده از Artifacts یک ZIP است؛ اول آن را باز کنید.
-6. برای دیدن کد دقیق خطا، با برنامهٔ SAI (Split APKs Installer) نصب کنید یا با کابل و adb اجرا کنید:
-   ```bash
-   adb install -r kandook-release.apk
-   ```
-   پیام‌هایی مثل `INSTALL_FAILED_UPDATE_INCOMPATIBLE` یعنی امضای قبلی متفاوت است؛ اول حذف کنید.
-   `INSTALL_FAILED_VERSION_DOWNGRADE` یعنی نسخهٔ نصب‌شده قدیمی‌تر نیست؛ نسخهٔ قبلی را حذف کنید.
-7. مرحلهٔ `Verify signed APK` در Actions باید سبز شود؛ این مرحله تراز بودن فایل و امضای v2/v3 را بررسی می‌کند.
+```bash
+cd android
+KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=... \
+  JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleRelease
+```
 
-## نکات
-- بیلد فقط در GitHub Actions انجام می‌شود (JDK/Android SDK روی سرور پروژه نیست).
-- APK تولیدشده release و امضاشده با keystore است (APK Signature Scheme v2 + v3).
-- موتور کمپین هنوز شبیه‌سازی است؛ اتصال آن به `nativeSmsService` اختیاری است.
-- کلید امضا فقط در GitHub Secrets نگه داشته می‌شود و در مخزن commit نمی‌شود؛ `*.keystore` در `.gitignore` است.
-- آدرس JSON به‌روزرسانی: `https://kandook.ir/app/version.json` با فیلدهای `latestVersion`, `apkUrl`, `forceUpdate`, `releaseNotes`.
-"
+خروجی: `android/app/build/outputs/apk/release/app-release.apk`.
+هرگز رمز یا خود فایل keystore را در مخزن عمومی commit نکنید.
+
+## GitHub Actions
+
+workflow با نام **Build Android APK** همین مراحل را اجرا می‌کند و artifact را با نام `kandook-release-apk`
+می‌سازد (نام فنی artifact برای سازگاری با workflow فعلی حفظ شده است). کلید امضا فقط در GitHub Secrets نگه داشته می‌شود.
+
+## نصب روی گوشی
+
+1. فایل APK را به گوشی منتقل کنید.
+2. اگر قبلاً نسخه‌ای با امضای دیگر نصب است، ابتدا آن را حذف کنید؛ در غیر این صورت
+   `INSTALL_FAILED_UPDATE_INCOMPATIBLE` می‌گیرید.
+3. «نصب از منابع ناشناس» را برای فایل‌منیجر یا مرورگر فعال کنید.
+4. روی فایل APK بزنید و نصب را تأیید کنید.
+5. مجوزهای `SEND_SMS`، `READ_PHONE_STATE` و در صورت نیاز `READ_SMS` را بررسی کنید.
+
+## بررسی پس از نصب
+
+- نام برنامه باید «مکدان» و آیکون جدید باشد.
+- در صفحه «مدیریت سیم‌کارت»، سیم‌کارت‌های واقعی دستگاه خوانده شوند و سهم روزانه قابل ویرایش باشد.
+- ارسال با سیم‌کارت پیش‌فرض و (در اندروید ۱۲+) سیم‌کارت دوم را جداگانه تست کنید.
+- گزارش «ارسال‌شده» را با «تحویل تأییدشده» مقایسه کنید؛ نبود گزارش تحویل به‌معنای تحویل‌شده نیست.
+- یک کمپین با فایل آزمایشی بسازید، برنامه را ببندید و دوباره باز کنید تا صف ماندگار بررسی شود.
+- در فهرست «عدم ارسال» یک شماره اضافه کنید و مطمئن شوید در پیش‌نمایش کمپین حذف می‌شود.
+
+## عیب‌یابی
+
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: امضای APK با نسخه نصب‌شده فرق دارد؛ نسخه قبلی را حذف کنید.
+- `INSTALL_FAILED_VERSION_DOWNGRADE`: نسخه نصب‌شده جدیدتر است؛ نسخه قدیمی را حذف کنید.
+- ارسال از سیم‌کارت دوم در اندروید ۸ تا ۱۱: پشتیبانی نمی‌شود و مکدان سیم‌کارت را جایگزین نمی‌کند.
+- نبود گزارش تحویل: به پشتیبانی اپراتور و گوشی وابسته است.
+
+آدرس نسخه: `https://kandook.ir/app/version.json` با فیلدهای `latestVersion`, `apkUrl`, `forceUpdate`, `releaseNotes`.

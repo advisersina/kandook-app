@@ -1,139 +1,85 @@
-# KANDOOK — کندوک
+# MAKDAN — مکدان
 
-**Private SMS Management & Campaign Platform — interactive web prototype (V1.0)**
+**در پیامک، همه‌چیزدان.**
 
-کندوک؛ سامانه اختصاصی مدیریت پیامک، مخاطبان و کمپین‌های ارتباطی.
+اپلیکیشن مدیریت حرفه‌ای پیامک، مخاطبان و کمپین‌ها برای اندروید، با رابط فارسی راست‌به‌چپ.
+نسخه فعلی: `2.0.0-beta.1` (versionCode 6) — applicationId همچنان `ir.kandook.app` است تا مسیر به‌روزرسانی نسخه قبلی حفظ شود.
 
-KANDOOK is a mobile-first, RTL Persian prototype of a private SMS management product. All records live in the
-browser's IndexedDB. There is no backend, no account, no analytics and no upload of contacts or message text.
-
----
-
-## Run
+## اجرا
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run build      # typecheck + production build
-npm run preview    # serve the production build
+npm run dev          # http://localhost:3000
+npm run typecheck
+npm test
+npm run build        # typecheck + production build (dist/)
+npm run preview      # serve production build
 ```
 
-Stack: Vite 5, React 18, TypeScript, React Router 6, Tailwind CSS 3, Lucide icons, Vazirmatn (bundled),
-IndexedDB (custom wrapper), SheetJS (`xlsx`) for Excel import.
+پشته فنی: Vite 5، React 18، TypeScript، React Router 6 (HashRouter)، Tailwind CSS 3، Lucide، Vazirmatn (bundled)،
+Capacitor، IndexedDB (نسخه ۳)، SheetJS (`xlsx`).
 
-Brand tokens in `tailwind.config.js` match the KANDOOK brand book: Forest `#0B3D32`, Night `#062C26`,
-Evergreen `#155447`, Gold `#C6A15B`, Soft Gold `#E1C98E`, Warm `#F5F3EC`, Card `#FFFEFB`, Ink `#182823`,
-Muted `#64736D`, Success `#247A52`, Warning `#A86C14`, Error `#B54747`.
+## ساخت اندروید
 
----
+```bash
+npm run build
+npx cap sync android
+cd android
+JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDebug
+```
 
-## Implemented screens
+خروجی دیباگ: `android/app/build/outputs/apk/debug/app-debug.apk`.
+برای نسخه release، متغیرهای `KEYSTORE_PASSWORD`، `KEY_ALIAS` و `KEY_PASSWORD` را تنظیم کنید و
+`./gradlew assembleRelease` را اجرا کنید. جزئیات در `docs/BUILD-APK-FA.md`.
 
-| Screen | Route | Notes |
-| --- | --- | --- |
-| Home overview | `/` | Summary cards, recent conversations, next campaign, SIM and policy state, quick actions |
-| Inbox | `/inbox` | Tabs: all / personal / campaign / sent / uncategorized / archive, search, unread, categories |
-| Conversation | `/inbox/:id` | Thread, message statuses, simulated send, details, manual category, archive, delete |
-| Compose | `/inbox/new` | Recipient picker, SIM choice, character and segment estimate, validation |
-| Contacts | `/contacts` | Search, group/consent/sort filters, duplicate detection, bulk select, CSV/Excel/JSON export |
-| Contact editor | `/contacts/new`, `/contacts/:id` | Full contact model, consent, unsubscribe, notes, duplicate warning |
-| Import | `/contacts/import` | CSV **and** XLSX, column mapping (incl. consent), per-row validation, duplicate exclusion, preview |
-| Campaigns | `/campaigns` | Status filtering, progress, compliance warning |
-| Campaign wizard | `/campaigns/new`, `/campaigns/:id/edit` | Eight steps, progress, validation, autosaved draft |
-| Campaign detail | `/campaigns/:id` | Summary, queue state, counts, policy gate, auditable event history |
-| SIM manager | `/sims` | Two simulated SIMs, selection, assignment, persistent simulation notice |
-| Operator compliance | `/compliance` | Server-defined daily limits and sending window; read-only for the user |
-| Settings | `/settings` | Local profile, timezone, default SIM, backup/restore, reset, delete |
-| Privacy centre | `/privacy` | What is stored, what is never sent, local audit history, deletion |
+## ساختار اصلی
 
-Layout: compact bottom navigation on mobile, collapsible right sidebar on desktop (RTL throughout).
+| مسیر | توضیح |
+| --- | --- |
+| `/` | خانه: سه صندوق پیام، پیام‌های مهم، آخرین پیام‌ها، کمپین و سیم‌کارت |
+| `/inbox` | صندوق پیام با تب‌های همه، مهم، شخصی، سازمانی، تبلیغاتی و خدماتی، بایگانی‌شده |
+| `/inbox/new` | ارسال پیام شخصی (فقط در برنامه اندروید ارسال واقعی انجام می‌شود) |
+| `/contacts` | مخاطبان با گروه، برچسب، موردعلاقه، رضایت، فیلتر و خروجی |
+| `/contacts/import` | ورود گروهی CSV و XLSX |
+| `/campaigns` | کمپین‌ها و صف ماندگار |
+| `/campaigns/new` | ویزارد هشت‌مرحله‌ای کمپین (وارد کردن فایل، بازه ردیف، سقف روزانه، رضایت، تست) |
+| `/campaigns/:id` | جزئیات کمپین، صف گیرندگان و رویدادها |
+| `/archive` | بایگانی نتایج ناموفق با خروجی XLSX/CSV/TXT و تلاش دوباره کنترل‌شده |
+| `/reports` | گزارش‌های واقعی از پایگاه داده و سهم روزانه سیم‌کارت |
+| `/sims` | سیم‌کارت‌های دستگاه، خط پیش‌فرض و سهم روزانه بخش پیامک |
+| `/compliance` | قواعد اپراتور و فهرست سراسری عدم ارسال |
+| `/settings` | پشتیبان JSON و رمزگذاری‌شده، بازیابی، حذف داده |
+| `/privacy` | حریم خصوصی، تاریخچه فعالیت محلی و وضعیت داده |
+| `/guide` | راهنمای کاربر |
 
----
+ناوبری اصلی ثابت و پنج‌تبی است: خانه، مخاطبان، کمپین‌ها، گزارش‌ها، تنظیمات. در دسکتاپ نوار کناری تاشو
+همان پنج مورد و ابزارهای کنترل را نشان می‌دهد.
 
-## Working features
+## داده و حریم خصوصی
 
-- **Persian RTL UI** with Vazirmatn, LTR isolation for phone numbers, IDs and dates; Jalali dates.
-- **Local persistence** — every mutation is written to IndexedDB (`kandook-local`); data survives reload.
-- **Inbox** — filtering, search across names/numbers/message text, unread counters, per-message statuses
-  (دریافت‌شده / در صف / ارسال درخواست‌شده / تحویل تأییدشده / ناموفق), simulated send progression, archive,
-  confirmed delete, manual re-categorisation (unknown messages are never auto-labelled as campaigns).
-- **Contacts** — create, edit, delete, bulk delete, group management, tags, consent and unsubscribe,
-  duplicate detection by normalised number, sort/search/filter, CSV, Excel and JSON export.
-  CSV uses UTF-8 with BOM and CRLF; Excel export uses the same Persian column schema as the import.
-- **Import** — CSV, XLSX (`xlsx`), column mapping with auto-guess, phone normalisation (`+98`, `0098`,
-  Persian digits), invalid/duplicate/existing detection, opt-in row selection, optional consent/unsubscribe
-  columns, consent defaults to *pending* when the file has no consent column.
-- **Campaign wizard** — eight steps with per-step validation and automatic local draft saving:
-  identity → SIM → message (counter, segment estimate, tokens, live preview) → contact source
-  (database groups/contacts + manual numbers + CSV/XLSX) → audience review and schedule
-  (date, time, interval 2/5/custom, repeating pattern, Asia/Tehran) → pre-launch audit →
-  simulated test message → final confirmation.
-- **Audience engine** — merges sources, normalises numbers, removes duplicates, excludes unsubscribed
-  contacts and contacts without valid consent, reports every count.
-- **Compliance gate** — operator rules are set by the central server owner, not by the user, and are read-only
-  in the app: MCI prepaid 500/day, MCI postpaid 1,000/day, Irancell prepaid 500/day, Irancell postpaid 5,000/day.
-  The daily counter runs 00:00–23:59; sending is allowed only 08:00–20:00. Campaign approval is blocked when the
-  audience exceeds the daily limit or the start time is outside 08:00–20:00.
-  Source: operator announcement; there is no public documentation page for these limits.
-- **Simulated queue** — pending / running / paused / completed / failed with start, pause, resume,
-  cancel, per-campaign progress and an append-only event history.
-- **Backup** — local JSON export, restore with validation, reset demo data, delete all local data.
+- همه داده‌ها در IndexedDB محلی با نام `kandook-local` (نسخه ۳) روی همان دستگاه می‌مانند.
+- نسخه ۳ فقط انبارها و ایندکس‌های جدید را اضافه می‌کند و داده نسخه ۲ را حذف نمی‌کند.
+- انبارهای نسخه ۳: `campaignRecipients`، `sendAttempts`، `archiveEvents`، `suppression`، `senderRules`، `quotaLedger`.
+- پشتیبان ساده JSON و پشتیبان رمزگذاری‌شده AES-GCM با کلید مشتق‌شده از عبارت عبور پشتیبانی می‌شود.
+- هیچ سرور، حساب کاربری، تحلیلگر یا همگام‌سازی ابری وجود ندارد.
 
-## Simulated features (clearly labelled in the UI)
+## ارسال واقعی پیامک
 
-- Reading or writing Android SMS, `SmsManager`, SIM slots, `SMS_DELIVER`, delivery reports: **not implemented**.
-- SIM cards, their operator/line type/connection status: **synthetic demo objects**.
-- Sending messages (inbox reply, test message, campaign queue): **local simulation only**.
-  "Submitted" means queued in the prototype, never delivered by a carrier.
-- Campaign statistics and delivery ratios: **simulated**.
-- Operator limits: fixed server-side data from the operator announcement (no public source page), shown
-  read-only. The 08:00–20:00 window is a privacy policy on top of the 00:00–23:59 daily counter.
+- ارسال از طریق `SmsSenderPlugin` و `SmsManager` دستگاه انجام می‌شود. `SubscriptionManager` برای شناسایی
+  سیم‌کارت‌ها و انتخاب اشتراک استفاده می‌شود.
+- در مرورگر ارسال واقعی ممکن نیست. کمپین‌های در حال اجرا در مرورگر متوقف (pause) می‌شوند و ناموفق علامت نمی‌خورند.
+- هر بخش پیامک جداگانه پیگیری می‌شود. «ارسال‌شده» با «تحویل تأییدشده» برابر نیست.
+- نتیجه نامشخص هرگز خودکار دوباره ارسال نمی‌شود؛ در بایگانی ثبت و برای بررسی به کاربر سپرده می‌شود.
+- سقف روزانه سیم‌کارت یک تخمین قابل ویرایش بر حسب بخش پیامک است، نه سقف تأییدشده اپراتور.
+- در اندروید ۸ تا ۱۱ ارسال از سیم‌کارت غیرپیش‌فرض پشتیبانی نمی‌شود؛ اندروید ۱۲ یا بالاتر لازم است.
 
-## Known limitations
+## محدودیت‌های شناخته‌شده
 
-- Web prototype, not the native Android app; it cannot become the default SMS app, cannot access the system
-  SMS database, SIM subscriptions or carrier reporting.
-- IndexedDB is per-browser and per-device. Clearing site data deletes everything; the JSON backup is plain
-  text and not encrypted.
-- The first load needs network access; the service worker caches the app shell in production builds only.
-  Offline behaviour is not a guarantee of this preview.
-- The template is capped at the four documented variables; there is no MMS, no scheduling daemon, no cost
-  calculation without a verified tariff, and the queue runs only while the page is open.
-- Excel import reads the first worksheet only; complex merged files should be normalised first.
-- Demo data is synthetic. Phone numbers use a fictitious `0912 000 0xxx` series.
+- پایگاه داده هنوز IndexedDB است، نه SQLite/Room.
+- نقش «اپلیکیشن پیش‌فرض پیامک» و جریان Role Request پیاده‌سازی نشده است.
+- تست ارسال و تحویل روی گوشی واقعی، دو سیم‌کارت، گزارش‌های OEM و بازیابی پس از ریست گوشی انجام نشده است.
+- سیاست‌های گوگل‌پلی برای `READ_SMS` و نقش پیش‌فرض پیامک باید پیش از انتشار بررسی شود.
+- خواندن صندوق پیامک گوشی به مجوز و API دستگاه وابسته است و در همه گوشی‌ها یکسان نیست.
+- گزارش تحویل فقط وقتی ثبت می‌شود که گوشی یا اپراتور آن را برگرداند.
 
-## Tests executed (Chromium, real dev server)
-
-| # | Test | Result |
-| --- | --- | --- |
-| 1 | Home, inbox, contacts, campaigns, SIM, compliance, settings, privacy render | Pass |
-| 2 | No horizontal overflow at 360, 390, 412 and 1440 px | Pass |
-| 3 | Wizard steps 1–8 with validation and progress | Pass |
-| 4 | Approval blocked while operator rule is unknown | Pass (block + explanation shown) |
-| 5 | Record verified rule → gate opens → test → approval | Pass |
-| 6 | Queue start / pause / resume, progress counts | Pass |
-| 7 | Send reply: queued → submitted → delivered labels | Pass |
-| 8 | Archive conversation, reload, still archived | Pass |
-| 9 | Manual category change | Pass |
-| 10 | Delete conversation with confirmation | Pass |
-| 11 | Contact create + duplicate warning + save | Pass |
-| 12 | Group filter and bulk select | Pass |
-| 13 | CSV import: mapping, 1 valid, invalid/duplicate/existing excluded | Pass |
-| 14 | XLSX import: 2 valid rows imported | Pass |
-| 15 | Audience without consent blocks progression | Pass |
-| 16 | JSON backup export and restore via UI | Pass |
-| 17 | Local persistence after full reload | Pass |
-| 18 | No personal data leaves the browser (no backend requests in the network log) | Pass |
-
-Not verified in a browser: downloads on a real mobile device, screen-reader behaviour, large fonts,
-and the production service worker (development server does not register it).
-
-## Recommended next steps
-
-1. Kotlin Android client: SMS role/permissions, `SmsManager` with subscription IDs, delivery and sent
-   broadcasts, encrypted local database and Android Keystore.
-2. Move the fixed operator rules to the production server API so the owner can update them without an app release.
-3. Encrypted backups with a user-held passphrase, plus import conflict resolution.
-4. Campaign engine with resumable queue, retry policy, per-SIM throttling and real delivery reports.
-5. Accessibility and RTL audit on device (TalkBack, enlarged fonts, long names).
-6. Optional desktop companion for campaign authoring connected over local network (no cloud storage).
+گزارش کامل ممیزی، معماری، تست‌ها و محدودیت‌ها در [MAKDAN-REPORT-FA.md](MAKDAN-REPORT-FA.md).

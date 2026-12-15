@@ -66,7 +66,7 @@ export default function SettingsPage() {
 
   const doExport = () => {
     const json = exportBackup();
-    downloadFile(`kandook-backup-${new Date().toISOString().slice(0, 10)}.json`, json);
+    downloadFile(`makdan-backup-${new Date().toISOString().slice(0, 10)}.json`, json);
     updateSettings({ lastBackupAt: isoNow() });
     notify('نسخه پشتیبان روی دستگاه ذخیره شد.');
   };
@@ -92,7 +92,7 @@ export default function SettingsPage() {
     try {
       const plain = exportBackup();
       const blob = await encryptBackup(plain, encExportPass);
-      downloadFile(`kandook-backup-enc-${new Date().toISOString().slice(0, 10)}.knd`, blob, 'text/plain');
+      downloadFile(`makdan-backup-enc-${new Date().toISOString().slice(0, 10)}.knd`, blob, 'text/plain');
       updateSettings({ lastBackupAt: isoNow() });
       notify('پشتیبان رمزگذاری‌شده روی دستگاه ذخیره شد.');
     } catch (e) {
@@ -154,7 +154,7 @@ export default function SettingsPage() {
         <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
           {[
             { to: '/privacy', label: 'مرکز حریم خصوصی', desc: 'چه چیزی ذخیره می‌شود و چه چیزی نمی‌شود', icon: Lock },
-            { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌های نمایشی و خط پیش‌فرض', icon: Smartphone },
+            { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌های دستگاه، سهم روزانه و خط پیش‌فرض', icon: Smartphone },
             { to: '/compliance', label: 'قواعد اپراتور', desc: 'سقف روزانه و بازه ارسال (فقط مشاهده)', icon: ShieldCheck },
           ].map(({ to, label, desc, icon: Icon }) => (
             <Link key={to} to={to} className="flex items-center gap-3 px-4 py-3 hover:bg-warm/60">
@@ -275,10 +275,11 @@ export default function SettingsPage() {
         <Card className="p-4">
           <p className="text-[13px] font-semibold">درباره این نسخه</p>
           <div className="mt-2 space-y-1.5 text-[11px] leading-6 text-muted">
-            <p>KANDOOK • نسخه اندروید</p>
-            <p>ذخیره‌سازی: IndexedDB مرورگر روی همین دستگاه</p>
+            <p>MAKDAN • نسخه ۲.۰.۰-beta.1 • Android {typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) ? '(اندروید)' : '(مرورگر)'}</p>
+            <p>ذخیره‌سازی: IndexedDB محلی با نسخه‌بندی و مهاجرت غیرمخرب (نسخه ۳)</p>
+            <p>پل بومی ارسال: SmsManager و SubscriptionManager در برنامه اندروید</p>
             <p>بدون سرور، بدون حساب کاربری، بدون تحلیلگر و بدون ارسال داده به بیرون</p>
-            <p>پروژه اصلی در آینده به‌صورت اپلیکیشن بومی Kotlin برای اندروید ساخته می‌شود.</p>
+            <p>پایگاه داده فعلی IndexedDB است. مهاجرت کامل به SQLite در نقشه راه نسخه بعد قرار دارد.</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge tone="success">ارسال واقعی فعال</Badge>
@@ -287,12 +288,11 @@ export default function SettingsPage() {
         </Card>
 
         <Callout tone="warning" title="محدودیت نسخه وب">
-          پیش‌نمایش برای بارگذاری اولیه به مرورگر و اتصال شبکه نیاز دارد. این نسخه برنامه پیش‌فرض پیامک اندروید نمی‌شود و
-          پیامک گوشی را نمی‌خواند.
+          پیش‌نمایش وب برای بارگذاری اولیه به شبکه نیاز دارد و ارسال پیامک در آن انجام نمی‌شود. در برنامه اندروید، خواندن صندوق پیامک به مجوز READ_SMS و سیاست‌های گوگل‌پلی وابسته است و برنامه هنوز نقش پیش‌فرض پیامک را درخواست نمی‌کند.
         </Callout>
 
         <div className="pt-1 text-center">
-          <p className="text-[10.5px] text-muted">KANDOOK — ارتباطات پیامکی، منظم و در اختیار شما</p>
+          <p className="text-[10.5px] text-muted">MAKDAN — در پیامک، همه‌چیزدان</p>
         </div>
 
       <Card className="p-4">

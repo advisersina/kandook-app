@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">کندوک</string>
-    <string name="title_activity_main">کندوک</string>
+    <string name="app_name">مکدان</string>
+    <string name="title_activity_main">مکدان</string>
     <string name="package_name">ir.kandook.app</string>
     <string name="custom_url_scheme">ir.kandook.app</string>
 </resources>

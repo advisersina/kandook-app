@@ -30,6 +30,8 @@ export interface Sim {
   campaignId: string | null;
   check: SimCheck;
   simulated: boolean;
+  /** User-configured daily SMS part quota. This is not a verified carrier limit. */
+  dailyQuotaParts?: number | null;
 }
 
 export type ConsentStatus = 'granted' | 'pending' | 'denied';
@@ -50,6 +52,11 @@ export interface Contact {
   unsubscribed: boolean;
   unsubscribedAt: string | null;
   notes: string;
+  /** Extra groups beyond the legacy primary groupId. */
+  groupIds?: string[];
+  tags?: string[];
+  favorite?: boolean;
+  customFields?: { label: string; value: string }[];
 }
 
 export interface ContactGroup {
@@ -72,6 +79,19 @@ export interface SmsMessage {
   campaignId: string | null;
 }
 
+export type InboxBucket = 'personal' | 'organizational' | 'advertising';
+
+export interface InboxMeta {
+  bucket: InboxBucket;
+  classificationSource: 'manual' | 'contact' | 'registry' | 'history' | 'content' | 'default';
+  confidence: number;
+  signals: string[];
+  manual: boolean;
+  priority: boolean;
+  priorityManual: boolean | null;
+  priorityReasons: string[];
+}
+
 export interface Conversation {
   id: string;
   phone: string;
@@ -83,6 +103,7 @@ export interface Conversation {
   createdAt: string;
   updatedAt: string;
   messages: SmsMessage[];
+  inbox?: InboxMeta;
 }
 
 export type CampaignStatus =
@@ -99,7 +120,10 @@ export type CampaignQueueState = 'pending' | 'running' | 'paused' | 'completed' 
 export interface ImportedNumber {
   phone: string;
   name?: string;
-  source: 'csv' | 'xlsx';
+  source: 'csv' | 'xlsx' | 'txt' | 'paste';
+  /** 1-based row number in the original imported list. Never renumbered. */
+  rowNumber?: number;
+  rawPhone?: string;
 }
 
 export interface CampaignAudience {
@@ -109,6 +133,9 @@ export interface CampaignAudience {
   fileNumbers: ImportedNumber[];
   excludeUnsubscribed: boolean;
   requireConsent: boolean;
+  /** Optional inclusive original-row range for imported numbers. */
+  rangeStart?: number | null;
+  rangeEnd?: number | null;
 }
 
 export interface CampaignSchedule {
@@ -166,6 +193,9 @@ export interface Campaign {
   updatedAt: string;
   stats: CampaignStats;
   events: CampaignEvent[];
+  campaignType?: 'instant' | 'professional';
+  /** Optional configured cap per day for this campaign. Null means no extra cap. */
+  dailyCap?: number | null;
 }
 
 export type PolicyStatus = 'verified' | 'needs_verification' | 'unknown';
@@ -259,6 +289,128 @@ export interface OccasionSend {
   at: string;
 }
 
+export type RecipientEligibility = 'VALID' | 'INVALID' | 'SUPPRESSED' | 'CONSENT_REQUIRED';
+export type RecipientQueueState =
+  | 'NOT_QUEUED'
+  | 'QUEUED'
+  | 'DISPATCHING'
+  | 'RETRY_WAIT'
+  | 'PAUSED'
+  | 'CANCELLED'
+  | 'FINISHED';
+export type RecipientSubmissionState = 'NOT_SUBMITTED' | 'SUBMISSION_UNKNOWN' | 'SENT' | 'SEND_FAILED';
+export type RecipientDeliveryState =
+  | 'NOT_REQUESTED'
+  | 'PENDING'
+  | 'DELIVERED'
+  | 'UNDELIVERABLE'
+  | 'PARTIAL_DELIVERY'
+  | 'DELIVERY_UNKNOWN';
+
+export interface CampaignRecipient {
+  /** Deterministic idempotency key: campaignId + normalized phone. */
+  id: string;
+  campaignId: string;
+  /** Stable plan order; also preserves original imported-row order. */
+  sequence?: number;
+  /** 1-based row number in the imported list; null for contacts/manual numbers. */
+  rowNumber: number | null;
+  phoneOriginal: string;
+  phoneNormalized: string | null;
+  name: string;
+  contactId: string | null;
+  source: 'contacts' | 'group' | 'manual' | 'file';
+  eligibility: RecipientEligibility;
+  eligibilityReason: string;
+  queueState: RecipientQueueState;
+  submissionState: RecipientSubmissionState;
+  deliveryState: RecipientDeliveryState;
+  currentAttemptId: string | null;
+  attemptCount: number;
+  simId: string | null;
+  carrier: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+}
+
+export interface AttemptPart {
+  partIndex: number;
+  totalParts: number;
+  sentState: 'PENDING' | 'SENT' | 'SEND_FAILED';
+  deliveryState: 'PENDING' | 'DELIVERED' | 'UNDELIVERABLE' | 'UNKNOWN';
+  errorCode: string | null;
+}
+
+export interface SendAttempt {
+  id: string;
+  recipientId: string;
+  campaignId: string;
+  attemptNumber: number;
+  simId: string | null;
+  simSlot: number | null;
+  carrier: string | null;
+  subscriptionId: number | null;
+  text: string;
+  segments: number;
+  parts: AttemptPart[];
+  startedAt: string;
+  finishedAt: string | null;
+  submissionState: RecipientSubmissionState;
+  deliveryState: RecipientDeliveryState;
+  errorCode: string | null;
+  errorMessage: string | null;
+}
+
+export type ArchiveEventType = 'SEND_FAILED' | 'DELIVERY_FAILED' | 'DELIVERY_UNKNOWN' | 'PARTIAL_DELIVERY' | 'RESOLVED';
+
+export interface ArchiveEvent {
+  id: string;
+  campaignId: string | null;
+  recipientId: string | null;
+  attemptId: string | null;
+  type: ArchiveEventType;
+  phoneOriginal: string;
+  phoneNormalized: string | null;
+  contactId: string | null;
+  rowNumber: number | null;
+  simId: string | null;
+  carrier: string | null;
+  reason: string;
+  errorCode: string | null;
+  at: string;
+  resolutionStatus: 'OPEN' | 'RETRIED' | 'RESOLVED' | 'IGNORED';
+  retryHistory: { at: string; attemptId: string; note: string }[];
+}
+
+export interface SuppressionEntry {
+  id: string;
+  phoneNormalized: string;
+  reason: string;
+  source: 'manual' | 'contact' | 'opt_out';
+  sourceCampaignId: string | null;
+  createdAt: string;
+}
+
+export interface SenderRule {
+  id: string;
+  senderKey: string;
+  bucket: InboxBucket;
+  createdAt: string;
+}
+
+export interface QuotaLedgerEntry {
+  id: string;
+  simId: string;
+  campaignId: string | null;
+  recipientId: string | null;
+  attemptId: string | null;
+  day: string;
+  parts: number;
+  at: string;
+}
+
 export interface DbShape {
   contacts: Contact[];
   groups: ContactGroup[];
@@ -270,4 +422,10 @@ export interface DbShape {
   sends: OccasionSend[];
   settings: AppSettings;
   audit: AuditEntry[];
+  campaignRecipients: CampaignRecipient[];
+  sendAttempts: SendAttempt[];
+  archiveEvents: ArchiveEvent[];
+  suppression: SuppressionEntry[];
+  senderRules: SenderRule[];
+  quotaLedger: QuotaLedgerEntry[];
 }

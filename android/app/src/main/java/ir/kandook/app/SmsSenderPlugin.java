@@ -1,13 +1,15 @@
 package ir.kandook.app;
 
+import android.Manifest;
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.Build;
 import android.telephony.SmsManager;
 import android.telephony.SubscriptionInfo;
@@ -22,12 +24,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
-
-import android.Manifest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @CapacitorPlugin(
     name = "SmsSender",
@@ -39,21 +39,58 @@ import java.util.List;
 public class SmsSenderPlugin extends Plugin {
     private static final String ACTION_SMS_SENT = "ir.kandook.app.SMS_SENT";
     private static final String ACTION_SMS_DELIVERED = "ir.kandook.app.SMS_DELIVERED";
+    private final AtomicInteger requestCounter = new AtomicInteger(1000);
+
+    private static JSObject eventData(Intent intent) {
+        JSObject data = new JSObject();
+        String phone = intent.getStringExtra("phoneNumber");
+        data.put("phoneNumber", phone != null ? phone : "");
+        data.put("subscriptionId", intent.getIntExtra("subscriptionId", -1));
+        data.put("attemptId", intent.getStringExtra("attemptId"));
+        data.put("recipientId", intent.getStringExtra("recipientId"));
+        data.put("campaignId", intent.getStringExtra("campaignId"));
+        data.put("partIndex", intent.getIntExtra("partIndex", 0));
+        data.put("totalParts", intent.getIntExtra("totalParts", 1));
+        return data;
+    }
+
+    private static String resultName(int resultCode) {
+        switch (resultCode) {
+            case SmsManager.RESULT_ERROR_GENERIC_FAILURE:
+                return "RESULT_ERROR_GENERIC_FAILURE";
+            case SmsManager.RESULT_ERROR_NO_SERVICE:
+                return "RESULT_ERROR_NO_SERVICE";
+            case SmsManager.RESULT_ERROR_NULL_PDU:
+                return "RESULT_ERROR_NULL_PDU";
+            case SmsManager.RESULT_ERROR_RADIO_OFF:
+                return "RESULT_ERROR_RADIO_OFF";
+            default:
+                return "RESULT_CODE_" + resultCode;
+        }
+    }
+
+    private boolean hasActiveReceiver = false;
 
     private final BroadcastReceiver sentReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             int result = getResultCode();
-            String phone = intent.getStringExtra("phoneNumber");
-            int subId = intent.getIntExtra("subscriptionId", -1);
-            JSObject data = new JSObject();
-            data.put("phoneNumber", phone);
-            data.put("subscriptionId", subId);
-            if (result == android.app.Activity.RESULT_OK) {
-                notifyListeners("smsSent", data);
-            } else {
-                data.put("error", "result code " + result);
-                notifyListeners("smsFailed", data);
+            JSObject data = eventData(intent);
+            data.put("resultCode", result);
+            boolean ok = result == Activity.RESULT_OK;
+            if (!ok) data.put("error", resultName(result) + ": " + result);
+
+            // Every multipart segment reports independently.
+            notifyListeners("smsPartSent", data);
+
+            // Legacy events stay only for single personal sends without an attempt id.
+            String attemptId = intent.getStringExtra("attemptId");
+            if (attemptId == null || attemptId.isEmpty()) {
+                if (ok) {
+                    notifyListeners("smsSent", data);
+                } else {
+                    notifyListeners("smsFailed", data);
+                }
             }
         }
     };
@@ -62,16 +99,20 @@ public class SmsSenderPlugin extends Plugin {
         @Override
         public void onReceive(Context context, Intent intent) {
             int result = getResultCode();
-            String phone = intent.getStringExtra("phoneNumber");
-            int subId = intent.getIntExtra("subscriptionId", -1);
-            JSObject data = new JSObject();
-            data.put("phoneNumber", phone);
-            data.put("subscriptionId", subId);
-            if (result == android.app.Activity.RESULT_OK) {
-                notifyListeners("smsDelivered", data);
-            } else {
-                data.put("error", "delivery failed " + result);
-                notifyListeners("smsFailed", data);
+            JSObject data = eventData(intent);
+            data.put("resultCode", result);
+            boolean ok = result == Activity.RESULT_OK;
+            if (!ok) data.put("error", "delivery failed " + resultName(result) + ": " + result);
+
+            notifyListeners("smsPartDelivered", data);
+
+            String attemptId = intent.getStringExtra("attemptId");
+            if (attemptId == null || attemptId.isEmpty()) {
+                if (ok) {
+                    notifyListeners("smsDelivered", data);
+                } else {
+                    notifyListeners("smsFailed", data);
+                }
             }
         }
     };
@@ -79,6 +120,7 @@ public class SmsSenderPlugin extends Plugin {
     @Override
     public void load() {
         super.load();
+        if (hasActiveReceiver) return;
         Context ctx = getContext();
         IntentFilter sentFilter = new IntentFilter(ACTION_SMS_SENT);
         IntentFilter deliveredFilter = new IntentFilter(ACTION_SMS_DELIVERED);
@@ -89,6 +131,7 @@ public class SmsSenderPlugin extends Plugin {
             ctx.registerReceiver(sentReceiver, sentFilter);
             ctx.registerReceiver(deliveredReceiver, deliveredFilter);
         }
+        hasActiveReceiver = true;
     }
 
     @PluginMethod
@@ -110,7 +153,13 @@ public class SmsSenderPlugin extends Plugin {
                     CharSequence display = info.getDisplayName();
                     o.put("displayName", display != null ? display.toString() : "");
                     o.put("subscriptionId", info.getSubscriptionId());
-                    o.put("number", info.getNumber() != null ? info.getNumber() : "");
+                    String number = "";
+                    try {
+                        number = info.getNumber() != null ? info.getNumber() : "";
+                    } catch (SecurityException ignored) {
+                        // READ_PHONE_NUMBERS may be denied; the slot still works as a sending handle.
+                    }
+                    o.put("number", number);
                     arr.put(o);
                 }
             }
@@ -129,7 +178,8 @@ public class SmsSenderPlugin extends Plugin {
             call.reject("permission_denied_read_sms");
             return;
         }
-        int limit = call.getInt("limit", 100);
+        int requested = call.getInt("limit", 100);
+        int limit = Math.max(1, Math.min(requested, 500));
         JSArray arr = new JSArray();
         Cursor cursor = null;
         try {
@@ -155,12 +205,30 @@ public class SmsSenderPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private PendingIntent makePendingIntent(String action, PluginCall call, int subscriptionId, int requestCode, int partIndex, int totalParts) {
+        Intent intent = new Intent(action);
+        intent.setPackage(getContext().getPackageName());
+        intent.putExtra("phoneNumber", call.getString("phoneNumber"));
+        intent.putExtra("subscriptionId", subscriptionId);
+        intent.putExtra("attemptId", call.getString("attemptId"));
+        intent.putExtra("recipientId", call.getString("recipientId"));
+        intent.putExtra("campaignId", call.getString("campaignId"));
+        intent.putExtra("partIndex", partIndex);
+        intent.putExtra("totalParts", totalParts);
+        return PendingIntent.getBroadcast(
+            getContext(),
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+    }
+
     @PluginMethod
     public void sendSms(PluginCall call) {
         String phoneNumber = call.getString("phoneNumber");
         String message = call.getString("message");
         Integer subscriptionId = call.getInt("subscriptionId");
-        if (phoneNumber == null || message == null || subscriptionId == null) {
+        if (phoneNumber == null || phoneNumber.trim().isEmpty() || message == null || message.isEmpty() || subscriptionId == null) {
             call.reject("missing_params");
             return;
         }
@@ -169,46 +237,52 @@ public class SmsSenderPlugin extends Plugin {
             return;
         }
         try {
-            SmsManager smsManager = SmsManager.getSmsManagerForSubscriptionId(subscriptionId);
+            SmsManager smsManager;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                smsManager = SmsManager.getSmsManagerForSubscriptionId(subscriptionId);
+            } else {
+                // Before Android 12 there is no public subscription-specific SmsManager.
+                // Never silently fall back to another SIM: allow only the system default subscription.
+                SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                int defaultSubId = sm != null ? SubscriptionManager.getDefaultSmsSubscriptionId() : -1;
+                if (defaultSubId != subscriptionId) {
+                    call.reject("subscription_requires_android_12");
+                    return;
+                }
+                smsManager = SmsManager.getDefault();
+            }
+            if (smsManager == null) {
+                call.reject("sms_manager_unavailable");
+                return;
+            }
+
             ArrayList<String> parts = smsManager.divideMessage(message);
+            if (parts == null || parts.isEmpty()) {
+                call.reject("empty_message_parts");
+                return;
+            }
 
-            int requestCode = (int) (System.currentTimeMillis() & 0xfffffff);
-            Intent sentIntent = new Intent(ACTION_SMS_SENT);
-            sentIntent.putExtra("phoneNumber", phoneNumber);
-            sentIntent.putExtra("subscriptionId", subscriptionId);
-            PendingIntent sentPI = PendingIntent.getBroadcast(
-                getContext(), requestCode, sentIntent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-
-            Intent deliveredIntent = new Intent(ACTION_SMS_DELIVERED);
-            deliveredIntent.putExtra("phoneNumber", phoneNumber);
-            deliveredIntent.putExtra("subscriptionId", subscriptionId);
-            PendingIntent deliveredPI = PendingIntent.getBroadcast(
-                getContext(), requestCode + 1, deliveredIntent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            int base = (requestCounter.incrementAndGet() & 0x00ffffff) * 4;
+            ArrayList<PendingIntent> sentIntents = new ArrayList<>();
+            ArrayList<PendingIntent> deliveredIntents = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) {
+                sentIntents.add(makePendingIntent(ACTION_SMS_SENT, call, subscriptionId, base + (i * 2), i, parts.size()));
+                deliveredIntents.add(makePendingIntent(ACTION_SMS_DELIVERED, call, subscriptionId, base + (i * 2) + 1, i, parts.size()));
+            }
 
             if (parts.size() > 1) {
-                ArrayList<PendingIntent> sentIntents = new ArrayList<>();
-                ArrayList<PendingIntent> deliveredIntents = new ArrayList<>();
-                for (int i = 0; i < parts.size(); i++) {
-                    sentIntents.add(sentPI);
-                    deliveredIntents.add(deliveredPI);
-                }
                 smsManager.sendMultipartTextMessage(phoneNumber, null, parts, sentIntents, deliveredIntents);
             } else {
-                smsManager.sendTextMessage(phoneNumber, null, message, sentPI, deliveredPI);
+                smsManager.sendTextMessage(phoneNumber, null, message, sentIntents.get(0), deliveredIntents.get(0));
             }
             JSObject ret = new JSObject();
             ret.put("submitted", true);
+            ret.put("partCount", parts.size());
             call.resolve(ret);
+        } catch (SecurityException e) {
+            call.reject("permission_denied_sms: " + e.getMessage());
         } catch (Exception e) {
             call.reject("send_failed: " + e.getMessage());
         }
-    }
-
-    @PermissionCallback
-    public void onPermissionResult(PluginCall call) {
-        // default resolution handled by base; just resolve
-        call.resolve();
     }
 }

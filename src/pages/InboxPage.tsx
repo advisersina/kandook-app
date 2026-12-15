@@ -1,34 +1,49 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Archive, Download, Inbox, MessageSquarePlus, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Archive, Inbox, MessageSquarePlus, Search, Star } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, SegmentedTabs } from '../components/ui';
-import { CATEGORY_LABELS, MessageStatusBadge } from '../components/status';
+import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, SegmentedTabs, useToast } from '../components/ui';
+import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 import { isNativeApp, readDeviceInbox } from '../services/smsGateway';
-import { useToast } from '../components/ui';
-import type { Conversation } from '../lib/types';
+import { INBOX_BUCKET_LABELS, SOURCE_LABELS } from '../lib/inboxClassifier';
+import type { Conversation, InboxMeta } from '../lib/types';
 
 const TABS = [
-  { key: 'all', label: 'همه' },
+  { key: 'all', label: 'همه پیام‌ها' },
+  { key: 'priority', label: 'پیام‌های مهم' },
   { key: 'personal', label: 'شخصی' },
-  { key: 'campaign', label: 'کمپین' },
-  { key: 'sent', label: 'ارسالی' },
-  { key: 'uncategorized', label: 'دسته‌بندی‌نشده' },
+  { key: 'organizational', label: 'سازمانی' },
+  { key: 'advertising', label: 'تبلیغاتی و خدماتی' },
   { key: 'archived', label: 'بایگانی' },
 ];
 
+const VALID_TABS = new Set(TABS.map((t) => t.key));
+
 export default function InboxPage() {
-  const { conversations, importIncoming } = useApp();
+  const { conversations, importIncoming, inboxOf } = useApp();
   const { notify } = useToast();
-  const [tab, setTab] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('view') ?? 'all';
+  const [tab, setTab] = useState(VALID_TABS.has(initialTab) ? initialTab : 'all');
   const [query, setQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    const view = searchParams.get('view');
+    if (view && VALID_TABS.has(view) && view !== tab) setTab(view);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const changeTab = (next: string) => {
+    setTab(next);
+    setSearchParams(next === 'all' ? {} : { view: next }, { replace: true });
+  };
 
   const syncInbox = async () => {
     setSyncing(true);
     try {
-      const messages = await readDeviceInbox(100);
+      const messages = await readDeviceInbox(200);
       const added = importIncoming(messages);
       notify(added > 0 ? `${added.toLocaleString('fa-IR')} پیامک از گوشی اضافه شد.` : 'پیامک جدیدی پیدا نشد.', added > 0 ? 'success' : 'info');
     } catch (e) {
@@ -38,17 +53,24 @@ export default function InboxPage() {
     }
   };
 
+  const metaMap = useMemo(() => {
+    const map = new Map<string, InboxMeta>();
+    conversations.forEach((c) => map.set(c.id, inboxOf(c)));
+    return map;
+  }, [conversations, inboxOf]);
+
   const counts = useMemo(() => {
     const base = conversations.filter((c) => !c.archived);
+    const countBucket = (bucket: InboxMeta['bucket']) => base.filter((c) => metaMap.get(c.id)?.bucket === bucket).length;
     return {
       all: base.length,
-      personal: base.filter((c) => c.category === 'personal').length,
-      campaign: base.filter((c) => c.category === 'campaign').length,
-      sent: base.filter((c) => c.category === 'sent').length,
-      uncategorized: base.filter((c) => c.category === 'uncategorized').length,
+      priority: base.filter((c) => metaMap.get(c.id)?.priority).length,
+      personal: countBucket('personal'),
+      organizational: countBucket('organizational'),
+      advertising: countBucket('advertising'),
       archived: conversations.filter((c) => c.archived).length,
     } as Record<string, number>;
-  }, [conversations]);
+  }, [conversations, metaMap]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,16 +78,26 @@ export default function InboxPage() {
       .filter((c) => {
         if (tab === 'archived') return c.archived;
         if (c.archived) return false;
+        const meta = metaMap.get(c.id);
         if (tab === 'all') return true;
-        return c.category === tab;
+        if (tab === 'priority') return Boolean(meta?.priority);
+        return meta?.bucket === tab;
       })
       .filter((c) => {
         if (!q) return true;
-        const haystack = [c.name, c.phone, ...c.messages.map((m) => m.body)].join(' ').toLowerCase();
+        const meta = metaMap.get(c.id);
+        const haystack = [c.name, c.phone, meta?.bucket ? INBOX_BUCKET_LABELS[meta.bucket] : '', ...c.messages.map((m) => m.body)].join(' ').toLowerCase();
         return haystack.includes(q);
       })
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [conversations, tab, query]);
+      .sort((a, b) => {
+        if (tab === 'priority') {
+          const pa = Number(metaMap.get(a.id)?.priority) || 0;
+          const pb = Number(metaMap.get(b.id)?.priority) || 0;
+          if (pa !== pb) return pb - pa;
+        }
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+  }, [conversations, tab, query, metaMap]);
 
   const totalUnread = conversations.reduce((s, c) => s + (c.archived ? 0 : c.unread), 0);
 
@@ -73,27 +105,30 @@ export default function InboxPage() {
     <div className="animate-fade">
       <PageHeader
         title="صندوق پیامک"
-        subtitle={`صندوق اختصاصی کندوک • ${totalUnread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
+        subtitle={`${INBOX_BUCKET_LABELS.personal}، ${INBOX_BUCKET_LABELS.organizational} و ${INBOX_BUCKET_LABELS.advertising} • ${totalUnread.toLocaleString('fa-IR')} خوانده‌نشده`}
         actions={
           <div className="flex items-center gap-1.5">
             {isNativeApp() && (
-              <Button size="sm" variant="outline" icon={<Download size={15} />} loading={syncing} onClick={() => void syncInbox()}>
+              <Button size="sm" variant="outline" icon={<Inbox size={15} />} loading={syncing} onClick={() => void syncInbox()}>
                 پیامک‌های گوشی
               </Button>
             )}
             <Link to="/inbox/new">
-              <Button size="sm" icon={<MessageSquarePlus size={16} />}>
-                نوشتن
-              </Button>
+              <Button size="sm" icon={<MessageSquarePlus size={16} />}>نوشتن</Button>
             </Link>
           </div>
         }
       />
 
       <div className="space-y-3">
-        <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره یا متن پیام…" />
-
-        <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={setTab} />
+        <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، دسته یا متن پیام…" />
+        <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={changeTab} />
+        {tab === 'priority' && (
+          <p className="rounded-[12px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[11px] leading-6 text-ink/75">
+            <Star size={13} className="ml-1 inline fill-gold text-gold" />
+            «پیام‌های مهم» یک نمای جداگانه روی هر سه صندوق است، نه دسته چهارم. نشانه‌های متن فقط اولویت را پیشنهاد می‌دهند و هویت فرستنده را تأیید نمی‌کنند.
+          </p>
+        )}
       </div>
 
       <div className="mt-4">
@@ -101,23 +136,19 @@ export default function InboxPage() {
           <Card>
             <EmptyState
               icon={query ? <Search size={22} /> : tab === 'archived' ? <Archive size={22} /> : <Inbox size={22} />}
-              title={query ? 'نتیجه‌ای پیدا نشد' : tab === 'archived' ? 'بایگانی خالی است' : 'پیامی در این دسته نیست'}
+              title={query ? 'نتیجه‌ای پیدا نشد' : tab === 'archived' ? 'بایگانی خالی است' : 'پیامی در این بخش نیست'}
               description={
                 query
-                  ? 'عبارت جستجو را تغییر دهید. جستجو روی نام، شماره و متن پیام انجام می‌شود.'
-                  : 'با نوشتن پیام جدید یا دریافت پیام نمونه، این بخش پر می‌شود.'
+                  ? 'عبارت جستجو یا فیلتر را تغییر دهید.'
+                  : 'برای دیدن پیام‌های واقعی گوشی، از دکمه «پیامک‌های گوشی» در نسخه اندروید استفاده کنید یا پیام تازه بنویسید.'
               }
-              action={
-                <Link to="/inbox/new">
-                  <Button size="sm" icon={<MessageSquarePlus size={15} />}>نوشتن پیام</Button>
-                </Link>
-              }
+              action={<Link to="/inbox/new"><Button size="sm" icon={<MessageSquarePlus size={15} />}>نوشتن پیام</Button></Link>}
             />
           </Card>
         ) : (
-          <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
+          <Card className="overflow-hidden divide-y divide-line">
             {list.map((c) => (
-              <ConversationRow key={c.id} conversation={c} />
+              <ConversationRow key={c.id} conversation={c} meta={metaMap.get(c.id)} />
             ))}
           </Card>
         )}
@@ -126,8 +157,9 @@ export default function InboxPage() {
   );
 }
 
-function ConversationRow({ conversation: c }: { conversation: Conversation }) {
+function ConversationRow({ conversation: c, meta }: { conversation: Conversation; meta?: InboxMeta }) {
   const last = c.messages[c.messages.length - 1];
+  const inbox = meta;
   return (
     <Link to={`/inbox/${c.id}`} className="block px-4 py-3.5 transition hover:bg-warm/60">
       <div className="flex min-w-0 items-start gap-3">
@@ -138,11 +170,12 @@ function ConversationRow({ conversation: c }: { conversation: Conversation }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className={`truncate text-[14px] ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
-            <span className="ltr shrink-0 text-[10.5px] text-muted">{formatPhone(c.phone)}</span>
-            <span className="mr-auto shrink-0 text-[10.5px] text-muted">{relativeTime(c.updatedAt)}</span>
+            {inbox?.priority && <Star size={12} className="shrink-0 fill-gold text-gold" aria-label="پیام مهم" />}
+            <span className="ltr shrink-0 text-[10px] text-muted">{formatPhone(c.phone)}</span>
+            <span className="mr-auto shrink-0 text-[10px] text-muted">{relativeTime(c.updatedAt)}</span>
           </div>
           <div className="mt-1 flex min-w-0 items-center gap-2">
-            <p className={`min-w-0 flex-1 truncate text-[12.5px] ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
+            <p className={`min-w-0 flex-1 truncate text-[12px] ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
               {last?.direction === 'out' && <span className="text-muted">شما: </span>}
               {last?.body ?? 'بدون پیام'}
             </p>
@@ -152,15 +185,19 @@ function ConversationRow({ conversation: c }: { conversation: Conversation }) {
               </span>
             )}
           </div>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <Badge tone={c.category === 'campaign' ? 'gold' : c.category === 'uncategorized' ? 'warning' : 'neutral'} className="!py-0 !text-[10px]">
-              {CATEGORY_LABELS[c.category]}
-            </Badge>
-            {c.archived && <Badge tone="neutral" className="!py-0 !text-[10px]">بایگانی</Badge>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {inbox && (
+              <Badge tone={bucketTone(inbox.bucket)} className="!py-0 !text-[9.5px]">
+                {INBOX_BUCKET_LABELS[inbox.bucket]}
+              </Badge>
+            )}
+            {inbox?.priority && inbox.priorityReasons[0] && (
+              <span className="truncate text-[9.5px] text-muted">{inbox.priorityReasons[0]}</span>
+            )}
+            {inbox?.manual && <Badge tone="neutral" className="!py-0 !text-[9.5px]">دسته دستی</Badge>}
+            {c.archived && <Badge tone="neutral" className="!py-0 !text-[9.5px]">بایگانی</Badge>}
             {c.unread > 0 && (
-              <span className="ltr rounded-full bg-forest px-1.5 text-[10px] font-medium text-white">
-                {c.unread.toLocaleString('fa-IR')}
-              </span>
+              <span className="ltr mr-auto rounded-full bg-forest px-1.5 text-[10px] font-medium text-white">{c.unread.toLocaleString('fa-IR')}</span>
             )}
           </div>
         </div>

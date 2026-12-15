@@ -6,7 +6,9 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardPaste,
   Clock,
+  Download,
   FileSpreadsheet,
   FlaskConical,
   Info,
@@ -38,6 +40,7 @@ import {
 import { CampaignStatusBadge, PolicyStatusBadge } from '../components/status';
 import {
   digitsFa,
+  downloadFile,
   formatJalali,
   isoNow,
   normalizePhone,
@@ -60,12 +63,13 @@ import { formatPhone } from '../lib/format';
 import { clampToSendWindow, SEND_WINDOW, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { countSendsToday } from '../lib/dailyCounter';
 import { dayKey } from '../lib/jalali';
-import type { Campaign, Contact, ContactGroup, PolicyRule, Sim } from '../lib/types';
+import { toCsv } from '../lib/csv';
+import type { Campaign, Contact, ContactGroup, ImportedNumber, PolicyRule, Sim } from '../lib/types';
 
 export default function CampaignWizardPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { campaigns, contacts, groups, sims, sends, saveCampaign, log } = useApp();
+  const { campaigns, contacts, groups, sims, sends, suppression, saveCampaign, log } = useApp();
   const { notify } = useToast();
   const existing = campaigns.find((c) => c.id === id);
   const [draft, setDraft] = useState<Campaign>(existing ?? newCampaign());
@@ -85,7 +89,7 @@ export default function CampaignWizardPage() {
 
   const update = (patch: Partial<Campaign>) => setDraft((d) => ({ ...d, ...patch }));
   const step = draft.step;
-  const analysis = useMemo(() => buildAudience(draft, contacts), [draft, contacts]);
+  const analysis = useMemo(() => buildAudience(draft, contacts, suppression), [draft, contacts, suppression]);
   const sim = sims.find((s) => s.id === draft.simId) ?? null;
   const policy = findPolicy(sim);
   const usedToday = countSendsToday({
@@ -114,6 +118,7 @@ export default function CampaignWizardPage() {
     if (target >= 4 && draft.messageText.trim().length === 0) return 'متن پیامک را بنویسید.';
     if (target >= 5 && analysis.totalRaw === 0) return 'حداقل یک مخاطب یا شماره اضافه کنید.';
     if (target >= 6 && analysis.eligible.length === 0) return 'هیچ مخاطب واجد شرایطی وجود ندارد.';
+    if (target >= 6 && sim && draft.schedule.intervalMin < 1) return 'فاصله ارسال باید حداقل یک دقیقه باشد.';
     if (target >= 8 && !gate.allowed) return 'تا تأیید قاعده اپراتور، ادامه ممکن نیست.';
     return '';
   };
@@ -161,7 +166,7 @@ export default function CampaignWizardPage() {
         ...draft.events,
         { id: uid('ev'), at: now, type: 'approved', message: 'تأیید نهایی توسط کاربر ثبت شد.' },
         ...(startAt <= Date.now()
-          ? [{ id: uid('ev'), at: now, type: 'started' as const, message: 'اجرای شبیه‌سازی‌شده آغاز شد.' }]
+          ? [{ id: uid('ev'), at: now, type: 'started' as const, message: 'اجرای کمپین آغاز شد.' }]
           : []),
       ],
     };
@@ -473,6 +478,7 @@ function StepSource({
   const [query, setQuery] = useState('');
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [manualText, setManualText] = useState('');
+  const [pastedText, setPastedText] = useState('');
   const [fileError, setFileError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const aud = draft.audience;
@@ -510,30 +516,63 @@ function StepSource({
     try {
       const lower = file.name.toLowerCase();
       let rows: Record<string, string>[] = [];
-      let source: 'csv' | 'xlsx' = 'csv';
+      let source: ImportedNumber['source'] = 'csv';
       if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
         const XLSX = await import('xlsx');
         const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
         rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
         source = 'xlsx';
+      } else if (lower.endsWith('.txt')) {
+        const lines = (await file.text()).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+        rows = lines.map((line) => {
+          const [phone, ...nameParts] = line.split(/[\t,;]/);
+          return { phone: phone ?? '', name: nameParts.join(' ').trim() };
+        });
+        source = 'txt';
       } else {
         const { parseCsv } = await import('../lib/csv');
         rows = parseCsv(await file.text()).rows;
       }
-      const phoneKey = Object.keys(rows[0] ?? {}).find((k) => /phone|mobile|شماره|موبایل|تل/i.test(k));
-      const nameKey = Object.keys(rows[0] ?? {}).find((k) => /name|نام/i.test(k));
+      const first = rows[0] ?? {};
+      const phoneKey = Object.keys(first).find((k) => /phone|mobile|شماره|موبایل|تل/i.test(k)) ?? (source === 'txt' ? 'phone' : undefined);
+      const nameKey = Object.keys(first).find((k) => /name|نام/i.test(k)) ?? (source === 'txt' ? 'name' : undefined);
       if (!phoneKey) throw new Error('ستون شماره در فایل پیدا نشد.');
-      const list = rows
-        .map((r) => ({
-          phone: normalizePhone(r[phoneKey] ?? '') ?? (r[phoneKey] ?? '').trim(),
-          name: nameKey ? r[nameKey] : undefined,
-          source,
-        }))
+      const list: ImportedNumber[] = rows
+        .map((r, index) => {
+          const rawPhone = String(r[phoneKey] ?? '').trim();
+          return {
+            phone: normalizePhone(rawPhone) ?? rawPhone,
+            rawPhone,
+            name: nameKey ? String(r[nameKey] ?? '').trim() || undefined : undefined,
+            source,
+            rowNumber: index + 1,
+          };
+        })
         .filter((r) => r.phone);
+      if (list.length === 0) throw new Error('هیچ شماره‌ای در فایل پیدا نشد.');
       update({ audience: { ...aud, fileNumbers: [...aud.fileNumbers, ...list] } });
     } catch (e) {
       setFileError(e instanceof Error ? e.message : 'خواندن فایل ناموفق بود.');
     }
+  };
+
+  const addPasted = () => {
+    const lines = pastedText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return;
+    const offset = aud.fileNumbers.length;
+    const list: ImportedNumber[] = lines.map((line, index) => {
+      const [rawPhone, ...nameParts] = line.split(/[\t,;]/);
+      const raw = (rawPhone ?? '').trim();
+      return {
+        phone: normalizePhone(raw) ?? raw,
+        rawPhone: raw,
+        name: nameParts.join(' ').trim() || undefined,
+        source: 'paste' as const,
+        rowNumber: offset + index + 1,
+      };
+    });
+    update({ audience: { ...aud, fileNumbers: [...aud.fileNumbers, ...list] } });
+    setPastedText('');
   };
 
   return (
@@ -547,7 +586,7 @@ function StepSource({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Users size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">دفترچه مخاطبان کندوک</p>
+            <p className="text-[13px] font-semibold">دفترچه مخاطبان مکدان</p>
           </div>
           <Badge tone="neutral">{digitsFa(aud.contactIds.length + aud.groupIds.length)} انتخاب</Badge>
         </div>
@@ -572,7 +611,7 @@ function StepSource({
                 }`}
               >
                 <span className="truncate">{g.name}</span>
-                <span className="ltr text-[10px] text-muted">{digitsFa(contacts.filter((c) => c.groupId === g.id).length)}</span>
+                <span className="ltr text-[10px] text-muted">{digitsFa(contacts.filter((c) => c.groupId === g.id || c.groupIds?.includes(g.id)).length)}</span>
               </button>
             ))}
           </div>
@@ -645,9 +684,9 @@ function StepSource({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileSpreadsheet size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">فایل CSV یا Excel</p>
+            <p className="text-[13px] font-semibold">فایل Excel، CSV یا TXT</p>
           </div>
-          <Badge tone={aud.fileNumbers.length > 0 ? 'success' : 'neutral'}>{digitsFa(aud.fileNumbers.length)} شماره</Badge>
+          <Badge tone={aud.fileNumbers.length > 0 ? 'success' : 'neutral'}>{digitsFa(aud.fileNumbers.length)} ردیف</Badge>
         </div>
         <button
           onClick={() => fileRef.current?.click()}
@@ -675,11 +714,72 @@ function StepSource({
             <Trash2 size={12} /> پاک کردن فهرست فایل
           </button>
         )}
-        <p className="mt-2 text-[10px] leading-5 text-muted">فایل در مرورگر خوانده می‌شود و به هیچ سروری ارسال نمی‌شود.</p>
+        <p className="mt-2 text-[10px] leading-5 text-muted">فایل در مرورگر خوانده می‌شود و به هیچ سروری ارسال نمی‌شود. شماره ردیف اصلی هر ردیف حفظ می‌شود.</p>
       </div>
 
+      {/* plain text paste */}
+      <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
+        <div className="flex items-center gap-2">
+          <ClipboardPaste size={16} className="text-evergreen" />
+          <p className="text-[13px] font-semibold">چسباندن فهرست از Notepad</p>
+        </div>
+        <TextArea
+          value={pastedText}
+          onChange={(e) => setPastedText(e.target.value)}
+          rows={3}
+          placeholder={'09120000130\n09120000131, نام مخاطب'}
+          className="ltr mt-2 text-left text-[12px]"
+        />
+        <Button size="sm" variant="outline" className="mt-2" onClick={addPasted} disabled={!pastedText.trim()}>
+          افزودن متن به فهرست
+        </Button>
+      </div>
+
+      {/* original row range */}
+      {aud.fileNumbers.length > 0 && (
+        <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
+          <p className="text-[13px] font-semibold">انتخاب بازه ردیف اصلی (اختیاری)</p>
+          <p className="mt-1 text-[10.5px] leading-5 text-muted">
+            شماره ردیف فایل اصلی را وارد کنید. ردیف‌ها بعد از فیلتر دوباره شماره‌گذاری نمی‌شوند. مثال: از ۱۰۵۰ تا ۱۵۰۰ → ۴۵۱ ردیف.
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Field label="از ردیف" className="!mb-0">
+              <Input
+                type="number"
+                min={1}
+                value={aud.rangeStart ?? ''}
+                onChange={(e) => update({ audience: { ...aud, rangeStart: e.target.value ? Math.max(1, Number(e.target.value)) : null } })}
+                className="ltr text-left"
+                placeholder="1050"
+              />
+            </Field>
+            <Field label="تا ردیف" className="!mb-0">
+              <Input
+                type="number"
+                min={1}
+                value={aud.rangeEnd ?? ''}
+                onChange={(e) => update({ audience: { ...aud, rangeEnd: e.target.value ? Math.max(1, Number(e.target.value)) : null } })}
+                className="ltr text-left"
+                placeholder="1500"
+              />
+            </Field>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
+            <span>
+              {digitsFa(analysis.entries.filter((e) => e.source === 'file').length)} ردیف در بازه انتخاب شده
+              {analysis.rangeExcluded > 0 ? ` • ${digitsFa(analysis.rangeExcluded)} ردیف بیرون بازه` : ''}
+            </span>
+            {(aud.rangeStart != null || aud.rangeEnd != null) && (
+              <button onClick={() => update({ audience: { ...aud, rangeStart: null, rangeEnd: null } })} className="font-medium text-evergreen">
+                حذف محدوده
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <MiniStat label="شماره خام" value={digitsFa(analysis.totalRaw)} />
+        <MiniStat label="ردیف در بازه" value={digitsFa(analysis.totalRaw)} />
         <MiniStat label="واجد شرایط" value={digitsFa(analysis.eligible.length)} />
       </div>
     </div>
@@ -709,6 +809,12 @@ function StepAudience({
         <MiniStat label="بدون رضایت / لغو" value={digitsFa(analysis.unsubscribed.length + analysis.noConsent.length)} />
       </div>
 
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <MiniStat label="در فهرست عدم ارسال" value={digitsFa(analysis.suppressed.length)} />
+        <MiniStat label="نیازمند بررسی رضایت" value={digitsFa(analysis.consentReview)} />
+        <MiniStat label="بیرون از بازه" value={digitsFa(analysis.rangeExcluded)} />
+      </div>
+
       <div className="mt-3 space-y-2 rounded-[13px] border border-[#EAE6D9] bg-warm/40 p-3">
         <Switch
           checked={aud.excludeUnsubscribed}
@@ -728,12 +834,28 @@ function StepAudience({
         </div>
       </div>
 
-      {(analysis.invalid.length > 0 || analysis.unsubscribed.length > 0 || analysis.noConsent.length > 0) && (
+      {(analysis.invalid.length > 0 || analysis.unsubscribed.length > 0 || analysis.noConsent.length > 0 || analysis.suppressed.length > 0 || analysis.consentReview > 0) && (
         <div className="mt-3">
           <Callout tone="warning" title="موارد نیازمند توجه">
             {analysis.invalid.length > 0 && <span className="block">{digitsFa(analysis.invalid.length)} شماره نامعتبر</span>}
             {analysis.unsubscribed.length > 0 && <span className="block">{digitsFa(analysis.unsubscribed.length)} مخاطب لغو عضویت کرده است</span>}
             {analysis.noConsent.length > 0 && <span className="block">{digitsFa(analysis.noConsent.length)} مخاطب رضایت معتبر ندارد</span>}
+            {analysis.suppressed.length > 0 && <span className="block">{digitsFa(analysis.suppressed.length)} شماره در فهرست سراسری عدم ارسال است</span>}
+            {analysis.consentReview > 0 && <span className="block">{digitsFa(analysis.consentReview)} شماره خارج از دفترچه برای بررسی رضایت تبلیغاتی نیاز دارد</span>}
+            <button
+              type="button"
+              className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-evergreen underline"
+              onClick={() => {
+                const excluded = analysis.entries.filter((e) => e.reason);
+                const csv = toCsv(
+                  ['ردیف اصلی', 'شماره اصلی', 'نام', 'منبع', 'دلیل'],
+                  excluded.map((e) => [e.fileRow ?? '', e.originalPhone, e.name, e.source, e.reason]),
+                );
+                downloadFile(`campaign_import_errors_${Date.now()}.csv`, csv, 'text/csv');
+              }}
+            >
+              <Download size={13} /> خروجی ردیف‌های خارج‌شده از صف
+            </button>
           </Callout>
         </div>
       )}
@@ -821,6 +943,17 @@ function StepAudience({
           </div>
         )}
 
+        <Field label="سقف ارسال روزانه این کمپین" hint="اختیاری؛ خالی یعنی فقط سقف سیم‌کارت و قاعده اپراتور اعمال شود.">
+          <Input
+            type="number"
+            min={1}
+            value={draft.dailyCap ?? ''}
+            onChange={(e) => update({ dailyCap: e.target.value ? Math.max(1, Number(e.target.value)) : null })}
+            placeholder="مثلاً 300"
+            className="ltr text-left"
+          />
+        </Field>
+
         <Field label="فاصله ارسال" hint="این فاصله یک درخواست زمان‌بندی است، نه نرخ مجاز تأییدشده اپراتور.">
           <div className="flex flex-wrap gap-1.5">
             {[2, 5].map((m) => (
@@ -893,7 +1026,7 @@ function StepAudit({
             <p className="text-[12.5px] font-semibold">{gate.title}</p>
             <p className="mt-1 text-[11px] leading-6 text-ink/75">{gate.detail}</p>
             <p className="mt-1 text-[10.5px] leading-5 text-muted">
-              این قاعده توسط مالک به‌صورت فایل به‌روزرسانی تعیین می‌شود و برای کاربر قابل ویرایش نیست.
+              این قاعده برای کاربر قابل ویرایش نیست. سهم روزانه بخش‌های پیامک در صفحه سیم‌کارت قابل پیکربندی است و سقف تأییدشده اپراتور نیست.
             </p>
           </div>
         </div>
@@ -907,7 +1040,7 @@ function StepAudit({
       <RowGroup title="سیم‌کارت">
         <Row label="انتخاب‌شده" value={sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator}` : 'انتخاب نشده'} />
         <Row label="نوع خط" value={sim?.lineType ?? '—'} />
-        <Row label="وضعیت (شبیه‌سازی)" value={sim?.connection === 'active' ? 'فعال' : 'غیرفعال'} />
+        <Row label="وضعیت اتصال" value={sim?.connection === 'active' ? 'فعال' : 'غیرفعال'} />
       </RowGroup>
 
       <RowGroup title="پیام">
@@ -951,7 +1084,7 @@ function StepAudit({
 
       {!gate.allowed && (
         <Callout tone="error" icon={<AlertTriangle size={16} />} title="تأیید کمپین مسدود است">
-          تا زمانی که محدودیت رسمی اپراتور با منبع و تاریخ ثبت نشود، کندوک اجازه اجرا نمی‌دهد. این محدودیت عمدی است و
+          تا زمانی که محدودیت رسمی اپراتور با منبع و تاریخ ثبت نشود، مکدان اجازه اجرا نمی‌دهد. این محدودیت عمدی است و
           نباید دور زده شود.
         </Callout>
       )}
@@ -1010,12 +1143,12 @@ function StepTest({
     }
     setStage('queued');
     setSending(true);
-    const result = await sendMessage({ simId: sim.id, phone: normalized, body: renderTemplate(draft.messageText || 'متن کمپین خالی است.', { firstName: 'تست', lastName: 'کندوک', city: 'تهران', business: 'کسب‌وکار نمونه' }) });
+    const result = await sendMessage({ simId: sim.id, phone: normalized, body: renderTemplate(draft.messageText || 'متن کمپین خالی است.', { firstName: 'تست', lastName: 'مکدان', city: 'تهران', business: 'کسب‌وکار نمونه' }) });
     setSending(false);
     if (result.ok) {
       setStage('submitted');
       update({ testConfirmed: true });
-      notify('تست با موفقیت انجام شد.', 'success');
+      notify('پیامک تست برای ارسال ثبت شد؛ تحویل تأییدشده نیست.', 'success');
     } else {
       setStage('failed');
       notify(result.error ?? 'تست ناموفق بود.', 'error');
@@ -1042,7 +1175,7 @@ function StepTest({
           <p className="whitespace-pre-wrap break-words">
             {renderTemplate(draft.messageText || 'متن کمپین خالی است.', {
               firstName: 'تست',
-              lastName: 'کندوک',
+              lastName: 'مکدان',
               city: 'تهران',
               business: 'کسب‌وکار نمونه',
             })}
@@ -1056,7 +1189,7 @@ function StepTest({
         </Button>
         {stage !== 'idle' && (
           <span className={`rounded-full px-2 py-0.5 text-[9.5px] ${stage === 'submitted' ? 'bg-success/15 text-success' : stage === 'failed' ? 'bg-error/15 text-error' : 'bg-warm text-muted'}`}>
-            {stage === 'queued' ? 'در صف' : stage === 'submitted' ? 'ارسال شد' : 'ناموفق'}
+            {stage === 'queued' ? 'در صف' : stage === 'submitted' ? 'برای ارسال ثبت شد' : 'ناموفق'}
           </span>
         )}
       </div>
