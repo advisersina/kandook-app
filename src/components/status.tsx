@@ -58,7 +58,7 @@ export const CONSENT_LABELS = {
 
 export const SOURCE_LABELS = {
   manual: 'ورود دستی',
-  phonebook: 'دفترچه تلفن (شبیه‌سازی)',
+  phonebook: 'دفترچه تلفن',
   csv: 'فایل CSV',
   xlsx: 'فایل Excel',
   demo: 'داده نمونه',

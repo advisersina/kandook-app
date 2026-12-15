@@ -25,18 +25,18 @@ import {
 } from '../components/ui';
 import { CATEGORY_LABELS, CONSENT_LABELS, MESSAGE_STATUS, MessageStatusBadge } from '../components/status';
 import { formatJalali, formatPhone, isoNow, renderTemplate, smsEstimate, uid } from '../lib/format';
-import { SimulationNotice } from '../components/Layout';
 import type { InboxCategory } from '../lib/types';
 
 export default function ConversationPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { conversations, sims, contacts, markConversationRead, appendMessage, updateMessageStatus, archiveConversation, deleteConversation, setConversationCategory } = useApp();
+  const { conversations, sims, contacts, markConversationRead, appendMessage, updateMessageStatus, archiveConversation, deleteConversation, setConversationCategory, sendMessage } = useApp();
   const { notify } = useToast();
   const [text, setText] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedSim, setSelectedSim] = useState(sims.find((s) => s.selected)?.id ?? sims[0]?.id ?? '');
+  const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   const conversation = conversations.find((c) => c.id === id);
@@ -67,9 +67,9 @@ export default function ConversationPage() {
 
   const estimate = smsEstimate(text);
 
-  const send = () => {
+  const send = async () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || sending) return;
     const msgId = uid('msg');
     appendMessage(conversation.id, {
       id: msgId,
@@ -81,11 +81,11 @@ export default function ConversationPage() {
       campaignId: null,
     });
     setText('');
-    notify('پیام در صف شبیه‌سازی قرار گرفت.', 'info');
-    window.setTimeout(() => {
-      updateMessageStatus(conversation.id, msgId, 'submitted');
-      window.setTimeout(() => updateMessageStatus(conversation.id, msgId, 'delivered'), 2200);
-    }, 1400);
+    setSending(true);
+    const result = await sendMessage({ simId: selectedSim, phone: conversation.phone, body });
+    updateMessageStatus(conversation.id, msgId, result.ok ? 'submitted' : 'failed');
+    setSending(false);
+    notify(result.ok ? 'پیامک ارسال شد.' : result.error ?? 'ارسال ناموفق بود.', result.ok ? 'success' : 'error');
   };
 
   return (
@@ -199,23 +199,17 @@ export default function ConversationPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  send();
+                  void send();
                 }
               }}
             />
-            <Button onClick={send} disabled={!text.trim()} className="shrink-0" size="md">
+            <Button onClick={() => void send()} loading={sending} disabled={!text.trim()} className="shrink-0" size="md">
               ارسال
             </Button>
           </div>
-          <p className="mt-1.5 text-[10px] text-muted">ارسال واقعی در این نسخه فعال نیست؛ وضعیت پیام شبیه‌سازی می‌شود.</p>
+          <p className="mt-1.5 text-[10px] text-muted">پیام از سیم‌کارت انتخاب‌شده با گوشی شما ارسال می‌شود.</p>
         </div>
       </Card>
-
-      <div className="mt-3">
-        <SimulationNotice>
-          این گفتگو نمونه است. پیام‌ها به شبکه اپراتور ارسال نمی‌شوند و روی همین مرورگر ذخیره می‌شوند.
-        </SimulationNotice>
-      </div>
 
       <Modal open={detailsOpen} onClose={() => setDetailsOpen(false)} title="اطلاعات گفتگو">
         <div className="space-y-3 text-[13px]">

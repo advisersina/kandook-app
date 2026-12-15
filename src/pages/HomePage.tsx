@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,9 +19,21 @@ import { CampaignStatusBadge, CATEGORY_LABELS, MessageStatusBadge } from '../com
 import { formatJalali, relativeTime, smsEstimate } from '../lib/format';
 import { buildAudience, campaignProgress, evaluatePolicy, findPolicy } from '../lib/campaign';
 import { OverviewStat } from '../components/Layout';
+import { useToast } from '../components/ui';
+import { isNativeApp } from '../services/smsGateway';
 
 export default function HomePage() {
-  const { contacts, conversations, campaigns, sims, policies, settings } = useApp();
+  const { contacts, conversations, campaigns, sims, policies, settings, syncSims } = useApp();
+  const { notify } = useToast();
+  const [syncing, setSyncing] = useState(false);
+
+  const enableSms = async () => {
+    setSyncing(true);
+    const result = await syncSims();
+    setSyncing(false);
+    if (result.ok) notify(`${result.count.toLocaleString('fa-IR')} سیم‌کارت شناسایی شد.`, 'success');
+    else notify(result.error ?? 'خواندن سیم‌کارت ناموفق بود.', 'error');
+  };
 
   const unread = conversations.reduce((sum, c) => sum + (c.archived ? 0 : c.unread), 0);
   const eligible = contacts.filter((c) => c.consent === 'granted' && !c.unsubscribed).length;
@@ -53,7 +66,7 @@ export default function HomePage() {
           <path d="M48 22 L70 35 V57 L48 70 L26 57 V35 Z" stroke="#E1C98E" strokeWidth="1.5" />
         </svg>
         <div className="relative">
-          <p className="text-[11.5px] font-medium tracking-wide text-softgold/90">KANDOOK • نسخه نمایشی ۱.۰</p>
+          <p className="text-[11.5px] font-medium tracking-wide text-softgold/90">KANDOOK • ارتباط پیامکی</p>
           <h1 className="mt-1.5 text-[20px] font-bold leading-8 sm:text-[24px]">
             {greeting}
             {settings.ownerName ? `، ${settings.ownerName}` : ''}
@@ -98,7 +111,7 @@ export default function HomePage() {
         <OverviewStat
           label="سیم‌کارت فعال"
           value={sims.filter((s) => s.connection === 'active').length.toLocaleString('fa-IR')}
-          hint="وضعیت شبیه‌سازی"
+          hint="شناسایی‌شده از دستگاه"
           icon={<Smartphone size={16} />}
         />
       </section>
@@ -195,7 +208,7 @@ export default function HomePage() {
                 </div>
                 <div className="mt-3.5">
                   <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
-                    <span>پیشرفت صف (شبیه‌سازی)</span>
+                    <span>پیشرفت صف</span>
                     <span className="ltr">{campaignProgress(nextCampaign)}%</span>
                   </div>
                   <Progress value={campaignProgress(nextCampaign)} />
@@ -229,7 +242,7 @@ export default function HomePage() {
         <div className="min-w-0 space-y-5 lg:col-span-2">
           {/* selected sim */}
           <section>
-            <SectionTitle title="سیم‌کارت انتخابی" subtitle="وضعیت نمایشی، بدون اتصال به سخت‌افزار" />
+            <SectionTitle title="سیم‌کارت انتخابی" subtitle="خط واقعی این گوشی برای ارسال" />
             <Card className="p-4">
               {selectedSim ? (
                 <>
@@ -294,10 +307,21 @@ export default function HomePage() {
           </section>
 
           <Card className="border-gold/25 bg-gold/[0.06] p-4">
-            <p className="text-[11.5px] font-semibold text-[#8A6B2C]">یادآوری شفافیت</p>
+            <p className="text-[11.5px] font-semibold text-[#8A6B2C]">ارسال واقعی پیامک</p>
             <p className="mt-1 text-[11px] leading-6 text-ink/75">
-              این نسخه یک نمونه وب است. ارسال واقعی پیامک، خواندن پیامک‌های گوشی و انتخاب سیم‌کارت واقعی انجام نمی‌شود.
+              کندوک پیامک را با سیم‌کارت انتخابی همین گوشی می‌فرستد. برای کار با کمپین‌ها و صندوق، خط را فعال کنید.
             </p>
+            {isNativeApp() && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                loading={syncing}
+                onClick={() => void enableSms()}
+              >
+                فعال‌سازی دسترسی پیامک
+              </Button>
+            )}
           </Card>
         </div>
       </div>

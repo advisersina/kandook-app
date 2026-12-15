@@ -9,7 +9,9 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
-    overflow-x: hidden;
+    /* Do not set overflow here. Any overflow other than visible on <html>
+       turns it into a scroll container with content height, and the page then
+       cannot scroll at all (broken scroll on Android WebView). */
   }
   body {
     overscroll-behavior-y: contain;

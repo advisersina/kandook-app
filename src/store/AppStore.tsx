@@ -13,23 +13,20 @@ import type {
   Sim,
 } from '../lib/types';
 import { dbDelete, dbPut, loadAll, replaceAll, wipeAll } from '../lib/db';
-import {
-  demoAudit,
-  demoCampaigns,
-  demoContacts,
-  demoConversations,
-  demoGroups,
-  demoOccasionSends,
-  demoOccasions,
-  demoPolicies,
-  demoSettings,
-  demoSms,
-} from '../lib/seed';
-import { isoNow, uid } from '../lib/format';
+import { isoNow, normalizePhone, renderTemplate, uid } from '../lib/format';
 import { dayKey } from '../lib/jalali';
-import { isWithinSendWindow, OPERATOR_RULES } from '../lib/operatorRules';
-import { campaignScheduleDate, findPolicy } from '../lib/campaign';
+import { isWithinSendWindow, OPERATOR_RULES as RULES } from '../lib/operatorRules';
+import { buildAudience, campaignScheduleDate, findPolicy } from '../lib/campaign';
 import { countSendsToday } from '../lib/dailyCounter';
+import {
+  getDeviceSims,
+  onSmsDelivered,
+  onSmsFailed,
+  operatorFromCarrier,
+  sendSms,
+  type DeviceSim,
+  type DeviceSms,
+} from '../services/smsGateway';
 
 interface AppState {
   contacts: Contact[];
@@ -42,6 +39,11 @@ interface AppState {
   sends: OccasionSend[];
   settings: AppSettings;
   audit: AuditEntry[];
+}
+
+interface SendResult {
+  ok: boolean;
+  error?: string;
 }
 
 interface AppContextValue extends AppState {
@@ -66,11 +68,15 @@ interface AppContextValue extends AppState {
   recordOccasionSends: (records: OccasionSend[]) => void;
   setCampaignQueue: (id: string, action: 'pause' | 'resume' | 'cancel' | 'start') => void;
   selectSim: (id: string) => void;
+  updateSim: (sim: Sim) => void;
+  syncSims: () => Promise<{ ok: boolean; count: number; error?: string }>;
+  sendMessage: (args: { simId: string | null; phone: string; body: string }) => Promise<SendResult>;
+  importIncoming: (list: DeviceSms[]) => number;
   updateSettings: (patch: Partial<AppSettings>) => void;
   log: (entry: Omit<AuditEntry, 'id' | 'at'>) => void;
   exportBackup: () => string;
   importBackup: (json: string) => Promise<void>;
-  resetDemoData: () => Promise<void>;
+  resetAll: () => Promise<void>;
   deleteAllData: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -83,18 +89,55 @@ export function useApp(): AppContextValue {
   return ctx;
 }
 
+const defaultSettings: AppSettings = {
+  id: 'app',
+  ownerName: '',
+  timezone: 'Asia/Tehran',
+  defaultSimId: null,
+  signature: '',
+  createdAt: isoNow(),
+  lastBackupAt: null,
+  smsPackageActive: false,
+};
+
 const initial: AppState = {
   contacts: [],
   groups: [],
   conversations: [],
   campaigns: [],
   sims: [],
-  policies: [],
+  policies: RULES,
   occasions: [],
   sends: [],
-  settings: demoSettings,
+  settings: defaultSettings,
   audit: [],
 };
+
+function deviceSimToSim(device: DeviceSim, existing: Sim[]): Sim {
+  const previous =
+    existing.find((s) => s.check.subscriptionId === device.subscriptionId) ??
+    existing.find((s) => s.slot === device.slotIndex + 1);
+  const operator = operatorFromCarrier(device.carrierName);
+  return {
+    id: previous?.id ?? `sim_${device.subscriptionId}`,
+    slot: device.slotIndex + 1,
+    operator: operator === 'سایر' ? (previous?.operator ?? 'همراه اول') : operator,
+    lineType: previous?.lineType ?? 'دائمی',
+    label: device.displayName || device.carrierName || `سیم ${device.slotIndex + 1}`,
+    connection: 'active',
+    selected: previous?.selected ?? false,
+    lastStatus: 'شناسایی شد از دستگاه',
+    lastStatusAt: isoNow(),
+    campaignId: previous?.campaignId ?? null,
+    check: {
+      level: 'device',
+      detectedAt: isoNow(),
+      deviceId: null,
+      subscriptionId: device.subscriptionId,
+    },
+    simulated: false,
+  };
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(initial);
@@ -104,8 +147,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   campaignsRef.current = state.campaigns;
   const simsRef = useRef<Sim[]>([]);
   simsRef.current = state.sims;
+  const contactsRef = useRef<Contact[]>([]);
+  contactsRef.current = state.contacts;
   const sendsRef = useRef<OccasionSend[]>([]);
   sendsRef.current = state.sends;
+  const busyRef = useRef<Set<string>>(new Set());
+  const lastSendRef = useRef<Record<string, number>>({});
 
   const persist = useCallback(<T extends { id: string }>(store: keyof DbShape, value: T) => {
     void dbPut(store as never, value);
@@ -125,36 +172,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const data = await loadAll();
-      const isEmpty = (data.contacts ?? []).length === 0 && (data.campaigns ?? []).length === 0 && !data.settings;
-      if (isEmpty) {
-        const seedState: AppState = {
-          contacts: demoContacts,
-          groups: demoGroups,
-          conversations: demoConversations,
-          campaigns: demoCampaigns,
-          sims: demoSms,
-          policies: demoPolicies,
-          occasions: demoOccasions,
-          sends: demoOccasionSends,
-          settings: demoSettings,
-          audit: demoAudit,
-        };
-        await replaceAll(seedState);
-        setState(seedState);
-      } else {
-        setState({
-          contacts: data.contacts ?? [],
-          groups: data.groups ?? [],
-          conversations: data.conversations ?? [],
-          campaigns: data.campaigns ?? [],
-          sims: data.sims ?? demoSms,
-          policies: OPERATOR_RULES,
-          occasions: data.occasions ?? [],
-          sends: data.sends ?? [],
-          settings: data.settings ?? demoSettings,
-          audit: data.audit ?? [],
-        });
-      }
+      const next: AppState = {
+        contacts: data.contacts ?? [],
+        groups: data.groups ?? [],
+        conversations: data.conversations ?? [],
+        campaigns: data.campaigns ?? [],
+        sims: data.sims ?? [],
+        policies: RULES,
+        occasions: data.occasions ?? [],
+        sends: data.sends ?? [],
+        settings: data.settings ?? defaultSettings,
+        audit: data.audit ?? [],
+      };
+      if (!data.settings) void dbPut('settings', defaultSettings);
+      setState(next);
       setReady(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'بارگذاری داده محلی ناموفق بود');
@@ -166,116 +197,192 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void bootstrap();
   }, [bootstrap]);
 
-  /* --------------------- simulated campaign queue engine --------------------- */
+  /* --------------------- real campaign sending engine --------------------- */
   useEffect(() => {
-    const timer = setInterval(() => {
-      // Privacy policy: no sending outside 08:00–20:00.
+    let stopped = false;
+
+    const patchCampaign = (id: string, updater: (c: Campaign) => Campaign) => {
+      setState((s) => {
+        const target = s.campaigns.find((c) => c.id === id);
+        if (!target) return s;
+        const updated = updater(target);
+        void dbPut('campaigns', updated);
+        return { ...s, campaigns: s.campaigns.map((c) => (c.id === id ? updated : c)) };
+      });
+    };
+
+    const tick = async () => {
+      if (stopped) return;
       const now = new Date();
       if (!isWithinSendWindow(now)) return;
-      // Scheduler: start approved campaigns whose scheduled time has arrived.
-      const dueScheduled = campaignsRef.current.filter(
+
+      // Scheduled campaigns start when their time arrives.
+      const due = campaignsRef.current.filter(
         (c) => c.status === 'scheduled' && c.approvedAt && campaignScheduleDate(c).getTime() <= now.getTime(),
       );
-      if (dueScheduled.length > 0) {
-        const dueIds = new Set(dueScheduled.map((c) => c.id));
-        setState((s) => {
-          const nextCampaigns = s.campaigns.map((c) => {
-            if (!dueIds.has(c.id)) return c;
-            const updated: Campaign = {
-              ...c,
-              status: 'running',
-              queueState: 'running',
-              startedAt: isoNow(),
-              updatedAt: isoNow(),
-              events: [...c.events, { id: uid('ev'), at: isoNow(), type: 'started', message: 'اجرای شبیه‌سازی‌شده به‌صورت خودکار آغاز شد.' }],
-            };
-            void dbPut('campaigns', updated);
-            return updated;
-          });
-          return { ...s, campaigns: nextCampaigns };
-        });
-      }
+      due.forEach((c) => {
+        patchCampaign(c.id, (cur) => ({
+          ...cur,
+          status: 'running',
+          queueState: 'running',
+          startedAt: isoNow(),
+          updatedAt: isoNow(),
+          events: [...cur.events, { id: uid('ev'), at: isoNow(), type: 'started', message: 'اجرای کمپین آغاز شد.' }],
+        }));
+      });
+
       const running = campaignsRef.current.filter((c) => c.status === 'running');
-      if (running.length === 0) return;
-      const updates: Campaign[] = [];
-      const today = dayKey(new Date());
-      running.forEach((campaign) => {
-        const total = campaign.stats.eligible;
-        if (total === 0 || campaign.stats.sent + campaign.stats.failed >= total) {
-          const done: Campaign = {
-            ...campaign,
+      for (const campaign of running) {
+        if (busyRef.current.has(campaign.id)) continue;
+        const intervalMs = Math.max(1, campaign.schedule.intervalMin) * 60000;
+        const last = lastSendRef.current[campaign.id] ?? 0;
+        if (now.getTime() - last < intervalMs) continue;
+
+        const sim = simsRef.current.find((s) => s.id === campaign.simId);
+        const subId = sim?.check.subscriptionId;
+        if (!sim || subId == null) {
+          patchCampaign(campaign.id, (cur) => ({
+            ...cur,
+            status: 'paused',
+            queueState: 'paused',
+            updatedAt: isoNow(),
+            events: [...cur.events, { id: uid('ev'), at: isoNow(), type: 'paused', message: 'سیم‌کارت انتخاب‌شده روی این دستگاه در دسترس نیست.' }],
+          }));
+          continue;
+        }
+
+        const audience = buildAudience(campaign, contactsRef.current).eligible;
+        const index = campaign.stats.sent + campaign.stats.failed;
+        if (index >= audience.length) {
+          patchCampaign(campaign.id, (cur) => ({
+            ...cur,
             status: 'completed',
             queueState: 'completed',
             updatedAt: isoNow(),
-            events: [
-              ...campaign.events,
-              { id: uid('ev'), at: isoNow(), type: 'completed', message: 'همه پیام‌های صف تعیین تکلیف شدند.' },
-            ],
-          };
-          updates.push(done);
-          return;
+            events: [...cur.events, { id: uid('ev'), at: isoNow(), type: 'completed', message: 'همه پیام‌های صف ارسال شد.' }],
+          }));
+          continue;
         }
-        // Shared daily cap across all campaigns and occasions on this SIM.
-        const sim = simsRef.current.find((x) => x.id === campaign.simId) ?? null;
-        const policy = sim ? findPolicy(sim) : null;
-        const cap = policy?.dailyLimit ?? null;
+
+        const policy = findPolicy(sim);
         const usedByOthers = countSendsToday({
           simId: campaign.simId,
-          day: today,
+          day: dayKey(new Date()),
           campaigns: campaignsRef.current,
           sends: sendsRef.current,
           excludeCampaignId: campaign.id,
         });
-        const submitted = campaign.stats.sent + campaign.stats.failed;
-        if (cap !== null && usedByOthers + submitted + 1 > cap) {
-          const paused: Campaign = {
-            ...campaign,
+        if (policy?.dailyLimit != null && usedByOthers + index + 1 > policy.dailyLimit) {
+          patchCampaign(campaign.id, (cur) => ({
+            ...cur,
             status: 'paused',
             queueState: 'paused',
             updatedAt: isoNow(),
-            events: [
-              ...campaign.events,
-              { id: uid('ev'), at: isoNow(), type: 'paused', message: 'سقف روزانهٔ مشترک این سیم‌کارت پر شد؛ اجرا متوقف شد.' },
-            ],
-          };
-          updates.push(paused);
-          return;
+            events: [...cur.events, { id: uid('ev'), at: isoNow(), type: 'paused', message: 'سقف روزانهٔ این سیم‌کارت پر شد؛ اجرا متوقف شد.' }],
+          }));
+          continue;
         }
-        const failedNow = Math.random() < 0.12;
-        const nextSent = campaign.stats.sent + (failedNow ? 0 : 1);
-        const nextFailed = campaign.stats.failed + (failedNow ? 1 : 0);
-        const deliveredNow = !failedNow && Math.random() < 0.9;
-        updates.push({
-          ...campaign,
-          updatedAt: isoNow(),
-          stats: {
-            ...campaign.stats,
-            sent: nextSent,
-            failed: nextFailed,
-            delivered: campaign.stats.delivered + (deliveredNow ? 1 : 0),
-          },
+
+        const entry = audience[index];
+        const contact = contactsRef.current.find((c) => c.id === entry.contactId);
+        const [firstName, ...rest] = (entry.name || '').split(' ');
+        const text = renderTemplate(campaign.messageText, {
+          firstName: firstName || 'مشتری',
+          lastName: rest.join(' '),
+          city: contact?.city ?? '',
+          business: contact?.business ?? '',
         });
-      });
-      setState((s) => {
-        const map = new Map(updates.map((u) => [u.id, u]));
-        const nextCampaigns = s.campaigns.map((c) => map.get(c.id) ?? c);
-        updates.forEach((u) => {
-          void dbPut('campaigns', u);
-          if (u.status === 'completed') {
-            const entry: AuditEntry = {
-              id: uid('aud'),
-              at: isoNow(),
-              area: 'campaign',
-              action: 'پایان اجرای شبیه‌سازی',
-              detail: `کمپین «${u.title}» به پایان رسید.`,
-            };
-            void dbPut('audit', entry);
-          }
+
+        busyRef.current.add(campaign.id);
+        lastSendRef.current[campaign.id] = now.getTime();
+        try {
+          await sendSms(subId, entry.phone, text);
+          patchCampaign(campaign.id, (cur) => ({
+            ...cur,
+            updatedAt: isoNow(),
+            stats: { ...cur.stats, sent: cur.stats.sent + 1 },
+          }));
+        } catch (e) {
+          const message = e instanceof Error ? e.message : 'ارسال ناموفق بود';
+          patchCampaign(campaign.id, (cur) => ({
+            ...cur,
+            updatedAt: isoNow(),
+            stats: { ...cur.stats, failed: cur.stats.failed + 1 },
+            events: [
+              ...cur.events,
+              { id: uid('ev'), at: isoNow(), type: 'failed', message: `ارسال به ${entry.phone} ناموفق بود: ${message}` },
+            ],
+          }));
+        } finally {
+          busyRef.current.delete(campaign.id);
+        }
+      }
+    };
+
+    void tick();
+    const timer = setInterval(() => void tick(), 3000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, []);
+
+  /* -------------------------- delivery callbacks -------------------------- */
+  useEffect(() => {
+    const markDelivered = (phone: string) => {
+      const normalized = normalizePhone(phone);
+      if (!normalized) return;
+      setState((prev) => {
+        let changed = false;
+        const conversations = prev.conversations.map((conv) => {
+          if (conv.phone !== normalized) return conv;
+          let touched = false;
+          const messages = conv.messages.map((m) => {
+            if (m.direction === 'out' && m.status === 'submitted') {
+              touched = true;
+              return { ...m, status: 'delivered' as const };
+            }
+            return m;
+          });
+          if (!touched) return conv;
+          changed = true;
+          const updated = { ...conv, messages };
+          void dbPut('conversations', updated);
+          return updated;
         });
-        return { ...s, campaigns: nextCampaigns };
+        return changed ? { ...prev, conversations } : prev;
       });
-    }, 1600);
-    return () => clearInterval(timer);
+    };
+
+    const offDelivered = onSmsDelivered((data) => markDelivered(data.phoneNumber));
+    const offFailed = onSmsFailed((data) => {
+      const normalized = normalizePhone(data.phoneNumber);
+      if (!normalized) return;
+      setState((prev) => {
+        let changed = false;
+        const conversations = prev.conversations.map((conv) => {
+          if (conv.phone !== normalized) return conv;
+          let touched = false;
+          const messages = conv.messages.map((m) => {
+            if (m.direction === 'out' && m.status === 'submitted') {
+              touched = true;
+              return { ...m, status: 'failed' as const };
+            }
+            return m;
+          });
+          if (!touched) return conv;
+          changed = true;
+          const updated = { ...conv, messages };
+          void dbPut('conversations', updated);
+          return updated;
+        });
+        return changed ? { ...prev, conversations } : prev;
+      });
+    });
+    return () => {
+      offDelivered();
+      offFailed();
+    };
   }, []);
 
   const value = useMemo<AppContextValue>(() => {
@@ -450,7 +557,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               queueState: 'running',
               startedAt: now,
               updatedAt: now,
-              events: [...campaign.events, { id: uid('ev'), at: now, type: 'started', message: 'اجرای شبیه‌سازی‌شده آغاز شد.' }],
+              events: [...campaign.events, { id: uid('ev'), at: now, type: 'started', message: 'اجرای کمپین آغاز شد.' }],
             };
           } else if (action === 'pause') {
             updated = {
@@ -493,6 +600,97 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return { ...prev, sims: nextSims, settings };
         });
       },
+      updateSim: (sim) => {
+        setState((prev) => ({ ...prev, sims: prev.sims.map((x) => (x.id === sim.id ? sim : x)) }));
+        persist('sims', sim);
+      },
+      syncSims: async () => {
+        try {
+          const devices = await getDeviceSims();
+          if (devices.length === 0) {
+            return { ok: false, count: 0, error: 'سیم‌کارتی پیدا نشد یا دسترسی داده نشد.' };
+          }
+          const next = devices.map((d) => deviceSimToSim(d, state.sims));
+          const anySelected = next.some((x) => x.selected);
+          const normalized = next.map((x) => ({ ...x, selected: anySelected ? x.selected : x.id === next[0].id }));
+          setState((prev) => ({
+            ...prev,
+            sims: normalized,
+            settings: {
+              ...prev.settings,
+              defaultSimId: normalized.find((x) => x.selected)?.id ?? prev.settings.defaultSimId,
+            },
+          }));
+          normalized.forEach((x) => void dbPut('sims', x));
+          return { ok: true, count: normalized.length };
+        } catch (e) {
+          return { ok: false, count: 0, error: e instanceof Error ? e.message : 'خواندن سیم‌کارت‌ها ناموفق بود.' };
+        }
+      },
+      sendMessage: async ({ simId, phone, body }) => {
+        const sim = state.sims.find((x) => x.id === simId) ?? null;
+        const subId = sim?.check.subscriptionId;
+        if (!sim || subId == null) {
+          return { ok: false, error: 'سیم‌کارت انتخاب‌شده شناسایی نشده است. از صفحه سیم‌کارت‌ها دستگاه را به‌روز کنید.' };
+        }
+        try {
+          await sendSms(subId, phone, body);
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, error: e instanceof Error ? e.message : 'ارسال پیامک ناموفق بود.' };
+        }
+      },
+      importIncoming: (list) => {
+        if (list.length === 0) return 0;
+        let added = 0;
+        setState((prev) => {
+          const conversations = [...prev.conversations];
+          list.forEach((row) => {
+            const phone = normalizePhone(row.phoneNumber);
+            if (!phone || !row.body) return;
+            const at = new Date(row.date || Date.now()).toISOString();
+            const existingIndex = conversations.findIndex((c) => c.phone === phone);
+            const message = {
+              id: uid('msg'),
+              direction: 'in' as const,
+              body: row.body,
+              at,
+              status: 'received' as const,
+              simId: null,
+              campaignId: null,
+            };
+            if (existingIndex === -1) {
+              conversations.unshift({
+                id: uid('cnv'),
+                phone,
+                name: phone,
+                contactId: prev.contacts.find((c) => c.phone === phone)?.id ?? null,
+                category: 'uncategorized',
+                archived: false,
+                unread: 1,
+                createdAt: at,
+                updatedAt: at,
+                messages: [message],
+              });
+              added += 1;
+              return;
+            }
+            const conv = conversations[existingIndex];
+            if (conv.messages.some((m) => m.at === at && m.body === row.body)) return;
+            const updated = {
+              ...conv,
+              messages: [...conv.messages, message].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
+              unread: conv.unread + 1,
+              updatedAt: at,
+            };
+            conversations[existingIndex] = updated;
+            added += 1;
+          });
+          conversations.forEach((c) => void dbPut('conversations', c));
+          return { ...prev, conversations };
+        });
+        return added;
+      },
       updateSettings: (patch) => {
         setState((prev) => {
           const settings = { ...prev.settings, ...patch };
@@ -504,7 +702,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         JSON.stringify(
           {
             app: 'KANDOOK',
-            version: 1,
+            version: 2,
             exportedAt: isoNow(),
             data: {
               contacts: s.contacts,
@@ -530,55 +728,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           groups: parsed.data.groups ?? [],
           conversations: parsed.data.conversations ?? [],
           campaigns: parsed.data.campaigns ?? [],
-          sims: parsed.data.sims ?? demoSms,
-          policies: OPERATOR_RULES,
+          sims: parsed.data.sims ?? [],
+          policies: RULES,
           occasions: parsed.data.occasions ?? [],
           sends: parsed.data.sends ?? [],
-          settings: parsed.data.settings ?? demoSettings,
+          settings: parsed.data.settings ?? defaultSettings,
           audit: parsed.data.audit ?? [],
         };
         await replaceAll(next);
         setState(next);
       },
-      resetDemoData: async () => {
-        const next: AppState = {
-          contacts: demoContacts,
-          groups: demoGroups,
-          conversations: demoConversations,
-          campaigns: demoCampaigns,
-          sims: demoSms,
-          policies: demoPolicies,
-          occasions: demoOccasions,
-          sends: demoOccasionSends,
-          settings: demoSettings,
-          audit: demoAudit,
-        };
-        await replaceAll(next);
+      resetAll: async () => {
+        await wipeAll();
+        const next: AppState = { ...initial, settings: { ...defaultSettings, createdAt: isoNow() } };
+        await Promise.all([dbPut('settings', next.settings), ...next.sims.map((x) => dbPut('sims', x))]);
         setState(next);
       },
       deleteAllData: async () => {
         await wipeAll();
-        setState({
-          contacts: [],
-          groups: [],
-          conversations: [],
-          campaigns: [],
-          sims: demoSms,
-          policies: demoPolicies,
-          occasions: [],
-          sends: [],
-          settings: { ...demoSettings, ownerName: '', createdAt: isoNow() },
-          audit: [],
-        });
-        await Promise.all([dbPut('settings', { ...demoSettings, ownerName: '' }), ...demoSms.map((x) => dbPut('sims', x))]);
+        const next: AppState = { ...initial, settings: { ...defaultSettings, createdAt: isoNow() } };
+        await dbPut('settings', next.settings);
+        setState(next);
       },
       reload: bootstrap,
     };
   }, [state, ready, error, log, persist, writeSettings, bootstrap]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
-}
-
-export function useCampaignAudience() {
-  return null;
 }

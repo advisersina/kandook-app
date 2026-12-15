@@ -167,7 +167,7 @@ export default function CampaignWizardPage() {
     };
     saveCampaign(approved);
     log({ area: 'campaign', action: 'تأیید نهایی کمپین', detail: `کمپین «${approved.title}» برای ${analysis.eligible.length} مخاطب تأیید شد.` });
-    notify('کمپین تأیید و در صف شبیه‌سازی ثبت شد.');
+    notify('کمپین تأیید و در صف ارسال ثبت شد.');
     navigate(`/campaigns/${approved.id}`);
   };
 
@@ -321,7 +321,7 @@ function StepSim({ sims, draft, update }: { sims: Sim[]; draft: Campaign; update
   return (
     <div>
       <p className="mb-3 text-[12px] leading-6 text-muted">
-        سیم‌کارت ارسال‌کننده را صریح انتخاب کنید. اطلاعات زیر شبیه‌سازی‌شده است و به سخت‌افزار واقعی وصل نیست.
+        سیم‌کارت ارسال‌کننده را صریح انتخاب کنید. اطلاعات زیر از سیم‌کارت‌های دستگاه خوانده می‌شود.
       </p>
       <div className="space-y-2.5">
         {sims.map((s) => {
@@ -993,55 +993,51 @@ function StepTest({
   notify: (m: string, k?: 'success' | 'error' | 'info') => void;
   testConfirmed: boolean;
 }) {
-  const [from, setFrom] = useState(sim?.id ?? sims[0]?.id ?? '');
-  const [to, setTo] = useState(sims.find((s) => s.id !== (sim?.id ?? sims[0]?.id))?.id ?? '');
-  const [stage, setStage] = useState<'idle' | 'queued' | 'submitted' | 'delivered'>('idle');
+  const { sendMessage } = useApp();
+  const [phone, setPhone] = useState('');
+  const [stage, setStage] = useState<'idle' | 'queued' | 'submitted' | 'failed'>('idle');
+  const [sending, setSending] = useState(false);
 
-  const run = () => {
-    if (!from || !to || from === to) {
-      notify('برای تست، دو سیم‌کارت متفاوت انتخاب کنید.', 'error');
+  const run = async () => {
+    const normalized = normalizePhone(phone);
+    if (!normalized) {
+      notify('شماره تست معتبر نیست.', 'error');
+      return;
+    }
+    if (!sim) {
+      notify('سیم‌کارت ارسال‌کننده انتخاب نشده است.', 'error');
       return;
     }
     setStage('queued');
-    window.setTimeout(() => setStage('submitted'), 1200);
-    window.setTimeout(() => {
-      setStage('delivered');
+    setSending(true);
+    const result = await sendMessage({ simId: sim.id, phone: normalized, body: renderTemplate(draft.messageText || 'متن کمپین خالی است.', { firstName: 'تست', lastName: 'کندوک', city: 'تهران', business: 'کسب‌وکار نمونه' }) });
+    setSending(false);
+    if (result.ok) {
+      setStage('submitted');
       update({ testConfirmed: true });
-      notify('تست شبیه‌سازی‌شده با موفقیت انجام شد.');
-    }, 2600);
+      notify('تست با موفقیت انجام شد.', 'success');
+    } else {
+      setStage('failed');
+      notify(result.error ?? 'تست ناموفق بود.', 'error');
+    }
   };
-
-  const fromSim = sims.find((s) => s.id === from);
-  const toSim = sims.find((s) => s.id === to);
 
   return (
     <div>
-      <Callout tone="gold" icon={<FlaskConical size={16} />} title="ارسال واقعی در این نسخه فعال نیست.">
-        ارسال آزمایشی شبیه‌سازی می‌شود. در نسخه بومی آینده، تست از سیم ۱ به سیم ۲ (یا برعکس) انجام می‌شود، در صورت فعال
-        بودن هر دو اشتراک.
+      <Callout tone="info" icon={<FlaskConical size={16} />} title="تست ارسال">
+        پیامک تست را از سیم‌کارت انتخابی به یک شماره واقعی می‌فرستید. برای تأیید نهایی، این مرحله را کامل کنید.
       </Callout>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Field label="از سیم‌کارت">
-          <Select value={from} onChange={(e) => setFrom(e.target.value)}>
-            {sims.map((s) => (
-              <option key={s.id} value={s.id}>سیم {s.slot} — {s.operator}</option>
-            ))}
-          </Select>
+      <div className="mt-3">
+        <Field label="شماره تست (گیرنده)">
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" className="ltr text-left" inputMode="tel" />
         </Field>
-        <Field label="به سیم‌کارت">
-          <Select value={to} onChange={(e) => setTo(e.target.value)}>
-            {sims.map((s) => (
-              <option key={s.id} value={s.id}>سیم {s.slot} — {s.operator}</option>
-            ))}
-          </Select>
-        </Field>
+        <p className="mt-1 text-[10.5px] text-muted">
+          ارسال از: {sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator}` : 'انتخاب نشده'}
+        </p>
       </div>
 
-      <div className="rounded-[12px] border border-[#EAE6D9] bg-[#FAF8F1] p-3">
-        <p className="mb-2 text-[10.5px] text-muted">
-          {fromSim ? `سیم ${digitsFa(fromSim.slot)} (${fromSim.operator})` : '—'} → {toSim ? `سیم ${digitsFa(toSim.slot)} (${toSim.operator})` : '—'}
-        </p>
+      <div className="mt-3 rounded-[12px] border border-[#EAE6D9] bg-[#FAF8F1] p-3">
         <div className="rounded-[11px] bg-forest px-3 py-2.5 text-[12px] leading-7 text-white">
           <p className="whitespace-pre-wrap break-words">
             {renderTemplate(draft.messageText || 'متن کمپین خالی است.', {
@@ -1055,26 +1051,13 @@ function StepTest({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={run} disabled={!from || !to || from === to || !draft.messageText.trim()} icon={<FlaskConical size={15} />}>
-          اجرای تست شبیه‌سازی‌شده
+        <Button size="sm" onClick={() => void run()} disabled={!phone.trim() || !sim || !draft.messageText.trim()} loading={sending} icon={<FlaskConical size={15} />}>
+          ارسال تست
         </Button>
         {stage !== 'idle' && (
-          <div className="flex items-center gap-1.5">
-            {(['queued', 'submitted', 'delivered'] as const).map((s) => (
-              <span
-                key={s}
-                className={`rounded-full px-2 py-0.5 text-[9.5px] ${
-                  stage === s
-                    ? 'bg-forest text-white'
-                    : (['queued', 'submitted', 'delivered'] as const).indexOf(stage) > (['queued', 'submitted', 'delivered'] as const).indexOf(s)
-                      ? 'bg-success/15 text-success'
-                      : 'bg-warm text-muted'
-                }`}
-              >
-                {s === 'queued' ? 'در صف' : s === 'submitted' ? 'ارسال درخواست‌شده' : 'تحویل تأییدشده'}
-              </span>
-            ))}
-          </div>
+          <span className={`rounded-full px-2 py-0.5 text-[9.5px] ${stage === 'submitted' ? 'bg-success/15 text-success' : stage === 'failed' ? 'bg-error/15 text-error' : 'bg-warm text-muted'}`}>
+            {stage === 'queued' ? 'در صف' : stage === 'submitted' ? 'ارسال شد' : 'ناموفق'}
+          </span>
         )}
       </div>
 
@@ -1082,7 +1065,7 @@ function StepTest({
         <Checkbox
           checked={draft.testConfirmed}
           onChange={(v) => update({ testConfirmed: v })}
-          label="متن و مقصد تست را بررسی کردم و نتیجه را می‌پذیرم. توجه: تحویل تأییدشده در این نسخه شبیه‌سازی است."
+          label="متن و نتیجه تست را بررسی کردم و تأیید می‌کنم."
         />
       </div>
     </div>
@@ -1143,8 +1126,8 @@ function StepFinal({
             پیش از تأیید نهایی، مرحله تست را کامل کنید.
           </Callout>
         )}
-        <Callout tone="neutral" icon={<Info size={16} />} title="اجرای شبیه‌سازی‌شده">
-          با تأیید نهایی، صف ارسال شبیه‌سازی شروع می‌شود. هیچ پیام واقعی ارسال نمی‌شود و می‌توانید اجرا را متوقف یا لغو کنید.
+        <Callout tone="neutral" icon={<Info size={16} />} title="اجرای کمپین">
+          با تأیید نهایی، صف ارسال آغاز می‌شود. ارسال به شماره‌های واقعی انجام می‌شود و می‌توانید اجرا را متوقف یا لغو کنید.
         </Callout>
       </div>
 
@@ -1162,7 +1145,7 @@ function StepFinal({
         disabled={!gate.allowed || !draft.testConfirmed || analysis.eligible.length === 0}
         onClick={() => onApprove(checked || alreadyApproved)}
       >
-        {alreadyApproved ? 'ثبت دوباره تأیید' : 'تأیید نهایی و ثبت در صف شبیه‌سازی'}
+        {alreadyApproved ? 'ثبت دوباره تأیید' : 'تأیید نهایی و ثبت در صف ارسال'}
       </Button>
       {(!gate.allowed || !draft.testConfirmed) && (
         <p className="mt-2 text-center text-[10.5px] leading-5 text-muted">

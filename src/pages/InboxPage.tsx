@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Inbox, MessageSquarePlus, Search } from 'lucide-react';
+import { Archive, Download, Inbox, MessageSquarePlus, Search } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, SegmentedTabs } from '../components/ui';
 import { CATEGORY_LABELS, MessageStatusBadge } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
-import { SimulationNotice } from '../components/Layout';
+import { isNativeApp, readDeviceInbox } from '../services/smsGateway';
+import { useToast } from '../components/ui';
 import type { Conversation } from '../lib/types';
 
 const TABS = [
@@ -18,9 +19,24 @@ const TABS = [
 ];
 
 export default function InboxPage() {
-  const { conversations } = useApp();
+  const { conversations, importIncoming } = useApp();
+  const { notify } = useToast();
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
+  const [syncing, setSyncing] = useState(false);
+
+  const syncInbox = async () => {
+    setSyncing(true);
+    try {
+      const messages = await readDeviceInbox(100);
+      const added = importIncoming(messages);
+      notify(added > 0 ? `${added.toLocaleString('fa-IR')} پیامک از گوشی اضافه شد.` : 'پیامک جدیدی پیدا نشد.', added > 0 ? 'success' : 'info');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'خواندن پیامک‌های گوشی ناموفق بود.', 'error');
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const counts = useMemo(() => {
     const base = conversations.filter((c) => !c.archived);
@@ -59,19 +75,22 @@ export default function InboxPage() {
         title="صندوق پیامک"
         subtitle={`صندوق اختصاصی کندوک • ${totalUnread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
         actions={
-          <Link to="/inbox/new">
-            <Button size="sm" icon={<MessageSquarePlus size={16} />}>
-              نوشتن
-            </Button>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            {isNativeApp() && (
+              <Button size="sm" variant="outline" icon={<Download size={15} />} loading={syncing} onClick={() => void syncInbox()}>
+                پیامک‌های گوشی
+              </Button>
+            )}
+            <Link to="/inbox/new">
+              <Button size="sm" icon={<MessageSquarePlus size={16} />}>
+                نوشتن
+              </Button>
+            </Link>
+          </div>
         }
       />
 
       <div className="space-y-3">
-        <SimulationNotice>
-          دریافت و ارسال در این نسخه شبیه‌سازی شده است. کندوک به پیامک‌های سیستم گوشی دسترسی ندارد.
-        </SimulationNotice>
-
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره یا متن پیام…" />
 
         <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={setTab} />

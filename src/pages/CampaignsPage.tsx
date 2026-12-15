@@ -6,7 +6,6 @@ import { Button, Card, EmptyState, PageHeader, Progress, SearchInput, SegmentedT
 import { CampaignStatusBadge } from '../components/status';
 import { digitsFa, formatJalali, smsEstimate } from '../lib/format';
 import { buildAudience, campaignProgress, evaluatePolicy, findPolicy } from '../lib/campaign';
-import { SimulationNotice } from '../components/Layout';
 
 const TABS = [
   { key: 'all', label: 'همه' },
@@ -45,7 +44,7 @@ export default function CampaignsPage() {
     <div className="animate-fade">
       <PageHeader
         title="کمپین‌ها"
-        subtitle="ساخت مرحله‌ای، بازبینی، تأیید نهایی و صف ارسال شبیه‌سازی‌شده"
+        subtitle="ساخت مرحله‌ای، بازبینی، تأیید نهایی و صف ارسال"
         actions={
           <Link to="/campaigns/new">
             <Button size="sm" icon={<Plus size={16} />}>کمپین جدید</Button>
@@ -54,9 +53,6 @@ export default function CampaignsPage() {
       />
 
       <div className="space-y-3">
-        <SimulationNotice>
-          اجرای کمپین در این نسخه شبیه‌سازی است. هیچ پیامکی به شبکه اپراتور ارسال نمی‌شود.
-        </SimulationNotice>
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی عنوان یا هدف کمپین…" />
         <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={setTab} />
       </div>

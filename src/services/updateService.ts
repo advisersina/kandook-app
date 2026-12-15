@@ -6,7 +6,7 @@ export interface RemoteVersion {
 }
 
 export const DEFAULT_UPDATE_URL = 'https://kandook.ir/app/version.json';
-export const INSTALLED_VERSION = '1.2';
+export const INSTALLED_VERSION = '1.3.0';
 
 export function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map((x) => parseInt(x, 10) || 0);

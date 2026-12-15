@@ -44,8 +44,9 @@ const STATUS_TONE = {
 } as const;
 
 export default function OccasionsPage() {
-  const { occasions, contacts, sends, campaigns, sims, saveOccasion, deleteOccasion, recordOccasionSends } = useApp();
+  const { occasions, contacts, sends, campaigns, sims, saveOccasion, deleteOccasion, recordOccasionSends, sendMessage } = useApp();
   const { notify } = useToast();
+  const [sending, setSending] = useState(false);
 
   const today = dayKey(new Date());
   const currentJy = dateToJalaali(new Date()).jy;
@@ -137,10 +138,13 @@ export default function OccasionsPage() {
     (r) => r.runDate === today && (r.status === 'ready' || r.status === 'late'),
   );
 
-  const runSimulation = () => {
-    if (todayReady.length === 0) return;
-    recordOccasionSends(
-      todayReady.map((r) => ({
+  const runSimulation = async () => {
+    if (todayReady.length === 0 || sending) return;
+    setSending(true);
+    const records = [];
+    for (const r of todayReady) {
+      const result = await sendMessage({ simId: selectedSim?.id ?? null, phone: r.phone, body: r.messageText });
+      records.push({
         id: uid('snd'),
         key: r.key,
         occasionId: r.occasionId,
@@ -150,15 +154,18 @@ export default function OccasionsPage() {
         eventDate: r.eventDate,
         runDate: r.runDate,
         offset: r.offset,
-        status: 'sent' as const,
+        status: (result.ok ? 'sent' : 'blocked') as 'sent' | 'missed' | 'blocked',
         lateDays: r.lateDays,
         discountCode: r.discountCode,
         messageText: r.messageText,
         simId: selectedSim?.id ?? null,
         at: isoNow(),
-      })),
-    );
-    notify(`${digitsFa(todayReady.length)} پیام نمایشی در برنامه ثبت شد.`);
+      });
+    }
+    recordOccasionSends(records);
+    const ok = records.filter((r) => r.status === 'sent').length;
+    setSending(false);
+    notify(`${digitsFa(ok)} از ${digitsFa(records.length)} پیامک ارسال شد.`, ok === records.length ? 'success' : 'error');
   };
 
   const grouped = useMemo(() => {
@@ -171,13 +178,8 @@ export default function OccasionsPage() {
     <div className="animate-fade">
       <PageHeader
         title="مناسبت‌ها و سررسیدها"
-        subtitle="تبریک تولد و یادآوری سررسید، شبیه‌سازی‌شده و روی داده محلی"
+        subtitle="تبریک تولد و یادآوری سررسید با پیامک واقعی"
       />
-
-      <Callout tone="warning" title="این بخش شبیه‌سازی است" icon={<ShieldAlert size={17} />}>
-        هیچ پیامکی به شبکه اپراتور نمی‌رود. سیم‌کارت فقط در سطح «تشخیص دستگاه» شناخته شده است و تأیید اپراتور ندارد.
-        کد تخفیف هم نمایشی است و اعتبار واقعی ندارد.
-      </Callout>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Card className="p-4">
@@ -193,7 +195,7 @@ export default function OccasionsPage() {
             ارسال فقط {SEND_WINDOW_LABEL}. وقتی سقف پر شود، یادآوری سررسیدها پیش از تبریک تولدها ارسال می‌شوند.
           </p>
           <div className="mt-3">
-            <Button size="sm" icon={<Send size={15} />} onClick={runSimulation} disabled={todayReady.length === 0}>
+            <Button size="sm" icon={<Send size={15} />} loading={sending} onClick={() => void runSimulation()} disabled={todayReady.length === 0}>
               {todayReady.length === 0
                 ? 'امروز مورد قابل ارسال نیست'
                 : `اجرای ارسال امروز (${digitsFa(todayReady.length)})`}
@@ -378,7 +380,7 @@ export default function OccasionsPage() {
                       </p>
                       {o.kind === 'birthday' && o.discount?.enabled && (
                         <Badge tone="gold" className="mt-1">
-                          کد تخفیف نمایشی
+                          کد تخفیف اختصاصی
                         </Badge>
                       )}
                     </div>

@@ -1,4 +1,4 @@
-export type Operator = 'همراه اول' | 'ایرانسل';
+export type Operator = 'همراه اول' | 'ایرانسل' | 'سایر';
 export type LineType = 'دائمی' | 'اعتباری';
 
 /**
@@ -29,7 +29,7 @@ export interface Sim {
   lastStatusAt: string;
   campaignId: string | null;
   check: SimCheck;
-  simulated: true;
+  simulated: boolean;
 }
 
 export type ConsentStatus = 'granted' | 'pending' | 'denied';

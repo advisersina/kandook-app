@@ -151,9 +151,6 @@ export function Layout() {
         <header className="sticky top-0 z-30 border-b border-[#E9E5D8] bg-warm/92 backdrop-blur-md lg:hidden">
           <div className="flex h-14 items-center justify-between px-4">
             <BrandLockup compact={false} />
-            <span className="rounded-full border border-gold/35 bg-gold/10 px-2 py-0.5 text-[10px] font-medium text-[#8A6B2C]">
-              نسخه نمایشی
-            </span>
           </div>
         </header>
 

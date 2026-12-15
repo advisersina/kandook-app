@@ -1,32 +1,69 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ShieldCheck, Smartphone } from 'lucide-react';
+import { Check, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Callout, Card, PageHeader, useToast } from '../components/ui';
+import { Badge, Button, Callout, Card, PageHeader, Select, useToast } from '../components/ui';
 import { digitsFa, formatJalali } from '../lib/format';
 import { evaluatePolicy, findPolicy } from '../lib/campaign';
+import { isNativeApp } from '../services/smsGateway';
+import type { LineType, Operator, Sim } from '../lib/types';
 
 export default function SimManagerPage() {
-  const { sims, selectSim, campaigns, policies } = useApp();
+  const { sims, selectSim, updateSim, syncSims, campaigns, policies } = useApp();
   const { notify } = useToast();
+  const [syncing, setSyncing] = useState(false);
+
+  const sync = async () => {
+    setSyncing(true);
+    const result = await syncSims();
+    setSyncing(false);
+    if (result.ok) notify(`${digitsFa(result.count)} سیم‌کارت از دستگاه شناسایی شد.`, 'success');
+    else notify(result.error ?? 'خواندن سیم‌کارت‌ها ناموفق بود.', 'error');
+  };
 
   return (
     <div className="animate-fade">
       <PageHeader
         title="مدیریت سیم‌کارت"
-        subtitle="سیم‌کارت‌های نمایشی برای تمرین جریان کمپین"
+        subtitle="سیم‌کارت‌های واقعی گوشی و خط پیش‌فرض ارسال"
         actions={
-          <Link to="/compliance">
-            <Button size="sm" variant="outline" icon={<ShieldCheck size={15} />}>قواعد اپراتور</Button>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" icon={<RefreshCw size={15} />} loading={syncing} onClick={() => void sync()}>
+              به‌روزرسانی از گوشی
+            </Button>
+            <Link to="/compliance">
+              <Button size="sm" variant="outline" icon={<ShieldCheck size={15} />}>قواعد اپراتور</Button>
+            </Link>
+          </div>
         }
       />
 
-      <Callout tone="warning" title="این اطلاعات شبیه‌سازی است">
-        کندوک به سخت‌افزار گوشی متصل نیست. اپراتور، نوع خط و وضعیت زیر داده نمونه هستند و خواندن سیم‌کارت‌های واقعی انجام
-        نمی‌شود.
+      <Callout tone="info" title="سیم‌کارت‌ها از دستگاه خوانده می‌شوند">
+        کندوک اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
+        خودتان بررسی کنید؛ اندروید همیشه آن‌ها را درست گزارش نمی‌کند.
       </Callout>
 
+      {!isNativeApp() && (
+        <div className="mt-3">
+          <Callout tone="warning" title="ارسال پیامک در مرورگر ممکن نیست">
+            برای خواندن سیم‌کارت و ارسال پیامک، برنامه اندروید کندوک را روی گوشی باز کنید.
+          </Callout>
+        </div>
+      )}
+
       <div className="mt-4 space-y-3">
+        {sims.length === 0 && (
+          <Card className="p-6 text-center">
+            <p className="text-[13px] font-semibold">هنوز سیم‌کارتی شناسایی نشده است</p>
+            <p className="mt-1 text-[11.5px] leading-6 text-muted">
+              دکمه «به‌روزرسانی از گوشی» را بزنید و دسترسی خواندن وضعیت تلفن و ارسال پیامک را تأیید کنید.
+            </p>
+            <Button className="mt-3" size="sm" icon={<RefreshCw size={15} />} loading={syncing} onClick={() => void sync()}>
+              خواندن سیم‌کارت‌های دستگاه
+            </Button>
+          </Card>
+        )}
+
         {sims.map((sim) => {
           const policy = findPolicy(sim);
           const gate = evaluatePolicy(policy, 0);
@@ -44,25 +81,46 @@ export default function SimManagerPage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="text-[14px] font-semibold">سیم {digitsFa(sim.slot)}</p>
                       <span className="text-[12px] text-muted">{sim.operator}</span>
-                      {sim.selected && <Badge tone="forest" icon={<Check size={11} />}>انتخاب‌شده</Badge>}
+                      {sim.selected && <Badge tone="forest" icon={<Check size={11} />}>خط پیش‌فرض</Badge>}
                     </div>
                     <p className="mt-0.5 text-[11.5px] text-muted">{sim.label}</p>
                   </div>
                 </div>
                 <Badge tone={sim.connection === 'active' ? 'success' : 'error'}>
-                  {sim.connection === 'active' ? 'فعال (شبیه‌سازی)' : 'غیرفعال'}
+                  {sim.connection === 'active' ? 'فعال' : 'غیرفعال'}
                 </Badge>
+              </div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[10.5px] text-muted">اپراتور</span>
+                  <Select
+                    value={sim.operator}
+                    onChange={(e) => updateSim({ ...sim, operator: e.target.value as Operator })}
+                    className="!h-10 !text-[12px]"
+                  >
+                    <option value="همراه اول">همراه اول</option>
+                    <option value="ایرانسل">ایرانسل</option>
+                    <option value="سایر">سایر</option>
+                  </Select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[10.5px] text-muted">نوع خط</span>
+                  <Select
+                    value={sim.lineType}
+                    onChange={(e) => updateSim({ ...sim, lineType: e.target.value as LineType })}
+                    className="!h-10 !text-[12px]"
+                  >
+                    <option value="دائمی">دائمی</option>
+                    <option value="اعتباری">اعتباری</option>
+                  </Select>
+                </label>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px] sm:grid-cols-3">
                 <Detail label="اسلات" value={digitsFa(sim.slot)} />
-                <Detail label="نوع اشتراک" value={sim.lineType} />
-                <Detail label="اپراتور" value={sim.operator} />
-                <Detail label="وضعیت اتصال" value={sim.connection === 'active' ? 'فعال' : 'غیرفعال'} />
-                <Detail
-                  label="سطح تأیید سیم"
-                  value={sim.check.level === 'device' ? 'تشخیص دستگاه' : 'اعلامی'}
-                />
+                <Detail label="شناسه اشتراک" value={<span className="ltr">{sim.check.subscriptionId ?? '—'}</span>} />
+                <Detail label="منبع شناسایی" value="دستگاه" />
                 <Detail label="آخرین وضعیت" value={formatJalali(sim.lastStatusAt)} />
                 <Detail
                   label="کمپین جاری"
@@ -78,21 +136,10 @@ export default function SimManagerPage() {
                 />
               </dl>
 
-              <div className="mt-3 rounded-[11px] border border-gold/30 bg-gold/[0.06] px-3 py-2">
-                <p className="text-[11px] font-medium text-[#8A6B2C]">
-                  تأیید شماره خط: تأیید اپراتور در این نسخه انجام نمی‌شود (بدون سرور).
-                </p>
-                <p className="mt-0.5 text-[10.5px] leading-5 text-muted">
-                  این خط فقط در سطح «تشخیص دستگاه» شناخته شده است: اسلات {digitsFa(sim.slot)}، شناسه اشتراک{' '}
-                  <span className="ltr">{sim.check.subscriptionId ?? '—'}</span> به‌عنوان دستگیرهٔ ارسال. این اطلاعات
-                  فقط روی همین دستگاه معنا دارد و ثابت نمی‌کند شماره خط متعلق به شماست.
-                </p>
-              </div>
-
               <div className="mt-3 flex items-center justify-between rounded-[11px] border border-[#EDE9DC] px-3 py-2">
                 <span className="text-[11px] text-muted">قاعده ارسال این خط</span>
                 <Badge tone={gate.allowed ? 'success' : 'error'}>
-                  {gate.allowed ? 'تأییدشده' : policy?.status === 'needs_verification' ? 'نیازمند بررسی' : policy ? 'نامشخص' : 'ثبت نشده'}
+                  {gate.allowed ? `سقف ${digitsFa(policy?.dailyLimit ?? 0)} در روز` : policy ? 'نیازمند بررسی' : 'ثبت نشده'}
                 </Badge>
               </div>
 
@@ -102,14 +149,14 @@ export default function SimManagerPage() {
                   variant={sim.selected ? 'secondary' : 'primary'}
                   onClick={() => {
                     selectSim(sim.id);
-                    notify(`سیم ${sim.slot} به‌عنوان خط پیش‌فرض انتخاب شد.`);
+                    notify(`سیم ${digitsFa(sim.slot)} به‌عنوان خط پیش‌فرض انتخاب شد.`);
                   }}
                   disabled={sim.selected}
                 >
-                  {sim.selected ? 'خط انتخاب‌شده' : 'انتخاب این سیم‌کارت'}
+                  {sim.selected ? 'خط پیش‌فرض' : 'انتخاب این سیم‌کارت'}
                 </Button>
                 <Link to="/compliance">
-                  <Button size="sm" variant="outline">مدیریت قاعده</Button>
+                  <Button size="sm" variant="outline">مشاهده قاعده</Button>
                 </Link>
               </div>
             </Card>
@@ -118,12 +165,12 @@ export default function SimManagerPage() {
       </div>
 
       <Card className="mt-4 p-4">
-        <p className="text-[12.5px] font-semibold">محدودیت نسخه نمایشی</p>
+        <p className="text-[12.5px] font-semibold">نکته‌های ارسال</p>
         <ul className="mt-2 space-y-1.5 text-[11.5px] leading-6 text-muted">
-          <li>• انتخاب سیم‌کارت فقط برای شبیه‌سازی جریان کمپین است.</li>
-          <li>• وضعیت شبکه، اعتبار حساب و سقف اپراتور به‌صورت واقعی خوانده نمی‌شود.</li>
-          <li>• هیچ سقف یا اعتبار اپراتوری در این صفحه ساخته یا حدس زده نمی‌شود.</li>
-          <li>• سطح «تشخیص دستگاه» فقط اسلات و شناسه اشتراک را می‌خواند؛ مالکیت شماره را اثبات نمی‌کند.</li>
+          <li>• هر پیام با شناسه اشتراک همان سیم‌کارت ارسال می‌شود.</li>
+          <li>• ارسال فقط در بازه مجاز هر روز انجام می‌شود.</li>
+          <li>• سقف روزانه از قاعده اپراتور خوانده می‌شود و قابل ویرایش نیست.</li>
+          <li>• وضعیت «تحویل تأییدشده» را گوشی و اپراتور گزارش می‌دهند؛ اگر گزارش نشود، پیام در وضعیت ارسال‌شده می‌ماند.</li>
         </ul>
       </Card>
     </div>

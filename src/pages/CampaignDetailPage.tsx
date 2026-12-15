@@ -116,10 +116,10 @@ export default function CampaignDetailPage() {
                 return;
               }
               setCampaignQueue(campaign.id, 'start');
-              notify('اجرای شبیه‌سازی آغاز شد.', 'info');
+              notify('اجرای کمپین آغاز شد.', 'info');
             }}
           >
-            {campaign.status === 'paused' ? 'ادامه اجرا' : 'شروع اجرا (شبیه‌سازی)'}
+            {campaign.status === 'paused' ? 'ادامه اجرا' : 'شروع اجرا'}
           </Button>
         )}
         {canPause && (
@@ -153,7 +153,7 @@ export default function CampaignDetailPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Send size={16} className="text-evergreen" />
-              <p className="text-[13px] font-semibold">صف ارسال (شبیه‌سازی)</p>
+              <p className="text-[13px] font-semibold">صف ارسال</p>
             </div>
             <Badge tone={campaign.queueState === 'running' ? 'info' : campaign.queueState === 'paused' ? 'warning' : campaign.queueState === 'completed' ? 'success' : campaign.queueState === 'failed' ? 'error' : 'neutral'}>
               {QUEUE_LABELS[campaign.queueState]}
@@ -180,7 +180,7 @@ export default function CampaignDetailPage() {
             ))}
           </div>
           <p className="mt-2.5 text-[10px] leading-5 text-muted">
-            «ارسال‌شده» یعنی درخواست به صف شبیه‌سازی ثبت شده است و با «تحویل تأییدشده» یکسان نیست.
+            «ارسال‌شده» یعنی درخواست ارسال پذیرفته شده و با «تحویل تأییدشده» یکسان نیست.
           </p>
         </Card>
       )}

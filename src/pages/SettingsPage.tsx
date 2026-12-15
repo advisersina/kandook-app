@@ -31,7 +31,7 @@ import { checkForUpdate, DEFAULT_UPDATE_URL } from '../services/updateService';
 import type { RemoteVersion } from '../services/updateService';
 
 export default function SettingsPage() {
-  const { settings, sims, updateSettings, selectSim, exportBackup, importBackup, resetDemoData, deleteAllData, contacts, campaigns } = useApp();
+  const { settings, sims, updateSettings, selectSim, exportBackup, importBackup, resetAll, deleteAllData, contacts, campaigns } = useApp();
   const { notify } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const encFileRef = useRef<HTMLInputElement>(null);
@@ -121,7 +121,7 @@ export default function SettingsPage() {
 
   return (
     <div className="animate-fade">
-      <PageHeader title="تنظیمات" subtitle="حریم خصوصی، داده محلی و ترجیحات نسخه نمایشی" />
+      <PageHeader title="تنظیمات" subtitle="حریم خصوصی، داده محلی و ترجیحات" />
 
       <div className="space-y-3">
         <Card className="p-4">
@@ -253,8 +253,8 @@ export default function SettingsPage() {
           <div className="mt-3 space-y-2">
             <div className="flex items-center justify-between gap-3 rounded-[11px] border border-[#EDE9DC] p-3">
               <div className="min-w-0">
-                <p className="text-[12px] font-medium">بازگردانی داده نمونه</p>
-                <p className="text-[10.5px] leading-5 text-muted">مخاطبان، گفتگوها و کمپین‌های نمونه دوباره ساخته می‌شوند.</p>
+                <p className="text-[12px] font-medium">پاکسازی و شروع تازه</p>
+                <p className="text-[10.5px] leading-5 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها حذف می‌شوند و برنامه خالی می‌شود.</p>
               </div>
               <Button size="sm" variant="outline" icon={<RotateCcw size={13} />} onClick={() => setConfirmReset(true)}>
                 بازنشانی
@@ -275,15 +275,14 @@ export default function SettingsPage() {
         <Card className="p-4">
           <p className="text-[13px] font-semibold">درباره این نسخه</p>
           <div className="mt-2 space-y-1.5 text-[11px] leading-6 text-muted">
-            <p>KANDOOK • نسخه نمایشی وب ۱.۰</p>
+            <p>KANDOOK • نسخه اندروید</p>
             <p>ذخیره‌سازی: IndexedDB مرورگر روی همین دستگاه</p>
             <p>بدون سرور، بدون حساب کاربری، بدون تحلیلگر و بدون ارسال داده به بیرون</p>
             <p>پروژه اصلی در آینده به‌صورت اپلیکیشن بومی Kotlin برای اندروید ساخته می‌شود.</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <Badge tone="gold">ارسال واقعی غیرفعال</Badge>
-            <Badge tone="neutral">سیم‌کارت شبیه‌سازی</Badge>
-            <Badge tone="neutral">داده نمونه</Badge>
+            <Badge tone="success">ارسال واقعی فعال</Badge>
+            <Badge tone="neutral">سیم‌کارت دستگاه</Badge>
           </div>
         </Card>
 
@@ -313,12 +312,12 @@ export default function SettingsPage() {
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
         onConfirm={async () => {
-          await resetDemoData();
-          notify('داده نمونه بازگردانی شد.');
+          await resetAll();
+          notify('برنامه پاکسازی شد.');
         }}
-        title="بازگردانی داده نمونه"
-        description="همه تغییرات محلی شما با داده نمونه جایگزین می‌شود. این عمل قابل بازگشت نیست."
-        confirmLabel="بازنشانی کن"
+        title="پاکسازی و شروع تازه"
+        description="همه مخاطبان، گفتگوها و کمپین‌ها حذف می‌شوند. این عمل قابل بازگشت نیست."
+        confirmLabel="پاکسازی کن"
         tone="primary"
       />
       <ConfirmDialog

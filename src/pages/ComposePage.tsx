@@ -13,13 +13,12 @@ import {
   TextArea,
   useToast,
 } from '../components/ui';
-import { isValidMobile, normalizePhone, smsEstimate } from '../lib/format';
-import { SimulationNotice } from '../components/Layout';
+import { normalizePhone, smsEstimate } from '../lib/format';
 import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 
 export default function ComposePage() {
   const navigate = useNavigate();
-  const { contacts, sims, startConversation } = useApp();
+  const { contacts, sims, startConversation, sendMessage, updateMessageStatus } = useApp();
   const { notify } = useToast();
   const [phone, setPhone] = useState('');
   const [body, setBody] = useState('');
@@ -27,6 +26,7 @@ export default function ComposePage() {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -38,7 +38,8 @@ export default function ComposePage() {
   const estimate = smsEstimate(body);
   const sim = sims.find((s) => s.id === simId);
 
-  const submit = () => {
+  const submit = async () => {
+    if (sending) return;
     const normalized = normalizePhone(phone);
     if (!normalized) {
       setError('شماره موبایل معتبر نیست. قالب درست: 09xxxxxxxxx');
@@ -60,7 +61,16 @@ export default function ComposePage() {
       body.trim(),
       simId,
     );
-    notify('پیام در صف شبیه‌سازی قرار گرفت.', 'info');
+    const messageId = conv.messages[0]?.id;
+    setSending(true);
+    const result = await sendMessage({ simId, phone: normalized, body: body.trim() });
+    if (messageId) updateMessageStatus(conv.id, messageId, result.ok ? 'submitted' : 'failed');
+    setSending(false);
+    if (result.ok) {
+      notify('پیامک ارسال شد.', 'success');
+    } else {
+      notify(result.error ?? 'ارسال پیامک ناموفق بود.', 'error');
+    }
     navigate(`/inbox/${conv.id}`);
   };
 
@@ -72,7 +82,7 @@ export default function ComposePage() {
 
       <Card className="p-4 sm:p-5">
         <h1 className="text-[17px] font-bold">نوشتن پیام جدید</h1>
-        <p className="mt-1 text-[12px] text-muted">یک پیام تک‌نفره از سیم‌کارت انتخابی. ارسال واقعی انجام نمی‌شود.</p>
+        <p className="mt-1 text-[12px] text-muted">یک پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود.</p>
 
         <div className="mt-4">
           <Field label="گیرنده" required error={error} hint="شماره موبایل ایران با قالب 09xxxxxxxxx">
@@ -124,7 +134,7 @@ export default function ComposePage() {
             <Select value={simId} onChange={(e) => setSimId(e.target.value)}>
               {sims.map((s) => (
                 <option key={s.id} value={s.id}>
-                  سیم {s.slot} — {s.operator} • {s.lineType} (شبیه‌سازی)
+                  سیم {s.slot} — {s.operator} • {s.lineType}
                 </option>
               ))}
             </Select>
@@ -145,13 +155,9 @@ export default function ComposePage() {
             <Badge tone="gold">تخمین بخش‌ها، نه قطعیت</Badge>
           </div>
 
-          <SimulationNotice>
-            ارسال واقعی در این نسخه فعال نیست. پیام فقط در حافظه محلی ثبت می‌شود و وضعیت آن شبیه‌سازی می‌شود.
-          </SimulationNotice>
-
           <div className="mt-4 flex gap-2">
-            <Button onClick={submit} icon={<Send size={16} />} className="flex-1 sm:flex-none">
-              ثبت و شبیه‌سازی ارسال
+            <Button onClick={() => void submit()} loading={sending} icon={<Send size={16} />} className="flex-1 sm:flex-none">
+              ارسال پیامک
             </Button>
             <Button variant="outline" onClick={() => navigate('/inbox')}>
               انصراف
