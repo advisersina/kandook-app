@@ -271,7 +271,7 @@ export default function HomePage() {
   const proAccent = planOf(settings, now) === 'pro';
   const dueFollowUps = countDueFollowUps(followUps, canProcessPlusQueue(settings, now), now);
   const quickActions: QuickAction[] = [...BASE_QUICK_ACTIONS, ...(showProTools ? [QUICK.followUps, QUICK.myReport] : [])];
-  const upcoming = useMemo(() => upcomingOccasions({ occasions, contacts, days: 14 }), [occasions, contacts]);
+  const upcoming = upcomingOccasions({ occasions, contacts, days: 14 });
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -469,17 +469,11 @@ export default function HomePage() {
                       <p className="mt-0.5 truncate text-[13px] leading-6 text-muted">
                         {formatJalali(`${item.eventDate}T12:00:00`)} •{' '}
                         {item.daysUntil === 0 ? 'امروز' : item.daysUntil === 1 ? 'فردا' : `${digitsFa(item.daysUntil)} روز دیگر`}
-                        {item.autoDisabled ? ' • ارسال خودکار خاموش' : ''}
                       </p>
                     </div>
                     <ChevronLeft size={18} className="shrink-0 text-evergreen" />
                   </Link>
                 ))}
-                {upcoming.length > 4 && (
-                  <p className="px-1 text-[13px] text-muted">
-                    {digitsFa(upcoming.length - 4)} مناسبت دیگر در ۱۴ روز آینده
-                  </p>
-                )}
               </div>
             )}
           </section>

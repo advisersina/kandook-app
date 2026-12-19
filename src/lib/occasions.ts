@@ -305,14 +305,11 @@ function rowOf(
 export interface UpcomingOccasion {
   occasionId: string;
   kind: OccasionKind;
-  contactId: string | null;
-  phone: string;
   name: string;
   title: string;
   eventDate: string;
   /** 0 means today. */
   daysUntil: number;
-  autoDisabled: boolean;
 }
 
 /** Active occasions and due reminders that fall in the next `days` days (today included). */
@@ -328,7 +325,6 @@ export function upcomingOccasions(args: {
   const lastDay = addDaysKey(today, days);
   const currentJy = dateToJalaali(now).jy;
   const contactById = new Map(args.contacts.map((c) => [c.id, c]));
-  const seen = new Set<string>();
   const out: UpcomingOccasion[] = [];
 
   args.occasions
@@ -338,21 +334,15 @@ export function upcomingOccasions(args: {
       years.forEach((jy) => {
         const occ = occurrence(o, jy);
         if (!occ || occ.eventDate < today || occ.eventDate > lastDay) return;
-        const key = `${o.id}|${occ.eventDate}`;
-        if (seen.has(key)) return;
-        seen.add(key);
         const contact = o.contactId ? contactById.get(o.contactId) : undefined;
         const fullName = contact ? `${contact.firstName} ${contact.lastName}`.trim() : '';
         out.push({
           occasionId: o.id,
           kind: o.kind,
-          contactId: o.contactId ?? null,
-          phone: o.phone,
           name: fullName || o.name,
           title: o.kind === 'due' ? o.title || 'سررسید' : 'تولد',
           eventDate: occ.eventDate,
-          daysUntil: Math.max(0, daysBetweenKeys(occ.eventDate, today)),
-          autoDisabled: Boolean(contact?.occasionAutoOptOut),
+          daysUntil: daysBetweenKeys(occ.eventDate, today),
         });
       });
     });

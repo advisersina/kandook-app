@@ -115,10 +115,8 @@ export default function ContactsPage() {
   const openMerge = () => {
     const selections: Record<string, string> = {};
     duplicateGroups.forEach((group) => {
-      const oldest = [...group.contacts].sort(
-        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-      )[0];
-      if (oldest) selections[group.phone] = oldest.id;
+      const first = group.contacts[0];
+      if (first) selections[group.phone] = first.id;
     });
     setMergeSelections(selections);
     setMergeOpen(true);
@@ -136,6 +134,8 @@ export default function ContactsPage() {
       return;
     }
     setSelected((prev) => prev.filter((id) => !duplicateIdsInGroup.includes(id)));
+    setMergeOpen(false);
+    setMergeSelections({});
     notify(`${duplicateIdsInGroup.length.toLocaleString('fa-IR')} پرونده تکراری ادغام شد.`);
   };
 
@@ -333,69 +333,50 @@ export default function ContactsPage() {
         }
       >
         <p className="mb-3 text-[13px] leading-6 text-muted">
-          برای هر شماره یک مخاطب را به‌عنوان پرونده اصلی انتخاب کنید. نام‌های خالی پر می‌شوند، گروه‌ها و برچسب‌ها یکی می‌شوند و اگر یکی از پرونده‌ها لغو عضویت یا خاموش‌بودن ارسال خودکار داشته باشد، آن وضعیت حفظ می‌شود. این کار قابل بازگشت نیست.
+          پرونده اصلی را انتخاب کنید. اطلاعات پرونده‌های دیگر با آن یکی می‌شود و لغو عضویت حفظ می‌شود. این کار قابل بازگشت نیست.
         </p>
-        {duplicateGroups.length === 0 ? (
-          <p className="rounded-[14px] border border-line bg-warm/60 p-3 text-[14px] text-muted">
-            مخاطب تکراری وجود ندارد.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {duplicateGroups.map((group) => {
-              const primaryId = mergeSelections[group.phone] ?? group.contacts[0]?.id ?? '';
-              const primary = group.contacts.find((c) => c.id === primaryId) ?? group.contacts[0];
-              return (
-                <div key={group.phone} className="rounded-[15px] border border-line p-3">
-                  <p className="ltr mb-2 text-right text-[14px] font-semibold text-ink">{formatPhone(group.phone)}</p>
-                  <div className="space-y-2">
-                    {group.contacts.map((c) => {
-                      const checked = c.id === primaryId;
-                      return (
-                        <label
-                          key={c.id}
-                          className={`flex cursor-pointer items-start gap-2.5 rounded-[12px] border p-2.5 transition ${
-                            checked ? 'border-forest bg-forest/[0.05]' : 'border-line-soft hover:bg-warm/60'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name={`merge-${group.phone}`}
-                            checked={checked}
-                            onChange={() => setMergeSelections((prev) => ({ ...prev, [group.phone]: c.id }))}
-                            className="mt-1 h-4 w-4 accent-evergreen"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[14px] font-medium text-ink">
-                              {c.firstName} {c.lastName}
-                              {checked && <span className="mr-2 text-[12px] font-normal text-evergreen">پرونده اصلی</span>}
-                            </span>
-                            <span className="mt-0.5 block text-[12px] leading-5 text-muted">
-                              {c.city || 'بدون شهر'} • {c.business || 'بدون کسب‌وکار'} • {CONSENT_LABELS[c.consent].label}
-                              {c.unsubscribed ? ' • لغو عضویت' : ''} • {formatJalali(c.createdAt)}
-                            </span>
-                            {(c.notes || (c.tags ?? []).length > 0) && (
-                              <span className="mt-0.5 block truncate text-[12px] text-muted">
-                                {(c.tags ?? []).map((tag) => `#${tag}`).join(' ')} {c.notes}
-                              </span>
-                            )}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <Button
-                    size="sm"
-                    className="mt-2.5 w-full"
-                    disabled={!primary}
-                    onClick={() => mergeGroup(group.phone)}
-                  >
-                    ادغام در «{primary?.firstName} {primary?.lastName}»
-                  </Button>
+        <div className="space-y-4">
+          {duplicateGroups.map((group) => {
+            const primaryId = mergeSelections[group.phone] ?? group.contacts[0]?.id ?? '';
+            const primary = group.contacts.find((c) => c.id === primaryId) ?? group.contacts[0];
+            if (!primary) return null;
+            return (
+              <div key={group.phone} className="rounded-[15px] border border-line p-3">
+                <p className="ltr mb-2 text-right text-[14px] font-semibold text-ink">{formatPhone(group.phone)}</p>
+                <div className="space-y-2">
+                  {group.contacts.map((c) => {
+                    const checked = c.id === primaryId;
+                    return (
+                      <label
+                        key={c.id}
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-[12px] border p-2.5 transition ${
+                          checked ? 'border-forest bg-forest/[0.05]' : 'border-line-soft hover:bg-warm/60'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`merge-${group.phone}`}
+                          checked={checked}
+                          onChange={() => setMergeSelections((prev) => ({ ...prev, [group.phone]: c.id }))}
+                          className="h-4 w-4 accent-evergreen"
+                        />
+                        <span className="min-w-0 flex-1 text-[14px] font-medium text-ink">
+                          {c.firstName} {c.lastName}
+                        </span>
+                        <span className="shrink-0 text-[12px] text-muted">
+                          {c.unsubscribed ? 'لغو عضویت' : CONSENT_LABELS[c.consent].label}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <Button size="sm" className="mt-2.5 w-full" onClick={() => mergeGroup(group.phone)}>
+                  ادغام در «{primary.firstName} {primary.lastName}»
+                </Button>
+              </div>
+            );
+          })}
+        </div>
       </Modal>
 
       <Modal

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Users } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { Button, Card, Field, Select, TextArea, useToast } from '../components/ui';
 import { isoNow, normalizePhone, uid } from '../lib/format';
@@ -14,34 +14,19 @@ export default function BulkImportContactsPage() {
   const [bulkGroup, setBulkGroup] = useState('');
   const [bulkConsent, setBulkConsent] = useState<'pending' | 'granted'>('pending');
 
-  const preview = useMemo(() => {
+  const doBulkImport = () => {
     const existing = new Set(contacts.map((c) => normalizePhone(c.phone) ?? c.phone));
     const seen = new Set<string>();
-    let duplicates = 0;
-    let invalid = 0;
-    const fresh: string[] = [];
-    bulkText
+    const phones = bulkText
       .split(/[\n,;]+/)
-      .map((value) => value.trim())
-      .filter(Boolean)
-      .forEach((raw) => {
-        const phone = normalizePhone(raw);
-        if (!phone) {
-          invalid += 1;
-          return;
-        }
-        if (seen.has(phone) || existing.has(phone)) {
-          duplicates += 1;
-          return;
-        }
+      .map((value) => normalizePhone(value.trim()))
+      .filter((phone): phone is string => Boolean(phone))
+      .filter((phone) => {
+        if (seen.has(phone) || existing.has(phone)) return false;
         seen.add(phone);
-        fresh.push(phone);
+        return true;
       });
-    return { fresh, duplicates, invalid };
-  }, [bulkText, contacts]);
-
-  const doBulkImport = () => {
-    const created: Contact[] = preview.fresh.map((phone) => ({
+    const created: Contact[] = phones.map((phone) => ({
       id: uid('ct'),
       firstName: 'مخاطب',
       lastName: '',
@@ -80,27 +65,18 @@ export default function BulkImportContactsPage() {
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
-      <div className="mb-4">
-        <div className="flex items-center gap-2">
-          <span className="grid h-10 w-10 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
-            <Users size={20} />
-          </span>
-          <div>
-            <h1 className="text-[20px] font-bold">ورود گروهی مخاطب</h1>
-            <p className="mt-0.5 text-[14px] leading-6 text-muted">
-              افزودن گروهی شماره‌ها جدا از «ورود فایل» پایه است و برای فهرست‌های بزرگ و کارهای کمپین استفاده می‌شود.
-            </p>
-          </div>
-        </div>
-      </div>
+      <h1 className="text-[20px] font-bold">ورود گروهی مخاطب</h1>
+      <p className="mt-1 text-[14px] leading-6 text-muted">
+        برای فهرست شماره‌های بزرگ. برای فایل CSV یا Excel از «ورود فایل» در صفحه مخاطبان استفاده کنید.
+      </p>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="mt-4 p-4 sm:p-5">
         <div className="space-y-3">
           <Field label="شماره‌ها" hint="هر شماره در یک خط یا با کاما. شماره‌های تکراری و نامعتبر نادیده گرفته می‌شوند.">
             <TextArea
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              rows={8}
+              rows={6}
               placeholder={'09120000101\n09120000102'}
               className="ltr text-left"
             />
@@ -121,32 +97,9 @@ export default function BulkImportContactsPage() {
           </Field>
         </div>
 
-        {bulkText.trim().length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
-            <span className="rounded-full bg-evergreen-soft px-3 py-1 text-evergreen-strong">
-              {preview.fresh.length.toLocaleString('fa-IR')} شماره جدید
-            </span>
-            {preview.duplicates > 0 && (
-              <span className="rounded-full bg-warning/10 px-3 py-1 text-warning">
-                {preview.duplicates.toLocaleString('fa-IR')} تکراری
-              </span>
-            )}
-            {preview.invalid > 0 && (
-              <span className="rounded-full bg-error/[0.07] px-3 py-1 text-error">
-                {preview.invalid.toLocaleString('fa-IR')} نامعتبر
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="mt-4 flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={() => navigate('/contacts')}>
-            انصراف
-          </Button>
-          <Button className="flex-1" onClick={doBulkImport} disabled={preview.fresh.length === 0}>
-            افزودن {preview.fresh.length > 0 ? preview.fresh.length.toLocaleString('fa-IR') : ''} مخاطب
-          </Button>
-        </div>
+        <Button className="mt-4 w-full" onClick={doBulkImport} disabled={!bulkText.trim()}>
+          افزودن مخاطبان
+        </Button>
       </Card>
     </div>
   );
