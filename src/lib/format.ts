@@ -25,12 +25,6 @@ export function normalizePhone(raw: string): string | null {
 
 export const isValidMobile = (raw: string): boolean => normalizePhone(raw) !== null;
 
-export const maskPhone = (phone: string): string => {
-  const p = normalizePhone(phone) ?? phone;
-  if (p.length < 11) return p;
-  return `${p.slice(0, 4)}***${p.slice(-4)}`;
-};
-
 export const formatPhone = (phone: string): string => {
   const p = normalizePhone(phone) ?? phone;
   if (p.length !== 11) return p;
@@ -79,18 +73,6 @@ export function isoDaysFromNow(days: number, hour = 10, minute = 0): string {
   d.setDate(d.getDate() + days);
   d.setHours(hour, minute, 0, 0);
   return d.toISOString();
-}
-
-export function toDateInput(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-export function toTimeInput(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '09:00';
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** Estimated SMS segments. Persian text is encoded as UCS-2 by carriers. */

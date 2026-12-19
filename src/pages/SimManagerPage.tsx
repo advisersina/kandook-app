@@ -8,7 +8,7 @@ import { dayKey } from '../lib/jalali';
 import { evaluatePolicy, findPolicy } from '../lib/campaign';
 import { defaultQuotaParts, simQuotaParts, usedPartsToday } from '../lib/campaignEngine';
 import { isNativeApp } from '../services/smsGateway';
-import type { LineType, Operator, Sim } from '../lib/types';
+import type { LineType, Operator } from '../lib/types';
 
 export default function SimManagerPage() {
   const { sims, selectSim, updateSim, syncSims, campaigns, quotaLedger } = useApp();
@@ -41,14 +41,22 @@ export default function SimManagerPage() {
       />
 
       <Callout tone="info" title="سیم‌کارت‌ها از دستگاه خوانده می‌شوند">
-        مکدان اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
+        یارمک اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
         خودتان بررسی کنید؛ اندروید همیشه آن‌ها را درست گزارش نمی‌کند. سهم روزانه بخش‌های پیامک یک تخمین قابل ویرایش است، نه سقف تأییدشده اپراتور.
       </Callout>
 
       {!isNativeApp() && (
         <div className="mt-3">
           <Callout tone="warning" title="ارسال پیامک در مرورگر ممکن نیست">
-            برای خواندن سیم‌کارت و ارسال پیامک، برنامه اندروید مکدان را روی گوشی باز کنید.
+            برای خواندن سیم‌کارت و ارسال پیامک، برنامه اندروید یارمک را روی گوشی باز کنید.
+          </Callout>
+        </div>
+      )}
+
+      {sims.some((sim) => sim.check.subscriptionId == null) && (
+        <div className="mt-3">
+          <Callout tone="warning" title="سیم‌کارت‌ها نیازمند شناسایی مجدد هستند" icon={<RefreshCw size={16} />}>
+            شناسه سیم‌کارت‌های بازیابی‌شده مربوط به دستگاه قبلی است. دکمه «به‌روزرسانی از گوشی» را بزنید تا سیم‌کارت‌های این گوشی شناسایی شوند. تا آن زمان ارسال ممکن نیست.
           </Callout>
         </div>
       )}
@@ -56,8 +64,8 @@ export default function SimManagerPage() {
       <div className="mt-4 space-y-3">
         {sims.length === 0 && (
           <Card className="p-6 text-center">
-            <p className="text-[13px] font-semibold">هنوز سیم‌کارتی شناسایی نشده است</p>
-            <p className="mt-1 text-[11.5px] leading-6 text-muted">
+            <p className="text-[14px] font-semibold">هنوز سیم‌کارتی شناسایی نشده است</p>
+            <p className="mt-1 text-[14px] leading-6 text-muted">
               دکمه «به‌روزرسانی از گوشی» را بزنید و دسترسی خواندن وضعیت تلفن و ارسال پیامک را تأیید کنید.
             </p>
             <Button className="mt-3" size="sm" icon={<RefreshCw size={15} />} loading={syncing} onClick={() => void sync()}>
@@ -79,16 +87,16 @@ export default function SimManagerPage() {
             <Card key={sim.id} className={`p-4 ${sim.selected ? 'ring-1 ring-forest/25 border-forest/40' : ''}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <div className={`grid h-12 w-12 place-items-center rounded-[13px] ${sim.selected ? 'bg-forest text-softgold' : 'bg-warm text-evergreen'}`}>
+                  <div className={`grid h-12 w-12 place-items-center rounded-[14px] ${sim.selected ? 'bg-forest text-white/90' : 'bg-warm text-evergreen'}`}>
                     <Smartphone size={21} strokeWidth={1.8} />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-[14px] font-semibold">سیم {digitsFa(sim.slot)}</p>
-                      <span className="text-[12px] text-muted">{sim.operator}</span>
+                      <p className="text-[15px] font-semibold">سیم {digitsFa(sim.slot)}</p>
+                      <span className="text-[14px] text-muted">{sim.operator}</span>
                       {sim.selected && <Badge tone="forest" icon={<Check size={11} />}>خط پیش‌فرض</Badge>}
                     </div>
-                    <p className="mt-0.5 text-[11.5px] text-muted">{sim.label}</p>
+                    <p className="mt-0.5 text-[14px] text-muted">{sim.label}</p>
                   </div>
                 </div>
                 <Badge tone={sim.connection === 'active' ? 'success' : 'error'}>
@@ -98,11 +106,11 @@ export default function SimManagerPage() {
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-[10.5px] text-muted">اپراتور</span>
+                  <span className="mb-1 block text-[13px] text-muted">اپراتور</span>
                   <Select
                     value={sim.operator}
                     onChange={(e) => updateSim({ ...sim, operator: e.target.value as Operator })}
-                    className="!h-10 !text-[12px]"
+                    className="!h-10 !text-[14px]"
                   >
                     <option value="همراه اول">همراه اول</option>
                     <option value="ایرانسل">ایرانسل</option>
@@ -110,11 +118,11 @@ export default function SimManagerPage() {
                   </Select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10.5px] text-muted">نوع خط</span>
+                  <span className="mb-1 block text-[13px] text-muted">نوع خط</span>
                   <Select
                     value={sim.lineType}
                     onChange={(e) => updateSim({ ...sim, lineType: e.target.value as LineType })}
-                    className="!h-10 !text-[12px]"
+                    className="!h-10 !text-[14px]"
                   >
                     <option value="دائمی">دائمی</option>
                     <option value="اعتباری">اعتباری</option>
@@ -122,11 +130,11 @@ export default function SimManagerPage() {
                 </label>
               </div>
 
-              <div className="mt-3 rounded-[12px] border border-[#EDE9DC] bg-warm/40 p-3">
+              <div className="mt-3 rounded-[14px] border border-line-soft bg-warm/40 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11.5px] font-medium">سهم روزانه بخش‌های پیامک</p>
-                    <p className="mt-0.5 text-[10px] leading-5 text-muted">
+                    <p className="text-[14px] font-medium">سهم روزانه بخش‌های پیامک</p>
+                    <p className="mt-0.5 text-[12px] leading-5 text-muted">
                       امروز {digitsFa(usedParts)} بخش مصرف شده • باقی‌مانده {digitsFa(Math.max(0, quota - usedParts))} بخش
                     </p>
                   </div>
@@ -155,7 +163,7 @@ export default function SimManagerPage() {
                 </div>
               </div>
 
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px] sm:grid-cols-3">
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[14px] sm:grid-cols-3">
                 <Detail label="اسلات" value={digitsFa(sim.slot)} />
                 <Detail label="شناسه اشتراک" value={<span className="ltr">{sim.check.subscriptionId ?? '—'}</span>} />
                 <Detail label="منبع شناسایی" value="دستگاه" />
@@ -174,8 +182,8 @@ export default function SimManagerPage() {
                 />
               </dl>
 
-              <div className="mt-3 flex items-center justify-between rounded-[11px] border border-[#EDE9DC] px-3 py-2">
-                <span className="text-[11px] text-muted">قاعده ارسال این خط</span>
+              <div className="mt-3 flex items-center justify-between rounded-[13px] border border-line-soft px-3 py-2">
+                <span className="text-[13px] text-muted">قاعده ارسال این خط</span>
                 <Badge tone={gate.allowed ? 'success' : 'error'}>
                   {gate.allowed ? `سقف ${digitsFa(policy?.dailyLimit ?? 0)} در روز` : policy ? 'نیازمند بررسی' : 'ثبت نشده'}
                 </Badge>
@@ -203,13 +211,13 @@ export default function SimManagerPage() {
       </div>
 
       <Card className="mt-4 p-4">
-        <p className="text-[12.5px] font-semibold">نکته‌های ارسال</p>
-        <ul className="mt-2 space-y-1.5 text-[11.5px] leading-6 text-muted">
+        <p className="text-[14px] font-semibold">نکته‌های ارسال</p>
+        <ul className="mt-2 space-y-1.5 text-[14px] leading-6 text-muted">
           <li>• هر پیام با شناسه اشتراک همان سیم‌کارت ارسال می‌شود.</li>
           <li>• ارسال فقط در بازه مجاز هر روز انجام می‌شود.</li>
           <li>• سقف قاعده اپراتور از قاعده محلی خوانده می‌شود و قابل ویرایش نیست؛ سهم بخش‌های پیامک را کاربر تعیین می‌کند.</li>
           <li>• وضعیت «تحویل تأییدشده» را گوشی و اپراتور گزارش می‌دهند؛ اگر گزارش نشود، پیام در وضعیت ارسال‌شده یا در انتظار تحویل می‌ماند.</li>
-          <li>• در اندروید پیش از ۱۲ فقط ارسال با سیم‌کارت پیش‌فرض پیامک پشتیبانی می‌شود؛ مکدان سیم‌کارت دیگری را بی‌صدا جایگزین نمی‌کند.</li>
+          <li>• در اندروید پیش از ۱۲ فقط ارسال با سیم‌کارت پیش‌فرض پیامک پشتیبانی می‌شود؛ یارمک سیم‌کارت دیگری را بی‌صدا جایگزین نمی‌کند.</li>
         </ul>
       </Card>
     </div>
@@ -219,7 +227,7 @@ export default function SimManagerPage() {
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[10px] text-muted">{label}</dt>
+      <dt className="text-[12px] text-muted">{label}</dt>
       <dd className="mt-0.5 font-medium text-ink/90">{value}</dd>
     </div>
   );

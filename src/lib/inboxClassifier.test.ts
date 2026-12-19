@@ -63,9 +63,9 @@ describe('inbox classifier', () => {
     expect(meta.signals.join(' ')).toContain('شماره کوتاه');
   });
 
-  it('marks OTP text as priority without claiming sender authenticity', () => {
+  it('keeps Iranian mobile numbers in personal and marks OTP text as priority', () => {
     const meta = classify({ phone: '09129999999', messages: [msg('کد تایید شما: ۱۲۳۴۵')] });
-    expect(meta.bucket).toBe('organizational');
+    expect(meta.bucket).toBe('personal');
     expect(meta.priority).toBe(true);
     expect(meta.priorityReasons.join(' ')).toContain('اعتبار فرستنده تأیید نشده');
   });

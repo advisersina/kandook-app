@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Inbox, MessageSquarePlus, Search, Star } from 'lucide-react';
+import { Archive, Inbox, MessageSquarePlus, Search, Settings2, Star, Undo2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, SegmentedTabs, useToast } from '../components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Modal, PageHeader, SearchInput, SegmentedTabs, Select, useToast } from '../components/ui';
 import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
-import { isNativeApp, readDeviceInbox } from '../services/smsGateway';
-import { INBOX_BUCKET_LABELS, SOURCE_LABELS } from '../lib/inboxClassifier';
-import type { Conversation, InboxMeta } from '../lib/types';
+import { readDeviceInbox } from '../services/smsGateway';
+import { INBOX_BUCKET_LABELS, senderKey } from '../lib/inboxClassifier';
+import type { Conversation, InboxMeta, SenderRule } from '../lib/types';
 
 const TABS = [
   { key: 'all', label: 'همه پیام‌ها' },
@@ -20,14 +20,33 @@ const TABS = [
 
 const VALID_TABS = new Set(TABS.map((t) => t.key));
 
+const ADVERTISING_KIND_LABELS: Record<string, string> = {
+  all: 'همه',
+  promotional: 'تبلیغاتی',
+  service: 'خدماتی',
+  unknown: 'نامشخص',
+};
+
+interface UndoMoveItem {
+  conversationId: string;
+  previousInbox: InboxMeta;
+  previousRule: SenderRule | null;
+  senderKey: string;
+}
+
 export default function InboxPage() {
-  const { conversations, importIncoming, inboxOf } = useApp();
+  const { conversations, senderRules, importIncoming, inboxOf, setConversationsBucket, setSenderRuleBucket, deleteSenderRule, setConversationInbox } = useApp();
   const { notify } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('view') ?? 'all';
   const [tab, setTab] = useState(VALID_TABS.has(initialTab) ? initialTab : 'all');
   const [query, setQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [advertisingKindFilter, setAdvertisingKindFilter] = useState<'all' | 'promotional' | 'service' | 'unknown'>('all');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [undoMove, setUndoMove] = useState<{ items: UndoMoveItem[] } | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => {
     const view = searchParams.get('view');
@@ -38,6 +57,8 @@ export default function InboxPage() {
   const changeTab = (next: string) => {
     setTab(next);
     setSearchParams(next === 'all' ? {} : { view: next }, { replace: true });
+    setSelectionMode(false);
+    setSelectedIds(new Set());
   };
 
   const syncInbox = async () => {
@@ -72,6 +93,17 @@ export default function InboxPage() {
     } as Record<string, number>;
   }, [conversations, metaMap]);
 
+  const advertisingKindCounts = useMemo(() => {
+    const base = conversations.filter((c) => !c.archived && metaMap.get(c.id)?.bucket === 'advertising');
+    const countKind = (kind: string) => (kind === 'all' ? base.length : base.filter((c) => metaMap.get(c.id)?.advertisingKind === kind).length);
+    return {
+      all: countKind('all'),
+      promotional: countKind('promotional'),
+      service: countKind('service'),
+      unknown: countKind('unknown'),
+    };
+  }, [conversations, metaMap]);
+
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return conversations
@@ -81,7 +113,9 @@ export default function InboxPage() {
         const meta = metaMap.get(c.id);
         if (tab === 'all') return true;
         if (tab === 'priority') return Boolean(meta?.priority);
-        return meta?.bucket === tab;
+        if (meta?.bucket !== tab) return false;
+        if (tab === 'advertising' && advertisingKindFilter !== 'all') return meta?.advertisingKind === advertisingKindFilter;
+        return true;
       })
       .filter((c) => {
         if (!q) return true;
@@ -97,9 +131,67 @@ export default function InboxPage() {
         }
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       });
-  }, [conversations, tab, query, metaMap]);
+  }, [conversations, tab, query, metaMap, advertisingKindFilter]);
 
   const totalUnread = conversations.reduce((s, c) => s + (c.archived ? 0 : c.unread), 0);
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const captureUndo = (ids: string[]) => {
+    const selectedConversations = conversations.filter((c) => ids.includes(c.id));
+    const keys = new Set(selectedConversations.map((c) => senderKey(c.phone)));
+    const items: UndoMoveItem[] = conversations
+      .filter((c) => keys.has(senderKey(c.phone)))
+      .map((c) => {
+        const key = senderKey(c.phone);
+        return {
+          conversationId: c.id,
+          previousInbox: inboxOf(c),
+          previousRule: senderRules.find((r) => r.senderKey === key) ?? null,
+          senderKey: key,
+        };
+      });
+    setUndoMove({ items });
+  };
+
+  const moveOne = (id: string) => {
+    const conv = conversations.find((c) => c.id === id);
+    if (!conv) return;
+    captureUndo([id]);
+    setConversationsBucket([id], 'organizational');
+    notify('به سازمانی منتقل شد. قاعده برای همین فرستنده ذخیره شد.', 'success');
+  };
+
+  const moveSelected = () => {
+    if (selectedIds.size === 0) return;
+    captureUndo([...selectedIds]);
+    setConversationsBucket([...selectedIds], 'organizational');
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    notify(`${selectedIds.size.toLocaleString('fa-IR')} گفتگو منتقل شد.`, 'success');
+  };
+
+  const undoLastMove = () => {
+    if (!undoMove) return;
+    const byKey = new Map<string, SenderRule | null>();
+    undoMove.items.forEach((item) => {
+      if (!byKey.has(item.senderKey)) byKey.set(item.senderKey, item.previousRule);
+    });
+    byKey.forEach((rule, key) => {
+      if (rule) setSenderRuleBucket(key, rule.bucket);
+      else deleteSenderRule(key);
+    });
+    undoMove.items.forEach((item) => setConversationInbox(item.conversationId, item.previousInbox));
+    setUndoMove(null);
+    notify('انتقال بازگردانده شد.', 'info');
+  };
 
   return (
     <div className="animate-fade">
@@ -108,11 +200,12 @@ export default function InboxPage() {
         subtitle={`${INBOX_BUCKET_LABELS.personal}، ${INBOX_BUCKET_LABELS.organizational} و ${INBOX_BUCKET_LABELS.advertising} • ${totalUnread.toLocaleString('fa-IR')} خوانده‌نشده`}
         actions={
           <div className="flex items-center gap-1.5">
-            {isNativeApp() && (
-              <Button size="sm" variant="outline" icon={<Inbox size={15} />} loading={syncing} onClick={() => void syncInbox()}>
+            <Button size="sm" variant="outline" icon={<Inbox size={15} />} loading={syncing} onClick={() => void syncInbox()}>
                 پیامک‌های گوشی
               </Button>
-            )}
+            <Button size="sm" variant="outline" icon={<Settings2 size={15} />} onClick={() => setRulesOpen(true)}>
+              قواعد فرستنده
+            </Button>
             <Link to="/inbox/new">
               <Button size="sm" icon={<MessageSquarePlus size={16} />}>نوشتن</Button>
             </Link>
@@ -124,10 +217,56 @@ export default function InboxPage() {
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، دسته یا متن پیام…" />
         <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={changeTab} />
         {tab === 'priority' && (
-          <p className="rounded-[12px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[11px] leading-6 text-ink/75">
-            <Star size={13} className="ml-1 inline fill-gold text-gold" />
+          <p className="rounded-[14px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[13px] leading-6 text-ink/75">
+            <Star size={13} className="ml-1 inline fill-warning text-warning" />
             «پیام‌های مهم» یک نمای جداگانه روی هر سه صندوق است، نه دسته چهارم. نشانه‌های متن فقط اولویت را پیشنهاد می‌دهند و هویت فرستنده را تأیید نمی‌کنند.
           </p>
+        )}
+        {tab === 'advertising' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(['all', 'promotional', 'service', 'unknown'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setAdvertisingKindFilter(kind)}
+                  className={`min-h-9 rounded-full border px-3 text-[13px] transition ${advertisingKindFilter === kind ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75 hover:border-evergreen/40'}`}
+                >
+                  {ADVERTISING_KIND_LABELS[kind]} ({advertisingKindCounts[kind].toLocaleString('fa-IR')})
+                </button>
+              ))}
+            </div>
+            <div className="mr-auto flex flex-wrap items-center gap-1.5">
+              {!selectionMode ? (
+                <Button size="sm" variant="outline" onClick={() => setSelectionMode(true)}>
+                  انتخاب چندتایی
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set(list.map((c) => c.id)))}>
+                    انتخاب همه
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set())}>
+                    لغو انتخاب
+                  </Button>
+                  <Button size="sm" onClick={moveSelected} disabled={selectedIds.size === 0}>
+                    انتقال انتخاب‌شده‌ها به سازمانی
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>
+                    پایان انتخاب
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {undoMove && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[13px] text-ink/80">
+            <span>انتقال اخیر را می‌توانید بازگردانید.</span>
+            <Button size="sm" variant="outline" icon={<Undo2 size={14} />} onClick={undoLastMove}>
+              بازگردانی
+            </Button>
+          </div>
         )}
       </div>
 
@@ -148,60 +287,138 @@ export default function InboxPage() {
         ) : (
           <Card className="overflow-hidden divide-y divide-line">
             {list.map((c) => (
-              <ConversationRow key={c.id} conversation={c} meta={metaMap.get(c.id)} />
+              <ConversationRow
+                key={c.id}
+                conversation={c}
+                meta={metaMap.get(c.id)}
+                selectable={selectionMode && tab === 'advertising' && !c.archived}
+                selected={selectedIds.has(c.id)}
+                onToggle={() => toggleSelected(c.id)}
+                showMove={tab === 'advertising' && !c.archived}
+                onMove={() => moveOne(c.id)}
+              />
             ))}
           </Card>
         )}
       </div>
+
+      <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title="مدیریت قواعد فرستنده">
+        <div className="space-y-3 text-[14px]">
+          <p className="text-[13px] leading-5 text-muted">
+            قواعد ذخیره‌شده تعیین می‌کنند پیام‌های هر فرستنده در کدام صندوق نمایش داده شوند. حذف یک قاعده، دسته‌بندی را دوباره بر پایه محتوا محاسبه می‌کند.
+          </p>
+          {senderRules.length === 0 ? (
+            <p className="rounded-[14px] border border-line bg-warm/40 px-3 py-4 text-center text-muted">قاعده ذخیره‌شده‌ای نیست.</p>
+          ) : (
+            <div className="space-y-2">
+              {[...senderRules].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((rule) => {
+                const affected = conversations.filter((c) => senderKey(c.phone) === rule.senderKey).length;
+                return (
+                  <div key={rule.id} className="rounded-[14px] border border-line bg-card p-3">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{rule.senderName || rule.senderKey}</p>
+                        <p className="ltr truncate text-[12px] text-muted">{rule.senderKey}</p>
+                        <p className="mt-1 text-[12px] text-muted">{affected.toLocaleString('fa-IR')} گفتگو</p>
+                      </div>
+                      <Select
+                        value={rule.bucket}
+                        onChange={(e) => setSenderRuleBucket(rule.senderKey, e.target.value as any)}
+                        className="!h-9 !w-auto"
+                      >
+                        <option value="personal">شخصی</option>
+                        <option value="organizational">سازمانی</option>
+                        <option value="advertising">تبلیغاتی و خدماتی</option>
+                      </Select>
+                      <Button size="sm" variant="ghost" className="!text-error" onClick={() => deleteSenderRule(rule.senderKey)}>
+                        حذف
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }
 
-function ConversationRow({ conversation: c, meta }: { conversation: Conversation; meta?: InboxMeta }) {
+function ConversationRow({
+  conversation: c,
+  meta,
+  selectable,
+  selected,
+  onToggle,
+  showMove,
+  onMove,
+}: {
+  conversation: Conversation;
+  meta?: InboxMeta;
+  selectable: boolean;
+  selected: boolean;
+  onToggle: () => void;
+  showMove: boolean;
+  onMove: () => void;
+}) {
   const last = c.messages[c.messages.length - 1];
   const inbox = meta;
   return (
-    <Link to={`/inbox/${c.id}`} className="block px-4 py-3.5 transition hover:bg-warm/60">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest/[0.07] text-[13px] font-semibold text-evergreen">
-          {(c.name || '؟').slice(0, 1)}
-          {c.unread > 0 && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-gold" />}
+    <div className="flex items-center gap-2 px-4 py-3.5 transition hover:bg-warm/60">
+      {selectable && (
+        <Checkbox checked={selected} onChange={() => onToggle()} label="" className="!min-h-0 !py-0" />
+      )}
+      <Link to={`/inbox/${c.id}`} className="block min-w-0 flex-1">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest/[0.07] text-[14px] font-semibold text-evergreen">
+            {(c.name || '؟').slice(0, 1)}
+            {c.unread > 0 && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-warning" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className={`truncate text-[15px] ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
+              {inbox?.priority && <Star size={12} className="shrink-0 fill-warning text-warning" aria-label="پیام مهم" />}
+              <span className="ltr shrink-0 text-[12px] text-muted">{formatPhone(c.phone)}</span>
+              <span className="mr-auto shrink-0 text-[12px] text-muted">{relativeTime(c.updatedAt)}</span>
+            </div>
+            <div className="mt-1 flex min-w-0 items-center gap-2">
+              <p className={`min-w-0 flex-1 truncate text-[14px] ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
+                {last?.direction === 'out' && <span className="text-muted">شما: </span>}
+                {last?.body ?? 'بدون پیام'}
+              </p>
+              {last && (
+                <span className="hidden shrink-0 sm:block">
+                  <MessageStatusBadge status={last.status} subtle />
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {inbox && (
+                <Badge tone={bucketTone(inbox.bucket)} className="!py-0 !text-[12px]">
+                  {INBOX_BUCKET_LABELS[inbox.bucket]}
+                </Badge>
+              )}
+              {inbox?.advertisingKind && inbox.bucket === 'advertising' && (
+                <Badge tone="neutral" className="!py-0 !text-[12px]">{ADVERTISING_KIND_LABELS[inbox.advertisingKind]}</Badge>
+              )}
+              {inbox?.priority && inbox.priorityReasons[0] && (
+                <span className="truncate text-[12px] text-muted">{inbox.priorityReasons[0]}</span>
+              )}
+              {inbox?.manual && <Badge tone="neutral" className="!py-0 !text-[12px]">دسته دستی</Badge>}
+              {c.archived && <Badge tone="neutral" className="!py-0 !text-[12px]">بایگانی</Badge>}
+              {c.unread > 0 && (
+                <span className="ltr mr-auto rounded-full bg-forest px-1.5 text-[12px] font-medium text-white">{c.unread.toLocaleString('fa-IR')}</span>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className={`truncate text-[14px] ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
-            {inbox?.priority && <Star size={12} className="shrink-0 fill-gold text-gold" aria-label="پیام مهم" />}
-            <span className="ltr shrink-0 text-[10px] text-muted">{formatPhone(c.phone)}</span>
-            <span className="mr-auto shrink-0 text-[10px] text-muted">{relativeTime(c.updatedAt)}</span>
-          </div>
-          <div className="mt-1 flex min-w-0 items-center gap-2">
-            <p className={`min-w-0 flex-1 truncate text-[12px] ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
-              {last?.direction === 'out' && <span className="text-muted">شما: </span>}
-              {last?.body ?? 'بدون پیام'}
-            </p>
-            {last && (
-              <span className="hidden shrink-0 sm:block">
-                <MessageStatusBadge status={last.status} subtle />
-              </span>
-            )}
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {inbox && (
-              <Badge tone={bucketTone(inbox.bucket)} className="!py-0 !text-[9.5px]">
-                {INBOX_BUCKET_LABELS[inbox.bucket]}
-              </Badge>
-            )}
-            {inbox?.priority && inbox.priorityReasons[0] && (
-              <span className="truncate text-[9.5px] text-muted">{inbox.priorityReasons[0]}</span>
-            )}
-            {inbox?.manual && <Badge tone="neutral" className="!py-0 !text-[9.5px]">دسته دستی</Badge>}
-            {c.archived && <Badge tone="neutral" className="!py-0 !text-[9.5px]">بایگانی</Badge>}
-            {c.unread > 0 && (
-              <span className="ltr mr-auto rounded-full bg-forest px-1.5 text-[10px] font-medium text-white">{c.unread.toLocaleString('fa-IR')}</span>
-            )}
-          </div>
-        </div>
-      </div>
-    </Link>
+      </Link>
+      {showMove && (
+        <Button size="sm" variant="outline" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onMove(); }}>
+          انتقال به سازمانی
+        </Button>
+      )}
+    </div>
   );
 }

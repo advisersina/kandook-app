@@ -1,4 +1,4 @@
-# MAKDAN — مکدان
+# YARMAK — یارمک
 
 **در پیامک، همه‌چیزدان.**
 
@@ -18,6 +18,13 @@ npm run preview      # serve production build
 
 پشته فنی: Vite 5، React 18، TypeScript، React Router 6 (HashRouter)، Tailwind CSS 3، Lucide، Vazirmatn (bundled)،
 Capacitor، IndexedDB (نسخه ۳)، SheetJS (`xlsx`).
+
+## وب‌هوک Svix (اختیاری)
+
+- رویدادهای کلیدی کمپین و صف ارسال پلاس به رله سرور فرستاده می‌شوند؛ کلید `SVIX_API_KEY` فقط در محیط سرور خوانده می‌شود و در بسته برنامه نیست.
+- `npm run webhooks` رله را روی `127.0.0.1:8787` اجرا می‌کند. نقطه پایانی دریافت رویداد: `POST /api/webhooks/events`.
+- آدرس رله را با `VITE_WEBHOOK_RELAY_URL` به برنامه بدهید. مشتریان مقصد را در داشبورد Svix برای application با شناسه `kandook` تعریف کنید؛ Svix امضا، تلاش دوباره و گزارش تحویل را انجام می‌دهد.
+- برای آزمون اتصال: `SVIX_API_KEY=... npm run webhook:test`
 
 ## ساخت اندروید
 
@@ -82,4 +89,4 @@ JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDe
 - خواندن صندوق پیامک گوشی به مجوز و API دستگاه وابسته است و در همه گوشی‌ها یکسان نیست.
 - گزارش تحویل فقط وقتی ثبت می‌شود که گوشی یا اپراتور آن را برگرداند.
 
-گزارش کامل ممیزی، معماری، تست‌ها و محدودیت‌ها در [MAKDAN-REPORT-FA.md](MAKDAN-REPORT-FA.md).
+گزارش فنی مرحله بازطراحی، معماری، تست‌ها و محدودیت‌ها در [MAKDAN-REPORT-FA.md](MAKDAN-REPORT-FA.md) نگهداری می‌شود.

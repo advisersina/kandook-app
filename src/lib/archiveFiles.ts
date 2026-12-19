@@ -62,7 +62,7 @@ export async function downloadArchiveXlsx(events: ArchiveEvent[], campaigns: Cam
   const XLSX = await import('xlsx');
   const rows = archiveRows(events, campaigns);
   const sheet = XLSX.utils.aoa_to_sheet([ARCHIVE_COLUMNS, ...rows]);
-  sheet['!cols'] = ARCHIVE_COLUMNS.map((c, i) => ({ wch: i === 13 ? 30 : i === 9 ? 34 : 16 }));
+  sheet['!cols'] = ARCHIVE_COLUMNS.map((_column, i) => ({ wch: i === 13 ? 30 : i === 9 ? 34 : 16 }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'بایگانی نتایج');
   book.Workbook = { Views: [{ RTL: true }] };

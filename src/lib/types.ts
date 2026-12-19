@@ -57,6 +57,8 @@ export interface Contact {
   tags?: string[];
   favorite?: boolean;
   customFields?: { label: string; value: string }[];
+  /** When true, automatic occasion messages are not sent to this contact. Manual sends still work. */
+  occasionAutoOptOut?: boolean;
 }
 
 export interface ContactGroup {
@@ -71,6 +73,8 @@ export type InboxCategory = 'personal' | 'campaign' | 'sent' | 'uncategorized';
 
 export interface SmsMessage {
   id: string;
+  /** Correlation id for a personal native send; ties callbacks to this message. */
+  attemptId?: string | null;
   direction: 'in' | 'out';
   body: string;
   at: string;
@@ -80,6 +84,7 @@ export interface SmsMessage {
 }
 
 export type InboxBucket = 'personal' | 'organizational' | 'advertising';
+export type AdvertisingKind = 'service' | 'promotional' | 'unknown';
 
 export interface InboxMeta {
   bucket: InboxBucket;
@@ -87,6 +92,8 @@ export interface InboxMeta {
   confidence: number;
   signals: string[];
   manual: boolean;
+  /** Subtype for the advertising bucket only: service notice, advertisement, or unclear. */
+  advertisingKind?: AdvertisingKind | null;
   priority: boolean;
   priorityManual: boolean | null;
   priorityReasons: string[];
@@ -96,6 +103,8 @@ export interface Conversation {
   id: string;
   phone: string;
   name: string;
+  /** Display name reported by the sender ID (brand names), when available. */
+  senderDisplayName?: string | null;
   contactId: string | null;
   category: InboxCategory;
   archived: boolean;
@@ -115,7 +124,7 @@ export type CampaignStatus =
   | 'failed'
   | 'cancelled';
 
-export type CampaignQueueState = 'pending' | 'running' | 'paused' | 'completed' | 'failed';
+export type CampaignQueueState = 'pending' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
 
 export interface ImportedNumber {
   phone: string;
@@ -222,6 +231,16 @@ export interface PolicyRule {
   notes: string;
 }
 
+export type AppMode = 'makdan' | 'yarmak';
+export type AppFontSize = 'normal' | 'large' | 'xlarge';
+
+/** A saved message template or quick reply. */
+export interface MessageSnippet {
+  id: string;
+  title: string;
+  text: string;
+}
+
 export interface AppSettings {
   id: string;
   ownerName: string;
@@ -234,6 +253,25 @@ export interface AppSettings {
   smsPackageActive?: boolean;
   /** Remote version.json endpoint for in-app update checks. */
   updateUrl?: string;
+  /** 'yarmak' selects Yarmak Free/Pro and hides campaign tools; 'makdan' is legacy full mode mapped to Yarmak Business. */
+  appMode?: AppMode;
+  /** Text size preference; scales real font sizes via --font-scale. */
+  fontSize?: AppFontSize;
+  /** Local app lock (PIN). The PIN itself is never stored, only its hash. */
+  appLockEnabled?: boolean;
+  appLockPinHash?: string | null;
+  appLockSalt?: string | null;
+  /** Local Yarmak Pro entitlement state. Yarmak Business (legacy full mode) bypasses this check. */
+  plusStatus?: 'inactive' | 'trial' | 'active' | 'expired';
+  plusExpiresAt?: string | null;
+  plusTrialUsed?: boolean;
+  /** Plus text tools. Undefined lists fall back to the built-in defaults. */
+  messageTemplates?: MessageSnippet[];
+  quickReplies?: MessageSnippet[];
+  /** Append settings.signature to the final message. Defaults to true when unset. */
+  autoSignature?: boolean;
+  /** Send ready occasion messages automatically. Off by default. */
+  autoOccasionEnabled?: boolean;
 }
 
 export interface AuditEntry {
@@ -396,6 +434,8 @@ export interface SuppressionEntry {
 export interface SenderRule {
   id: string;
   senderKey: string;
+  /** Saved display name so a rule can be shown without its message history. */
+  senderName?: string | null;
   bucket: InboxBucket;
   createdAt: string;
 }
@@ -409,6 +449,98 @@ export interface QuotaLedgerEntry {
   day: string;
   parts: number;
   at: string;
+}
+
+export type SendJobStatus =
+  | 'pending'
+  | 'queued'
+  | 'submitted'
+  | 'delivered'
+  | 'failed'
+  | 'unknown'
+  | 'missed'
+  | 'blocked'
+  | 'cancelled';
+
+export type SendJobAttemptStatus = 'queued' | 'submitted' | 'delivered' | 'failed' | 'unknown';
+
+export type SendJobKind = 'scheduled' | 'recurring' | 'occasion' | 'followup' | 'manual';
+export type SendRecurrence = 'once' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+/** Recurring rule that creates future send jobs one occurrence at a time. */
+export interface SendSchedule {
+  id: string;
+  recurrence: SendRecurrence;
+  contactId: string | null;
+  phone: string;
+  phoneOriginal: string;
+  text: string;
+  simId: string | null;
+  /** First occurrence, as an ISO timestamp. */
+  startAt: string;
+  /** Optional inclusive local end day (YYYY-MM-DD). Null means no end date. */
+  endDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+}
+
+/** One durable send per recipient per occurrence. The id is deterministic. */
+export interface SendJob {
+  id: string;
+  idempotencyKey: string;
+  kind: SendJobKind;
+  sourceId: string | null;
+  /** Identifies the occurrence (e.g. source + date) before adding the phone. */
+  occurrenceKey: string;
+  phone: string;
+  phoneOriginal: string;
+  contactId: string | null;
+  text: string;
+  simId: string | null;
+  dueAt: string;
+  status: SendJobStatus;
+  attemptCount: number;
+  currentAttemptId: string | null;
+  lastError: string | null;
+  requiresConfirmation: boolean;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+}
+
+/** Each retry gets a new deterministic attempt record; older attempts are never overwritten. */
+export interface SendJobAttempt {
+  id: string;
+  jobId: string;
+  attemptNumber: number;
+  text: string;
+  segments: number;
+  simId: string | null;
+  subscriptionId: number | null;
+  status: SendJobAttemptStatus;
+  errorCode: string | null;
+  errorMessage: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export type FollowUpStatus = 'open' | 'done';
+
+/** A personal reminder for an unanswered conversation. Sending always needs explicit user confirmation. */
+export interface FollowUp {
+  id: string;
+  conversationId: string;
+  contactId: string | null;
+  phone: string;
+  name: string;
+  text: string;
+  dueAt: string;
+  status: FollowUpStatus;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  lastSentAt: string | null;
 }
 
 export interface DbShape {
@@ -428,4 +560,8 @@ export interface DbShape {
   suppression: SuppressionEntry[];
   senderRules: SenderRule[];
   quotaLedger: QuotaLedgerEntry[];
+  sendJobs: SendJob[];
+  sendJobAttempts: SendJobAttempt[];
+  sendSchedules: SendSchedule[];
+  followUps: FollowUp[];
 }

@@ -38,3 +38,16 @@ export function messageCost(
   const rate = encoding === 'unicode' ? tariff.persian : tariff.english;
   return Math.round(rate * segments * 10) / 10;
 }
+
+/** Estimated cost for one message on a SIM. Returns null when no tariff or text is available. */
+export function estimateSmsCost(
+  sim: { operator: Operator; lineType: LineType } | null | undefined,
+  encoding: 'gsm7' | 'unicode',
+  segments: number,
+  packageActive: boolean,
+): number | null {
+  if (!sim || segments <= 0) return null;
+  const tariff = findTariff(sim.operator, sim.lineType);
+  if (!tariff) return null;
+  return messageCost(tariff, encoding, segments, packageActive);
+}

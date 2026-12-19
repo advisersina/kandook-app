@@ -92,19 +92,19 @@ export default function ContactsPage() {
 
   const exportCsv = () => {
     const rows = exportTargets();
-    downloadFile(`makdan-contacts-${Date.now()}.csv`, contactsCsv(rows, groups), 'text/csv');
+    downloadFile(`yarmak-contacts-${Date.now()}.csv`, contactsCsv(rows, groups), 'text/csv');
     notify(`${rows.length.toLocaleString('fa-IR')} مخاطب به فایل CSV خروجی منتقل شد.`);
   };
 
   const exportXlsx = async () => {
     const rows = exportTargets();
-    await downloadContactsXlsx(rows, groups, `makdan-contacts-${Date.now()}.xlsx`);
+    await downloadContactsXlsx(rows, groups, `yarmak-contacts-${Date.now()}.xlsx`);
     notify(`${rows.length.toLocaleString('fa-IR')} مخاطب به فایل Excel خروجی منتقل شد.`);
   };
 
   const exportJson = () => {
     const data = selected.length > 0 ? contacts.filter((c) => selected.includes(c.id)) : contacts;
-    downloadFile(`makdan-contacts-${Date.now()}.json`, JSON.stringify({ app: 'MAKDAN', kind: 'contacts', exportedAt: isoNow(), contacts: data }, null, 2));
+    downloadFile(`yarmak-contacts-${Date.now()}.json`, JSON.stringify({ app: 'YARMAK', kind: 'contacts', exportedAt: isoNow(), contacts: data }, null, 2));
     notify('فایل JSON روی دستگاه ذخیره شد.');
   };
 
@@ -177,32 +177,32 @@ export default function ContactsPage() {
       <Card className="mb-4 p-3">
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، شهر یا کسب‌وکار…" />
         <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Select value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} className="!h-10 !text-[12px]" aria-label="گروه">
+          <Select value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="گروه">
             <option value="all">همه گروه‌ها</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>{g.name}</option>
             ))}
           </Select>
-          <Select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="!h-10 !text-[12px]" aria-label="برچسب">
+          <Select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="برچسب">
             <option value="all">همه برچسب‌ها</option>
             {allTags.map((tag) => (
               <option key={tag} value={tag}>{tag}</option>
             ))}
           </Select>
-          <Select value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} className="!h-10 !text-[12px]" aria-label="رضایت">
+          <Select value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="رضایت">
             <option value="all">همه وضعیت‌ها</option>
             <option value="granted">رضایت داده</option>
             <option value="pending">بدون رضایت</option>
             <option value="unsub">لغو عضویت</option>
           </Select>
-          <Select value={sort} onChange={(e) => setSort(e.target.value)} className="!h-10 !text-[12px]" aria-label="مرتب‌سازی">
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} className="!h-10 !text-[14px]" aria-label="مرتب‌سازی">
             <option value="newest">جدیدترین</option>
             <option value="oldest">قدیمی‌ترین</option>
             <option value="name">الفبایی</option>
           </Select>
           <button
             onClick={() => setGroupModal(true)}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-[#DDD8C9] bg-card text-[12px] text-evergreen hover:border-evergreen/40"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-line-strong bg-card text-[14px] text-evergreen hover:border-evergreen/40"
           >
             <FolderPlus size={14} /> گروه‌ها
           </button>
@@ -210,16 +210,16 @@ export default function ContactsPage() {
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <button
             onClick={() => setFavoriteOnly((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] transition ${
-              favoriteOnly ? 'border-gold bg-gold/15 text-[#7A5A11]' : 'border-line text-ink/70 hover:border-evergreen/40'
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[13px] transition ${
+              favoriteOnly ? 'border-warning bg-warning/10 text-warning' : 'border-line text-ink/70 hover:border-evergreen/40'
             }`}
           >
-            <Star size={12} className={favoriteOnly ? 'fill-gold text-gold' : ''} /> موردعلاقه‌ها
+            <Star size={12} className={favoriteOnly ? 'fill-warning text-warning' : ''} /> موردعلاقه‌ها
           </button>
           <button
             onClick={() => setDuplicatesOnly((v) => !v)}
-            className={`rounded-full border px-3 py-1 text-[11px] transition ${
-              duplicatesOnly ? 'border-warning bg-warning/10 text-warning' : 'border-[#E4E0D2] text-ink/70 hover:border-evergreen/40'
+            className={`rounded-full border px-3 py-1 text-[13px] transition ${
+              duplicatesOnly ? 'border-warning bg-warning/10 text-warning' : 'border-line text-ink/70 hover:border-evergreen/40'
             }`}
           >
             فقط شماره‌های تکراری ({duplicateIds.size.toLocaleString('fa-IR')})
@@ -234,12 +234,12 @@ export default function ContactsPage() {
                 setConsentFilter('all');
                 setDuplicatesOnly(false);
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E4E0D2] px-2.5 py-1 text-[11px] text-muted"
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[13px] text-muted"
             >
               <X size={12} /> پاک کردن فیلترها
             </button>
           )}
-          <span className="mr-auto text-[11px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
+          <span className="mr-auto text-[13px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
         </div>
       </Card>
 
@@ -250,13 +250,13 @@ export default function ContactsPage() {
           label="انتخاب همه نتایج"
         />
         <div className="flex items-center gap-1">
-          <button onClick={exportCsv} className="flex items-center gap-1 rounded-[9px] px-2 py-1 text-[11px] text-evergreen hover:bg-forest/5">
+          <button onClick={exportCsv} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-evergreen hover:bg-forest/5">
             <Download size={13} /> CSV
           </button>
-          <button onClick={() => void exportXlsx()} className="flex items-center gap-1 rounded-[9px] px-2 py-1 text-[11px] text-evergreen hover:bg-forest/5">
+          <button onClick={() => void exportXlsx()} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-evergreen hover:bg-forest/5">
             <Download size={13} /> Excel
           </button>
-          <button onClick={exportJson} className="flex items-center gap-1 rounded-[9px] px-2 py-1 text-[11px] text-evergreen hover:bg-forest/5">
+          <button onClick={exportJson} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-evergreen hover:bg-forest/5">
             <Download size={13} /> JSON
           </button>
         </div>
@@ -276,7 +276,7 @@ export default function ContactsPage() {
           />
         </Card>
       ) : (
-        <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
+        <Card className="divide-y divide-line-soft overflow-hidden">
           {list.map((c) => (
             <ContactRow
               key={c.id}
@@ -292,17 +292,17 @@ export default function ContactsPage() {
 
       {/* bulk bar */}
       {selected.length > 0 && (
-        <div className="fixed inset-x-3 bottom-[74px] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-[14px] border border-forest/20 bg-night px-3 py-2.5 text-white shadow-lg lg:bottom-6 lg:left-6 lg:right-auto">
-          <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[11px]">{selected.length.toLocaleString('fa-IR')}</span>
-          <span className="text-[12px]">مخاطب انتخاب شد</span>
+        <div className="fixed inset-x-3 bottom-[74px] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-[15px] border border-forest/20 bg-night px-3 py-2.5 text-white shadow-lg lg:bottom-6 lg:left-6 lg:right-auto">
+          <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[13px]">{selected.length.toLocaleString('fa-IR')}</span>
+          <span className="text-[14px]">مخاطب انتخاب شد</span>
           <div className="mr-auto flex items-center gap-1">
-            <button onClick={exportCsv} className="rounded-[9px] px-2 py-1 text-[11px] text-softgold hover:bg-white/10">خروجی CSV</button>
+            <button onClick={exportCsv} className="rounded-[12px] px-2 py-1 text-[13px] text-white hover:bg-white/10">خروجی CSV</button>
             <button
               onClick={() => {
                 setSelected([]);
                 notify('انتخاب پاک شد.', 'info');
               }}
-              className="rounded-[9px] px-2 py-1 text-[11px] text-white/70 hover:bg-white/10"
+              className="rounded-[12px] px-2 py-1 text-[13px] text-white/70 hover:bg-white/10"
             >
               لغو
             </button>
@@ -384,11 +384,11 @@ export default function ContactsPage() {
         <div className="space-y-4">
           <ul className="space-y-1.5">
             {groups.map((g) => (
-              <li key={g.id} className="flex items-center gap-2 rounded-[11px] border border-[#EDE9DC] px-3 py-2">
+              <li key={g.id} className="flex items-center gap-2 rounded-[13px] border border-line-soft px-3 py-2">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: g.color }} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium">{g.name}</p>
-                  <p className="text-[10.5px] text-muted">
+                  <p className="text-[14px] font-medium">{g.name}</p>
+                  <p className="text-[13px] text-muted">
                     {contacts.filter((c) => contactGroupIds(c).includes(g.id)).length.toLocaleString('fa-IR')} مخاطب • {g.description || 'بدون توضیح'}
                   </p>
                 </div>
@@ -397,7 +397,7 @@ export default function ContactsPage() {
                     deleteGroup(g.id);
                     notify('گروه حذف شد؛ مخاطبانش بدون گروه شدند.', 'info');
                   }}
-                  className="text-[11px] text-error"
+                  className="text-[13px] text-error"
                 >
                   حذف
                 </button>
@@ -421,8 +421,8 @@ export default function ContactsPage() {
 function StatBox({ label, value, tone = 'neutral' }: { label: string; value: number; tone?: 'neutral' | 'success' | 'warning' }) {
   const color = tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : 'text-ink';
   return (
-    <div className="rounded-[13px] border border-[#E7E3D6] bg-card px-3 py-2.5">
-      <p className="text-[10.5px] text-muted">{label}</p>
+    <div className="rounded-[14px] border border-line bg-card px-3 py-2.5">
+      <p className="text-[13px] text-muted">{label}</p>
       <p className={`ltr mt-0.5 text-[17px] font-bold ${color}`}>{value.toLocaleString('fa-IR')}</p>
     </div>
   );
@@ -448,30 +448,30 @@ function ContactRow({
       </div>
       <Link to={`/contacts/${c.id}`} className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-[13.5px] font-medium">
-            {c.favorite && <Star size={12} className="ml-1 inline fill-gold text-gold" aria-label="موردعلاقه" />}
+          <p className="text-[15px] font-medium">
+            {c.favorite && <Star size={12} className="ml-1 inline fill-warning text-warning" aria-label="موردعلاقه" />}
             {c.firstName} {c.lastName}
           </p>
-          <span className="ltr text-[10.5px] text-muted">{formatPhone(c.phone)}</span>
+          <span className="ltr text-[13px] text-muted">{formatPhone(c.phone)}</span>
           {contactGroups.slice(0, 2).map((group) => (
-            <span key={group.id} className="inline-flex items-center gap-1 rounded-full bg-evergreen/[0.07] px-1.5 py-0 text-[10px] text-evergreen">
+            <span key={group.id} className="inline-flex items-center gap-1 rounded-full bg-evergreen/[0.07] px-1.5 py-0 text-[12px] text-evergreen">
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: group.color }} />
               {group.name}
             </span>
           ))}
-          {contactGroups.length > 2 && <span className="text-[10px] text-muted">+{contactGroups.length - 2}</span>}
+          {contactGroups.length > 2 && <span className="text-[12px] text-muted">+{contactGroups.length - 2}</span>}
           {(c.tags ?? []).map((tag) => (
-            <span key={tag} className="rounded-full bg-warm px-1.5 py-0 text-[9.5px] text-muted">#{tag}</span>
+            <span key={tag} className="rounded-full bg-warm px-1.5 py-0 text-[12px] text-muted">#{tag}</span>
           ))}
-          {duplicate && <Badge tone="warning" className="!py-0 !text-[9.5px]">شماره تکراری</Badge>}
+          {duplicate && <Badge tone="warning" className="!py-0 !text-[12px]">شماره تکراری</Badge>}
         </div>
-        <p className="mt-0.5 truncate text-[11px] text-muted">
+        <p className="mt-0.5 truncate text-[13px] text-muted">
           {c.city || 'بدون شهر'} • {c.business || 'بدون کسب‌وکار'} • {SOURCE_LABELS[c.source]} • {formatJalali(c.createdAt)}
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <Badge tone={CONSENT_LABELS[c.consent].tone} className="!py-0 !text-[9.5px]">{CONSENT_LABELS[c.consent].label}</Badge>
-          {c.unsubscribed && <Badge tone="error" className="!py-0 !text-[9.5px]">لغو عضویت</Badge>}
-          {!c.unsubscribed && c.consent === 'pending' && <Badge tone="neutral" className="!py-0 !text-[9.5px]">غیرقابل استفاده در کمپین</Badge>}
+          <Badge tone={CONSENT_LABELS[c.consent].tone} className="!py-0 !text-[12px]">{CONSENT_LABELS[c.consent].label}</Badge>
+          {c.unsubscribed && <Badge tone="error" className="!py-0 !text-[12px]">لغو عضویت</Badge>}
+          {!c.unsubscribed && c.consent === 'pending' && <Badge tone="neutral" className="!py-0 !text-[12px]">غیرقابل استفاده در کمپین</Badge>}
         </div>
       </Link>
     </div>

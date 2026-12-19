@@ -24,7 +24,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: unknown) {
     // Keep details in console for debugging without exposing to users.
-    console.error('MAKDAN error boundary:', error);
+    console.error('Yarmak error boundary:', error);
   }
 
   render() {
@@ -35,11 +35,11 @@ export class ErrorBoundary extends React.Component<Props, State> {
           className="flex min-h-dvh items-center justify-center bg-warm px-6 text-center"
         >
           <div className="max-w-sm">
-            <p className="text-[17px] font-bold text-forest">مکدان</p>
-            <p className="mt-2 text-[14px] leading-7 text-ink/80">
-              در حال بارگذاری مکدان...
+            <p className="text-[17px] font-bold text-forest">یارمک</p>
+            <p className="mt-2 text-[15px] leading-7 text-ink/80">
+              در حال بارگذاری یارمک...
             </p>
-            <p className="mt-3 text-[12px] leading-6 text-muted">
+            <p className="mt-3 text-[14px] leading-6 text-muted">
               اگر صفحه باز نشد، مرورگر را ببندید و دوباره باز کنید.
             </p>
           </div>

@@ -69,7 +69,6 @@ describe('occasions', () => {
   });
 
   it('marks a send as duplicate when key already sent', () => {
-    const key = `${occasion.id}|${Object.keys({})[0] ?? ''}|0`;
     // build a send record with matching key by running plan first to get eventDate
     const plan0 = buildOccasionPlan({ occasions: [occasion], contacts: [contact], sends: [], sim, policy, days: 14 });
     const first = plan0.rows[0];

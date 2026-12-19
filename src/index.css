@@ -6,8 +6,42 @@
 @layer base {
   :root {
     color-scheme: light;
+    --font-scale: 1;
+
+    /* Single source of truth for the Yarmak palette (RGB channels). */
+    --color-forest: 0 77 64;
+    --color-night: 0 53 45;
+    --color-evergreen: 22 122 104;
+    --color-evergreen-soft: 234 245 241;
+    --color-evergreen-strong: 15 95 80;
+    --color-gold: 212 175 55;
+    --color-gold-soft: 251 243 218;
+    --color-gold-ink: 122 90 17;
+    --color-softgold: 234 210 138;
+    --color-warm: 246 248 247;
+    --color-card: 255 255 255;
+    --color-ink: 32 42 40;
+    --color-muted: 86 100 95;
+    --color-line: 221 230 226;
+    --color-line-soft: 238 242 240;
+    --color-line-strong: 201 211 207;
+    --color-success: 31 122 85;
+    --color-warning: 180 83 9;
+    --color-error: 178 58 58;
+    --color-info: 27 94 138;
+    --color-info-soft: 237 244 251;
+
+    --space-section: 24px;
+    --touch-target: 44px;
+  }
+  html[data-font-size='large'] {
+    --font-scale: 1.15;
+  }
+  html[data-font-size='xlarge'] {
+    --font-scale: 1.3;
   }
   html {
+    font-size: 16px;
     -webkit-text-size-adjust: 100%;
     /* Do not set overflow here. Any overflow other than visible on <html>
        turns it into a scroll container with content height, and the page then
@@ -19,19 +53,23 @@
   }
   body {
     @apply bg-warm text-ink font-sans;
+    font-size: 16px;
     font-weight: 400;
     line-height: 1.75;
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4 {
-    line-height: 1.45;
+    line-height: 1.5;
     font-weight: 700;
   }
   * {
     -webkit-tap-highlight-color: transparent;
   }
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
   :focus-visible {
-    outline: 2px solid #155447;
+    outline: 3px solid rgb(var(--color-evergreen));
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -54,7 +92,7 @@
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background: #d8d5c9;
+    background: rgb(var(--color-line-strong));
     border-radius: 99px;
   }
 }
@@ -66,24 +104,61 @@
     font-variant-numeric: tabular-nums;
   }
   .card {
-    @apply bg-card rounded-card border border-[#E7E3D6] shadow-card;
+    @apply bg-card rounded-card border border-line shadow-card;
+  }
+  .card-p {
+    @apply p-4 sm:p-5;
   }
   .field {
-    @apply w-full h-12 px-3 rounded-field bg-card border border-[#DDD8C9] text-ink text-[15px] placeholder:text-muted/70
-           transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none;
+    @apply w-full min-h-[48px] px-3.5 py-2.5 rounded-field bg-card border border-line-strong text-ink text-[16px]
+           placeholder:text-muted/75 transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none;
   }
   .field-area {
-    @apply w-full p-3 rounded-field bg-card border border-[#DDD8C9] text-ink text-[15px] placeholder:text-muted/70 leading-7
+    @apply w-full p-3.5 rounded-field bg-card border border-line-strong text-ink text-[16px] placeholder:text-muted/75 leading-8
            transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none resize-y;
   }
   .label {
-    @apply block text-[13px] font-medium text-ink/80 mb-1.5;
+    @apply block text-[14px] font-medium text-ink mb-1.5;
   }
   .hint {
-    @apply text-xs text-muted leading-6;
+    @apply text-[14px] text-muted leading-7;
   }
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .home-content-bottom {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 1024px) {
+    .home-content-bottom {
+      padding-bottom: 0;
+    }
+  }
+  .contacts-content-bottom {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+  .campaigns-content-bottom {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+  }
+  .selection-bar-bottom {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .fab-bottom {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 1024px) {
+    .contacts-content-bottom {
+      padding-bottom: 0;
+    }
+    .campaigns-content-bottom {
+      padding-bottom: 0;
+    }
+    .selection-bar-bottom {
+      bottom: 24px;
+    }
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;

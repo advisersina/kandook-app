@@ -24,6 +24,7 @@ export interface SmsEvent {
   phoneNumber: string;
   subscriptionId: number;
   attemptId?: string | null;
+  messageId?: string | null;
   recipientId?: string | null;
   campaignId?: string | null;
   partIndex?: number;
@@ -34,6 +35,7 @@ export interface SmsEvent {
 
 export interface SmsSendMeta {
   attemptId?: string;
+  messageId?: string;
   recipientId?: string;
   campaignId?: string;
 }
@@ -50,6 +52,7 @@ interface SmsSenderPlugin {
     message: string;
     subscriptionId: number;
     attemptId?: string;
+    messageId?: string;
     recipientId?: string;
     campaignId?: string;
   }): Promise<{ submitted: boolean; partCount?: number }>;
@@ -66,6 +69,7 @@ const SmsSender = registerPlugin<SmsSenderPlugin>('SmsSender');
 
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
+const sentListeners = new Set<(data: SmsEvent) => void>();
 const deliveryListeners = new Set<(data: SmsEvent) => void>();
 const failureListeners = new Set<(data: SmsEvent) => void>();
 const partSentListeners = new Set<(data: SmsEvent) => void>();
@@ -79,10 +83,17 @@ function emit(set: Set<(data: SmsEvent) => void>, data: SmsEvent) {
 function initListeners() {
   if (listenersReady || !isNativeApp()) return;
   listenersReady = true;
+  void SmsSender.addListener('smsSent', (d) => emit(sentListeners, d));
   void SmsSender.addListener('smsDelivered', (d) => emit(deliveryListeners, d));
   void SmsSender.addListener('smsFailed', (d) => emit(failureListeners, d));
   void SmsSender.addListener('smsPartSent', (d) => emit(partSentListeners, d));
   void SmsSender.addListener('smsPartDelivered', (d) => emit(partDeliveredListeners, d));
+}
+
+export function onSmsSent(cb: (data: SmsEvent) => void): () => void {
+  initListeners();
+  sentListeners.add(cb);
+  return () => sentListeners.delete(cb);
 }
 
 export function onSmsDelivered(cb: (data: SmsEvent) => void): () => void {
@@ -138,12 +149,27 @@ export async function getDeviceSims(): Promise<DeviceSim[]> {
 }
 
 export async function readDeviceInbox(limit = 100): Promise<DeviceSms[]> {
-  if (!isNativeApp()) return [];
+  if (!isNativeApp()) {
+    // در نسخه وب (برای تست) داده نمونه برمی‌گرداند.
+    return sampleDeviceSms.slice(0, limit);
+  }
   const granted = await requestSmsPermissions();
   if (!granted) return [];
   const res = await SmsSender.listInbox({ limit });
   return res.messages ?? [];
 }
+
+const now = Date.now();
+const sampleDeviceSms: DeviceSms[] = [
+  { phoneNumber: '09121234567', body: 'کد تأیید شما: 123456', date: now - 1000 * 60 * 5 },
+  { phoneNumber: '09351234567', body: 'سلام، قرار فردا ساعت ۱۰ یادت نره.', date: now - 1000 * 60 * 30 },
+  { phoneNumber: '10004567', body: 'پیام شما با موفقیت ارسال شد.', date: now - 1000 * 60 * 60 },
+  { phoneNumber: '300077', body: 'تخفیف ویژه ۵۰٪ تا پایان هفته! لغو11', date: now - 1000 * 60 * 90 },
+  { phoneNumber: 'بانک ملت', body: 'موجودی حساب شما: 1,234,567 ریال', date: now - 1000 * 60 * 120 },
+  { phoneNumber: '02188776655', body: 'اطلاعیه: تغییر ساعات کاری شعبه.', date: now - 1000 * 60 * 180 },
+  { phoneNumber: '5000123', body: 'کد پیگیری سفارش شما: 987654', date: now - 1000 * 60 * 240 },
+  { phoneNumber: '09901234567', body: 'تبلیغات: خرید آنلاین با تخفیف. لغو11', date: now - 1000 * 60 * 300 },
+];
 
 export async function sendSms(
   subscriptionId: number,
@@ -161,6 +187,7 @@ export async function sendSms(
     message,
     subscriptionId,
     attemptId: meta?.attemptId,
+    messageId: meta?.messageId,
     recipientId: meta?.recipientId,
     campaignId: meta?.campaignId,
   });

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquare, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { Badge, Card, EmptyState, PageHeader, SearchInput, SegmentedTabs } from '../components/ui';
 import { MessageStatusBadge } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 
-import type { OccasionSendStatus } from '../lib/types';
+import type { MessageStatus, OccasionSendStatus } from '../lib/types';
 
 const TABS = [
   { key: 'all', label: 'همه' },
@@ -32,7 +32,7 @@ export default function OutboxPage() {
       id: string;
       body: string;
       at: string;
-      status: string;
+      status: MessageStatus;
       phone: string;
       name: string;
       conversationId: string;
@@ -96,20 +96,20 @@ export default function OutboxPage() {
             />
           </Card>
         ) : (
-          <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
+          <Card className="divide-y divide-line-soft overflow-hidden">
             {filteredMessages.map((m) => (
               <Link key={m.id} to={`/inbox/${m.conversationId}`} className="block px-4 py-3.5 transition hover:bg-warm/60">
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-[13px] font-medium">{m.name || 'بدون نام'}</p>
-                      <span className="ltr shrink-0 text-[10.5px] text-muted">{formatPhone(m.phone)}</span>
-                      <span className="mr-auto shrink-0 text-[10.5px] text-muted">{relativeTime(m.at)}</span>
+                      <p className="truncate text-[14px] font-medium">{m.name || 'بدون نام'}</p>
+                      <span className="ltr shrink-0 text-[13px] text-muted">{formatPhone(m.phone)}</span>
+                      <span className="mr-auto shrink-0 text-[13px] text-muted">{relativeTime(m.at)}</span>
                     </div>
-                    <p className="mt-1 truncate text-[12px] text-muted">{m.body}</p>
+                    <p className="mt-1 truncate text-[14px] text-muted">{m.body}</p>
                     <div className="mt-1.5 flex items-center gap-1.5">
-                      <MessageStatusBadge status={m.status as never} subtle />
-                      {m.campaignId && <Badge tone="gold" className="!py-0 !text-[10px]">کمپین</Badge>}
+                      <MessageStatusBadge status={m.status} subtle />
+                      {m.campaignId && <Badge tone="info" className="!py-0 !text-[12px]">کمپین</Badge>}
                     </div>
                   </div>
                 </div>
@@ -121,15 +121,15 @@ export default function OutboxPage() {
 
       {sends.length > 0 && (
         <div className="mt-6">
-          <h2 className="mb-2 text-[13px] font-semibold">ارسال‌های مناسبت</h2>
-          <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
+          <h2 className="mb-2 text-[14px] font-semibold">ارسال‌های مناسبت</h2>
+          <Card className="divide-y divide-line-soft overflow-hidden">
             {sends.slice(0, 50).map((s) => (
               <div key={s.id} className="px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[12.5px] font-medium">{s.name}</p>
+                  <p className="truncate text-[14px] font-medium">{s.name}</p>
                   <Badge tone={OCCASION_TONE[s.status]}>{s.status === 'sent' ? 'ارسال‌شده' : s.status === 'missed' ? 'از دست رفته' : 'متوقف'}</Badge>
                 </div>
-                <p className="mt-0.5 text-[10.5px] text-muted">
+                <p className="mt-0.5 text-[13px] text-muted">
                   {s.kind === 'due' ? 'یادآوری' : 'تبریک'} • {relativeTime(s.at)}
                 </p>
               </div>

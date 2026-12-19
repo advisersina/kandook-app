@@ -86,13 +86,13 @@ export default function CampaignsPage() {
                 <Card className="p-4 transition hover:border-evergreen/35">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold">{c.title || 'بدون عنوان'}</p>
-                      <p className="mt-0.5 line-clamp-1 text-[11.5px] text-muted">{c.purpose || 'بدون هدف ثبت‌شده'}</p>
+                      <p className="truncate text-[15px] font-semibold">{c.title || 'بدون عنوان'}</p>
+                      <p className="mt-0.5 line-clamp-1 text-[14px] text-muted">{c.purpose || 'بدون هدف ثبت‌شده'}</p>
                     </div>
                     <CampaignStatusBadge status={c.status} />
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
                     <span className="inline-flex items-center gap-1">
                       <CalendarClock size={12} /> {formatJalali(`${c.schedule.startDate}T${c.schedule.startTime}:00`)}
                     </span>
@@ -105,7 +105,7 @@ export default function CampaignsPage() {
 
                   {(c.status === 'running' || c.status === 'paused' || c.status === 'completed') && (
                     <div className="mt-3">
-                      <div className="mb-1 flex items-center justify-between text-[10.5px] text-muted">
+                      <div className="mb-1 flex items-center justify-between text-[13px] text-muted">
                         <span>پیشرفت صف</span>
                         <span className="ltr">
                           {digitsFa(c.stats.sent + c.stats.failed)} / {digitsFa(c.stats.eligible)}
@@ -116,7 +116,7 @@ export default function CampaignsPage() {
                   )}
 
                   {!gate.allowed && c.status !== 'completed' && c.status !== 'cancelled' && (
-                    <p className="mt-2.5 rounded-[10px] bg-warning/[0.08] px-2.5 py-1.5 text-[10.5px] leading-5 text-[#8A6B2C]">
+                    <p className="mt-2.5 rounded-[12px] bg-warning/[0.08] px-2.5 py-1.5 text-[13px] leading-5 text-warning">
                       قاعده اپراتور: {gate.title}
                     </p>
                   )}

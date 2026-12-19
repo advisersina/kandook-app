@@ -1,5 +1,5 @@
-import type { Campaign, CampaignAudience, Contact, Conversation, PolicyRule, Sim, SuppressionEntry } from './types';
-import { digitsEn, isoDaysFromNow, normalizePhone, uid } from './format';
+import type { Campaign, CampaignAudience, Contact, PolicyRule, Sim, SuppressionEntry } from './types';
+import { digitsEn, normalizePhone, uid } from './format';
 import { clampToSendWindow, isWithinSendWindow, OPERATOR_RULES } from './operatorRules';
 
 export interface AudienceEntry {
@@ -95,7 +95,8 @@ export function buildAudience(
     const duplicate = seen.has(phone);
     if (!duplicate) seen.add(phone);
     const isSuppressed = suppressedPhones.has(phone) || Boolean(contact?.unsubscribed);
-    const lacksConsent = contact ? contact.consent !== 'granted' : false;
+    // A number without a contact record has no recorded promotional consent.
+    const lacksConsent = contact ? contact.consent !== 'granted' : true;
     entries.push({
       ...base,
       fileRow,
@@ -242,7 +243,7 @@ export function evaluatePolicy(policy: PolicyRule | null, eligibleCount: number,
       allowed: false,
       status: 'unknown',
       title: 'سقف روزانه این خط ثبت نشده است',
-      detail: 'قاعده اپراتور بدون سقف روزانه است. مکدان عددی را حدس نمی‌زند.',
+      detail: 'قاعده اپراتور بدون سقف روزانه است. یارمک عددی را حدس نمی‌زند.',
     };
   }
   const used = usedToday ?? 0;
@@ -351,11 +352,3 @@ export function manualNumberList(value: string): string[] {
     .filter(Boolean);
 }
 
-export function demoStartDate(): string {
-  return isoDaysFromNow(1, 10, 0).slice(0, 10);
-}
-
-export function conversationPreview(conversation: Conversation): string {
-  const last = conversation.messages[conversation.messages.length - 1];
-  return last?.body ?? '';
-}

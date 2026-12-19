@@ -18,9 +18,8 @@ import {
   safeJalaliDate,
 } from './jalali';
 
-/** Demo rules. The user chose these in the design review. */
-export const BIRTHDAY_LATE_DAYS = 0; // birthday greeting only on the day itself
-export const DUE_LATE_DAYS = 2; // cheque / installment / renewal may run up to 2 days late
+/** Occasion timing rules: birthdays only on the day itself; dues may run up to 2 days late. */
+export const DUE_LATE_DAYS = 2;
 
 export const KIND_LABELS: Record<Occasion['kind'], string> = {
   birthday: 'تبریک تولد',
@@ -38,6 +37,7 @@ export type PlannedStatus = 'ready' | 'late' | 'waiting' | 'blocked' | 'missed';
 export interface PlannedSend {
   key: string;
   occasionId: string;
+  contactId: string | null;
   kind: Occasion['kind'];
   name: string;
   phone: string;
@@ -52,6 +52,8 @@ export interface PlannedSend {
   note: string;
   discountCode: string | null;
   messageText: string;
+  /** True when this contact turned off automatic occasion messages. */
+  autoDisabled: boolean;
 }
 
 export interface OccasionPlan {
@@ -118,8 +120,10 @@ export function buildOccasionPlan(args: {
   policy: PolicyRule | null;
   days?: number;
   now?: Date;
+  /** When true, rows opted out of automatic sending do not use daily capacity. */
+  autoOnly?: boolean;
 }): OccasionPlan {
-  const { occasions, contacts, sends, campaigns, sim, policy } = args;
+  const { occasions, contacts, sends, campaigns, sim, policy, autoOnly = false } = args;
   const now = args.now ?? new Date();
   const days = args.days ?? 14;
   const today = dayKey(now);
@@ -195,6 +199,9 @@ export function buildOccasionPlan(args: {
         a.offset - b.offset,
     );
 
+  const usesCapacity = (row: PlannedSend) =>
+    (row.status === 'ready' || row.status === 'late') && !(autoOnly && row.autoDisabled);
+
   const evaluate = (c: Candidate, capacity: number, isToday: boolean): PlannedSend => {
     const key = `${c.occasion.id}|${c.eventDate}|${c.offset}`;
     const lateDays = daysBetweenKeys(today, c.runDate);
@@ -230,7 +237,7 @@ export function buildOccasionPlan(args: {
   let todayCapacity = cap === null ? 0 : Math.max(0, cap - usedToday);
   todayCandidates.forEach((c) => {
     const result = evaluate(c, todayCapacity, true);
-    if (result.status === 'ready' || result.status === 'late') todayCapacity -= 1;
+    if (usesCapacity(result)) todayCapacity -= 1;
     rows.push(result);
   });
 
@@ -238,7 +245,7 @@ export function buildOccasionPlan(args: {
     let capacity = cap === null ? 0 : cap;
     sortCandidates(byDay.get(day) ?? []).forEach((c) => {
       const result = evaluate(c, capacity, false);
-      if (result.status === 'ready' || result.status === 'late') capacity -= 1;
+      if (usesCapacity(result)) capacity -= 1;
       rows.push(result);
     });
   });
@@ -254,6 +261,14 @@ export function buildOccasionPlan(args: {
   };
 }
 
+/** Ready or late rows scheduled for today, including rows reserved for manual send. */
+export function occasionRowsToday(plan: OccasionPlan, now: Date = new Date()): PlannedSend[] {
+  const today = dayKey(now);
+  return plan.rows.filter(
+    (row) => row.runDate === today && (row.status === 'ready' || row.status === 'late'),
+  );
+}
+
 function rowOf(
   c: Candidate,
   key: string,
@@ -267,6 +282,7 @@ function rowOf(
   return {
     key,
     occasionId: c.occasion.id,
+    contactId: c.occasion.contactId ?? null,
     kind: c.occasion.kind,
     name: c.occasion.name,
     phone: c.occasion.phone,
@@ -281,6 +297,7 @@ function rowOf(
     note: c.note,
     discountCode,
     messageText: renderOccasionMessage(c.occasion, c.eventDate, discountCode, contact),
+    autoDisabled: Boolean(contact?.occasionAutoOptOut),
   };
 }
 

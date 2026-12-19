@@ -47,6 +47,7 @@ public class SmsSenderPlugin extends Plugin {
         data.put("phoneNumber", phone != null ? phone : "");
         data.put("subscriptionId", intent.getIntExtra("subscriptionId", -1));
         data.put("attemptId", intent.getStringExtra("attemptId"));
+        data.put("messageId", intent.getStringExtra("messageId"));
         data.put("recipientId", intent.getStringExtra("recipientId"));
         data.put("campaignId", intent.getStringExtra("campaignId"));
         data.put("partIndex", intent.getIntExtra("partIndex", 0));
@@ -83,9 +84,11 @@ public class SmsSenderPlugin extends Plugin {
             // Every multipart segment reports independently.
             notifyListeners("smsPartSent", data);
 
-            // Legacy events stay only for single personal sends without an attempt id.
+            // Summary events are emitted for personal sends (messageId) and old sends without an id.
             String attemptId = intent.getStringExtra("attemptId");
-            if (attemptId == null || attemptId.isEmpty()) {
+            String messageId = intent.getStringExtra("messageId");
+            boolean emitSummary = attemptId == null || attemptId.isEmpty() || (messageId != null && !messageId.isEmpty());
+            if (emitSummary) {
                 if (ok) {
                     notifyListeners("smsSent", data);
                 } else {
@@ -107,7 +110,9 @@ public class SmsSenderPlugin extends Plugin {
             notifyListeners("smsPartDelivered", data);
 
             String attemptId = intent.getStringExtra("attemptId");
-            if (attemptId == null || attemptId.isEmpty()) {
+            String messageId = intent.getStringExtra("messageId");
+            boolean emitSummary = attemptId == null || attemptId.isEmpty() || (messageId != null && !messageId.isEmpty());
+            if (emitSummary) {
                 if (ok) {
                     notifyListeners("smsDelivered", data);
                 } else {
@@ -211,6 +216,7 @@ public class SmsSenderPlugin extends Plugin {
         intent.putExtra("phoneNumber", call.getString("phoneNumber"));
         intent.putExtra("subscriptionId", subscriptionId);
         intent.putExtra("attemptId", call.getString("attemptId"));
+        intent.putExtra("messageId", call.getString("messageId"));
         intent.putExtra("recipientId", call.getString("recipientId"));
         intent.putExtra("campaignId", call.getString("campaignId"));
         intent.putExtra("partIndex", partIndex);
@@ -262,12 +268,14 @@ public class SmsSenderPlugin extends Plugin {
                 return;
             }
 
-            int base = (requestCounter.incrementAndGet() & 0x00ffffff) * 4;
             ArrayList<PendingIntent> sentIntents = new ArrayList<>();
             ArrayList<PendingIntent> deliveredIntents = new ArrayList<>();
             for (int i = 0; i < parts.size(); i++) {
-                sentIntents.add(makePendingIntent(ACTION_SMS_SENT, call, subscriptionId, base + (i * 2), i, parts.size()));
-                deliveredIntents.add(makePendingIntent(ACTION_SMS_DELIVERED, call, subscriptionId, base + (i * 2) + 1, i, parts.size()));
+                // Unique codes for every part and every send prevent overlapping sends from reusing a PendingIntent.
+                int sentCode = requestCounter.incrementAndGet() & 0x7fffffff;
+                int deliveredCode = requestCounter.incrementAndGet() & 0x7fffffff;
+                sentIntents.add(makePendingIntent(ACTION_SMS_SENT, call, subscriptionId, sentCode, i, parts.size()));
+                deliveredIntents.add(makePendingIntent(ACTION_SMS_DELIVERED, call, subscriptionId, deliveredCode, i, parts.size()));
             }
 
             if (parts.size() > 1) {

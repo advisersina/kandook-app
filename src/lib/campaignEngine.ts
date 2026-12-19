@@ -250,6 +250,66 @@ export function renderCampaignText(campaign: Campaign, entry: { name: string; co
   });
 }
 
+export function resizeAttemptParts(parts: AttemptPart[], totalParts: number): AttemptPart[] {
+  const requested = Number.isFinite(totalParts) ? Math.floor(totalParts) : 1;
+  const count = Math.max(1, requested);
+  const byIndex = new Map(parts.map((p) => [p.partIndex, p]));
+  return Array.from({ length: count }, (_, partIndex) => {
+    const existing = byIndex.get(partIndex);
+    if (existing) return { ...existing, totalParts: count };
+    return {
+      partIndex,
+      totalParts: count,
+      sentState: 'PENDING' as const,
+      deliveryState: 'PENDING' as const,
+      errorCode: null,
+    };
+  });
+}
+
+function updateAttemptPart(
+  parts: AttemptPart[],
+  partIndex: number,
+  totalParts: number | undefined,
+  update: (part: AttemptPart) => AttemptPart,
+): AttemptPart[] {
+  const index = Math.max(0, Math.floor(partIndex || 0));
+  const declared = totalParts != null && Number.isFinite(totalParts) && totalParts > 0 ? Math.floor(totalParts) : 0;
+  const count = Math.max(1, declared, index + 1, declared === 0 ? parts.length : 0);
+  return resizeAttemptParts(parts, count).map((p) => (p.partIndex === index ? update(p) : p));
+}
+
+/** Native reports the real part count. Never clamp a late part into an earlier slot. */
+export function applyPartSent(
+  parts: AttemptPart[],
+  partIndex: number,
+  totalParts: number | undefined,
+  ok: boolean,
+  errorCode?: string | null,
+): AttemptPart[] {
+  return updateAttemptPart(parts, partIndex, totalParts, (p) => ({
+    ...p,
+    sentState: ok ? 'SENT' : 'SEND_FAILED',
+    errorCode: ok ? null : errorCode ?? 'SENT_FAILED',
+  }));
+}
+
+export function applyPartDelivered(
+  parts: AttemptPart[],
+  partIndex: number,
+  totalParts: number | undefined,
+  ok: boolean,
+): AttemptPart[] {
+  return updateAttemptPart(parts, partIndex, totalParts, (p) => ({
+    ...p,
+    deliveryState: ok ? 'DELIVERED' : 'UNDELIVERABLE',
+  }));
+}
+
+export function hasPartialSend(parts: AttemptPart[]): boolean {
+  return parts.some((p) => p.sentState === 'SENT') && parts.some((p) => p.sentState === 'SEND_FAILED');
+}
+
 export function deliveryStateFromParts(parts: AttemptPart[]): RecipientDeliveryState {
   const delivered = parts.filter((p) => p.deliveryState === 'DELIVERED').length;
   const failed = parts.filter((p) => p.deliveryState === 'UNDELIVERABLE').length;
@@ -268,7 +328,8 @@ export function submissionStateFromParts(parts: AttemptPart[]): RecipientSubmiss
   const failed = parts.filter((p) => p.sentState === 'SEND_FAILED').length;
   if (failed === parts.length) return 'SEND_FAILED';
   if (sent === parts.length) return 'SENT';
-  if (sent > 0 && failed > 0) return 'SEND_FAILED';
+  // Some parts were accepted and some failed. The whole message is not safely retryable.
+  if (sent > 0 && failed > 0) return 'SUBMISSION_UNKNOWN';
   return 'NOT_SUBMITTED';
 }
 
@@ -414,7 +475,7 @@ export function canSubmitNow(args: {
   if (campaign.audience.excludeUnsubscribed && contact?.unsubscribed) {
     return { ok: false, reason: 'مخاطب لغو عضویت کرده است.' };
   }
-  if (campaign.audience.requireConsent && contact && contact.consent !== 'granted') {
+  if (campaign.audience.requireConsent && (!contact || contact.consent !== 'granted')) {
     return { ok: false, reason: 'رضایت تبلیغاتی معتبر نیست.' };
   }
   return { ok: true, reason: '' };

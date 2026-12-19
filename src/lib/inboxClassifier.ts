@@ -1,4 +1,5 @@
 import type {
+  AdvertisingKind,
   Contact,
   Conversation,
   InboxBucket,
@@ -43,27 +44,90 @@ const ORGANIZATIONAL_SENDERS: { key: string; name: string }[] = [
   { key: '3000505', name: 'سامانه بانکی' },
 ];
 
-const ADVERTISING_SENDERS: { key: string; name: string }[] = [
-  { key: '10006001', name: 'پیام انبوه تبلیغاتی' },
-  { key: '20002000', name: 'پیام انبوه خدماتی' },
-  { key: '5000', name: 'پیامک تبلیغاتی' },
-  { key: '9000', name: 'پیامک تبلیغاتی' },
-];
+const TRANSACTIONAL_RE = /(رمز یکبار|رمز یک‌بار|رمز پویا|رمز تایید|رمز تأیید|کد تایید|کد تأیید|کد امنیتی|کد فعالسازی|کد فعال‌سازی|احراز هویت|ورود به اینترنت|برداشت|واریز|تراکنش|مانده حساب|صورتحساب|قبض|پرداخت|سررسید|یادآوری پرداخت|هشدار امنیتی|OTP|verification code)/i;
 
-const TRANSACTIONAL_RE = /(رمز یکبار|رمز پویا|رمز تایید|رمز تأیید|کد تایید|کد تأیید|کد فعالسازی|کد فعال‌سازی|احراز هویت|ورود به اینترنت|برداشت|واریز|تراکنش|مانده حساب|صورتحساب|قبض|پرداخت|سررسید|یادآوری پرداخت|هشدار امنیتی|OTP|verification code)/i;
+const PROMOTIONAL_RE = /(تخفیف|فروش ویژه|جشنواره|حراج|قرعه.?کشی|فرصت محدود|کد تخفیف|تبلیغات|محصولات ویژه|خرید ویژه|پیشنهاد ویژه|بسته ویژه|فقط امروز|هدیه|جایزه|sale|discount|promo)/i;
 
-const PROMOTIONAL_RE = /(تخفیف|فروش ویژه|جشنواره|حراج|قرعه.?کشی|فرصت محدود|کد تخفیف|لغو تبلیغ|لغو11|لغو ۱۱|تبلیغات|محصولات ویژه|خرید ویژه|پیشنهاد ویژه|sale|discount|promo)/i;
+const SERVICE_NOTICE_RE = /(نوبت|وقت ملاقات|سفارش|مرسوله|رهگیری|اطلاع.?رسانی|اطلاعیه|پذیرش|پرونده|نتیجه آزمایش|آزمایشگاه|نسخه|داروخانه|جلسه|کلاس|حضور و غیاب|غیبت|ماموریت|شیفت|قطعی|اختلال|قطع\s+(?:سرویس|برق|آب|گاز|اینترنت|ارتباط)|خاکستری|بدهی|مهلت|تمدید|فعالسازی|فعال‌سازی|غیرفعال|تغییر شعبه|وضعیت سفارش|ارسال شد|تحویل|شارژ)/i;
 
 const SERVICE_ALERT_RE = /(قطعی|اختلال|قطع|خاکستری|شارژ|بدهی|مهلت|تمدید|فعالسازی|فعال‌سازی|غیرفعال|تغییر شعبه|وضعیت سفارش|ارسال شد|تحویل)/i;
 
+const OPT_OUT_FOOTER_RE = /لغو\s*11/;
+
+/** Iran mobile numbers are personal regardless of the current carrier. */
+function isServiceLine(phone: string): boolean {
+  const digits = digitsEn(String(phone ?? '')).replace(/\D/g, '');
+  if (!digits) return false;
+  const local = digits.startsWith('0098')
+    ? `0${digits.slice(4)}`
+    : digits.startsWith('98') && digits.length > 10
+      ? `0${digits.slice(2)}`
+      : digits;
+  return /^(1000|2000|3000|5000|021)/.test(local);
+}
+
+export function normalizeBrandName(raw: string): string {
+  return digitsEn(String(raw ?? ''))
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isBrandSenderId(raw: string): boolean {
+  const text = digitsEn(String(raw ?? '')).trim();
+  return Boolean(text) && /[A-Za-z\u0600-\u06FF]/.test(text);
+}
+
+/**
+ * Normalizes a sender address from the device inbox.
+ * Mobiles become 09xxxxxxxxx, numeric short/service lines keep their digits,
+ * and brand sender IDs keep their display text. Returns null for invalid input.
+ */
+export function normalizeSenderAddress(raw: string): { phone: string; displayName: string | null } | null {
+  const original = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  const text = normalizeBrandName(original);
+  if (!text) return null;
+  const mobile = normalizePhone(text);
+  if (mobile) return { phone: mobile, displayName: null };
+  if (isBrandSenderId(text)) {
+    if (text.length > 64) return null;
+    return { phone: text, displayName: original };
+  }
+  const digits = text.replace(/\D/g, '');
+  if (digits.length < 3) return null;
+  const local = digits.startsWith('0098')
+    ? `0${digits.slice(4)}`
+    : digits.startsWith('98') && digits.length > 10
+      ? `0${digits.slice(2)}`
+      : digits;
+  return { phone: local, displayName: null };
+}
+
 export function senderKey(phone: string): string {
+  const mobile = normalizePhone(phone);
+  if (mobile) return `m:${mobile}`;
+  const text = normalizeBrandName(phone);
+  if (!text) return 's:unknown';
+  if (isBrandSenderId(text)) return `s:brand:${text.toLowerCase()}`;
+  const digits = text.replace(/\D/g, '');
+  const local = digits.startsWith('0098')
+    ? `0${digits.slice(4)}`
+    : digits.startsWith('98') && digits.length > 10
+      ? `0${digits.slice(2)}`
+      : digits;
+  return local ? `s:num:${local}` : `s:raw:${text.toLowerCase()}`;
+}
+
+/** Key format used before Phase 2; only for migrating old rules and backups. */
+export function legacySenderKey(phone: string): string {
   const mobile = normalizePhone(phone);
   if (mobile) return `m:${mobile}`;
   return `s:${digitsEn(String(phone ?? '')).replace(/\D/g, '') || String(phone ?? '').trim()}`;
 }
 
-export function normalizeTags(tags: string[] | undefined): string[] {
-  return [...new Set((tags ?? []).map((t) => t.trim()).filter(Boolean))];
+export function senderRuleId(key: string): string {
+  return `rule:${encodeURIComponent(key)}`;
 }
 
 export function contactGroupIds(contact: Contact | null | undefined): string[] {
@@ -75,14 +139,6 @@ export function contactMatchesConversation(contact: Contact | null | undefined, 
   if (!contact) return false;
   if (contact.id === conversation.contactId) return true;
   return normalizePhone(contact.phone) === normalizePhone(conversation.phone);
-}
-
-function findContact(conversation: Conversation, contacts: Contact[]): Contact | null {
-  return (
-    contacts.find((c) => c.id === conversation.contactId) ??
-    contacts.find((c) => normalizePhone(c.phone) === normalizePhone(conversation.phone)) ??
-    null
-  );
 }
 
 function latestInboundText(messages: SmsMessage[]): string {
@@ -113,77 +169,123 @@ export function classify(input: ClassificationInput): InboxMeta {
   let bucket: InboxBucket = 'personal';
   let source: InboxMeta['classificationSource'] = 'default';
   let confidence = 0.4;
+  let advertisingKind: AdvertisingKind | null = null;
+
+  const rawSender = String(input.phone ?? '').trim();
+  const mobile = normalizePhone(input.phone);
+  const raw = digitsEn(rawSender).trim();
+  const brandSender = !mobile && isBrandSenderId(rawSender);
+  const shortCode = !mobile && !brandSender && /^\d{3,8}$/.test(raw);
+  const serviceLine = !mobile && !brandSender && isServiceLine(rawSender);
+  const org = ORGANIZATIONAL_SENDERS.find((s) => s.key === key);
+  const normalizedText = digitsEn(text).replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+  const transactional = TRANSACTIONAL_RE.test(normalizedText);
+  const promotional = PROMOTIONAL_RE.test(normalizedText);
+  const serviceNotice = SERVICE_NOTICE_RE.test(normalizedText);
+  const looksPromotional = promotional && !transactional;
+  const looksService = transactional || (serviceNotice && !promotional);
+  const hasOptOutFooter = OPT_OUT_FOOTER_RE.test(normalizedText);
+  const inferredKind = (): AdvertisingKind =>
+    looksPromotional ? 'promotional' : looksService ? 'service' : 'unknown';
 
   if (input.manualBucket) {
     bucket = input.manualBucket;
     source = 'manual';
     confidence = 1;
     signals.push('دسته‌بندی دستی کاربر');
+    if (bucket === 'advertising') advertisingKind = inferredKind();
   } else if (rule) {
     bucket = rule.bucket;
     source = 'manual';
     confidence = 1;
     signals.push('قاعده ذخیره‌شده از تغییر دستی شما');
+    if (bucket === 'advertising') advertisingKind = inferredKind();
   } else if (contact) {
     bucket = 'personal';
     source = 'contact';
     confidence = 0.9;
     signals.push('شماره در دفترچه مخاطبان شما ثبت است');
-  } else {
-    const org = ORGANIZATIONAL_SENDERS.find((s) => s.key === key);
-    const adv = ADVERTISING_SENDERS.find((s) => s.key === key);
-    const raw = digitsEn(String(input.phone ?? '')).trim();
-    const isShortCode = !normalizePhone(input.phone) && /^\d{3,8}$/.test(raw);
-    const transactional = TRANSACTIONAL_RE.test(text);
-    const promotional = PROMOTIONAL_RE.test(text);
-    const serviceAlert = SERVICE_ALERT_RE.test(text);
-
-    if (org) {
+  } else if (mobile) {
+    bucket = 'personal';
+    source = 'default';
+    confidence = 0.6;
+    signals.push('شماره موبایل شخصی است (همراه اول، ایرانسل یا رایتل)');
+  } else if (org || brandSender) {
+    if (looksPromotional) {
+      bucket = 'advertising';
+      advertisingKind = 'promotional';
+      source = 'content';
+      confidence = 0.75;
+      signals.push('فرستنده با نام تجاری و متن تبلیغاتی است');
+    } else if (org) {
       bucket = 'organizational';
       source = 'registry';
       confidence = 0.85;
       signals.push(`فرستنده در فهرست محلی «${org.name}» است`);
-    } else if (adv) {
-      bucket = 'advertising';
-      source = 'registry';
-      confidence = 0.8;
-      signals.push(`فرستنده در فهرست محلی «${adv.name}» است`);
-    } else if (transactional && !promotional) {
+    } else if (looksService) {
       bucket = 'organizational';
       source = 'content';
-      confidence = 0.7;
-      signals.push('متن نشانه پیام تراکنشی یا کد تأیید دارد؛ اعتبار فرستنده تأیید نشده است');
-    } else if (promotional) {
-      bucket = 'advertising';
-      source = 'content';
-      confidence = 0.68;
-      signals.push('متن نشانه پیام تبلیغاتی دارد');
-    } else if (serviceAlert && isShortCode) {
-      bucket = 'advertising';
-      source = 'content';
-      confidence = 0.6;
-      signals.push('شماره کوتاه سازمانی همراه با نشانه اطلاع‌رسانی خدماتی');
-    } else if (isShortCode) {
-      bucket = 'advertising';
-      source = 'history';
-      confidence = 0.55;
-      signals.push('فرستنده شماره کوتاه است و در دفترچه شما نیست');
-    } else if (input.previous && !input.previous.manual) {
-      bucket = input.previous.bucket;
-      source = 'history';
-      confidence = Math.max(0.5, input.previous.confidence - 0.05);
-      signals.push('بر پایه سابقه دسته‌بندی همین گفتگو');
+      confidence = 0.72;
+      signals.push('فرستنده با نام تجاری و متن خدماتی یا تراکنشی است');
     } else {
-      bucket = 'personal';
+      bucket = 'organizational';
       source = 'default';
       confidence = 0.5;
-      signals.push('شماره موبایل شخصی و خارج از دفترچه؛ دسته‌بندی محافظه‌کارانه شخصی');
+      signals.push('فرستنده با نام تجاری است؛ نشانه تبلیغاتی پیدا نشد');
     }
+  } else if (serviceLine || shortCode) {
+    if (transactional) {
+      bucket = 'organizational';
+      source = 'content';
+      confidence = 0.78;
+      signals.push('خط سرویسی یا شماره کوتاه با پیام تراکنشی یا کد تأیید؛ اعتبار فرستنده تأیید نشده است');
+    } else if (promotional) {
+      bucket = 'advertising';
+      advertisingKind = 'promotional';
+      source = 'content';
+      confidence = 0.72;
+      signals.push('خط سرویسی یا شماره کوتاه با متن تبلیغاتی');
+    } else if (serviceNotice) {
+      bucket = 'advertising';
+      advertisingKind = 'service';
+      source = 'content';
+      confidence = 0.65;
+      signals.push('خط سرویسی یا شماره کوتاه با متن خدماتی یا اطلاع‌رسانی؛ می‌توانید به سازمانی منتقل کنید');
+    } else {
+      bucket = 'advertising';
+      advertisingKind = 'unknown';
+      source = 'default';
+      confidence = 0.5;
+      signals.push('خط سرویسی یا شماره کوتاه است و نوع پیام مشخص نشد');
+    }
+  } else if (
+    input.previous &&
+    !input.previous.manual &&
+    input.previous.bucket === 'advertising' &&
+    input.previous.advertisingKind
+  ) {
+    bucket = 'advertising';
+    advertisingKind = input.previous.advertisingKind;
+    source = 'history';
+    confidence = Math.max(0.45, input.previous.confidence - 0.05);
+    signals.push('بر پایه زیرنوع قبلی همین گفتگو');
+  } else {
+    bucket = 'advertising';
+    source = looksPromotional || serviceNotice ? 'content' : 'default';
+    advertisingKind = inferredKind();
+    confidence = looksPromotional || serviceNotice ? 0.62 : 0.45;
+    if (looksPromotional) signals.push('فرستنده ناشناس با متن تبلیغاتی');
+    else if (looksService) signals.push('فرستنده ناشناس با متن خدماتی یا تراکنشی');
+    else signals.push('فرستنده ناشناس است و نوع پیام مشخص نشد');
   }
 
-  const isTransactional = TRANSACTIONAL_RE.test(text);
-  const isServiceAlert = SERVICE_ALERT_RE.test(text);
-  const isPromotional = PROMOTIONAL_RE.test(text);
+  if (hasOptOutFooter) {
+    signals.push('نشانه ارسال انبوه (لغو11)؛ برای تشخیص تبلیغاتی یا خدماتی کافی نیست');
+  }
+
+  const isTransactional = TRANSACTIONAL_RE.test(normalizedText);
+  const isServiceAlert = SERVICE_ALERT_RE.test(normalizedText);
+  const isPromotional = PROMOTIONAL_RE.test(normalizedText);
 
   if (contact?.favorite) priorityReasons.push('مخاطب موردعلاقه');
   if (isTransactional) {
@@ -205,6 +307,7 @@ export function classify(input: ClassificationInput): InboxMeta {
     confidence,
     signals,
     manual: Boolean(input.manualBucket || rule),
+    advertisingKind,
     priority,
     priorityManual: input.priorityManual ?? null,
     priorityReasons: priority ? priorityReasons : [],
@@ -236,21 +339,4 @@ export function effectiveInbox(conversation: Conversation, contacts: Contact[], 
   // Recompute automatic fields when the stored metadata has no signals (legacy/v2 records).
   if (conversation.inbox && conversation.inbox.signals.length > 0) return conversation.inbox;
   return classifyConversation(conversation, contacts, rules);
-}
-
-export function unreadCount(conversations: Conversation[], inboxOf: (c: Conversation) => InboxMeta): number {
-  return conversations.reduce((sum, c) => sum + (c.archived ? 0 : c.unread), 0);
-}
-
-export function defaultInboxMeta(bucket: InboxBucket, priority = false, reasons: string[] = []): InboxMeta {
-  return {
-    bucket,
-    classificationSource: 'default',
-    confidence: 0.4,
-    signals: ['دسته‌بندی اولیه'],
-    manual: false,
-    priority,
-    priorityManual: null,
-    priorityReasons: priority ? reasons : [],
-  };
 }

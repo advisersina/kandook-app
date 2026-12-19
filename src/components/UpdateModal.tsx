@@ -36,16 +36,16 @@ export function UpdateModal({
       }
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-[12.5px] text-muted">
+        <div className="flex items-center gap-2 text-[14px] text-muted">
           <RefreshCw size={14} className="text-evergreen" />
           <span>نسخه {info.latestVersion}</span>
         </div>
         {info.releaseNotes && (
-          <div className="rounded-[11px] border border-[#EDE9DC] bg-warm/40 p-3 text-[12px] leading-6 whitespace-pre-wrap">
+          <div className="rounded-[13px] border border-line-soft bg-warm/40 p-3 text-[14px] leading-6 whitespace-pre-wrap">
             {info.releaseNotes}
           </div>
         )}
-        <p className="text-[11px] leading-5 text-muted">
+        <p className="text-[13px] leading-5 text-muted">
           پس از دانلود، فایل APK را باز کنید و نصب را تأیید کنید. در صورت نیاز، نصب از منابع ناشناخته را در تنظیمات اندروید فعال کنید.
         </p>
       </div>

@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyPartDelivered,
+  applyPartSent,
   buildRecipientPlan,
+  canSubmitNow,
   deliveryStateFromParts,
   evaluateQuota,
+  hasPartialSend,
   makeParts,
   nextQueuedRecipient,
   queueSummary,
   reconcileInterrupted,
+  resizeAttemptParts,
   simQuotaParts,
+  submissionStateFromParts,
 } from './campaignEngine';
 import { findPolicy } from './campaign';
 import { OPERATOR_RULES } from './operatorRules';
@@ -86,6 +92,7 @@ describe('campaign engine', () => {
       audience: {
         ...campaign().audience,
         manualNumbers: ['09120000101', '+989120000101', '9120000101'],
+        requireConsent: false,
       },
     });
     const first = buildRecipientPlan(c, []);
@@ -123,7 +130,42 @@ describe('campaign engine', () => {
     const byPhone = new Map(plan.map((r) => [r.phoneNormalized, r]));
     expect(byPhone.get('09120000101')?.eligibility).toBe('SUPPRESSED');
     expect(byPhone.get('09120000102')?.eligibility).toBe('CONSENT_REQUIRED');
-    expect(byPhone.get('09120000103')?.eligibility).toBe('VALID');
+    // Manual/file numbers without a contact record have no recorded consent.
+    expect(byPhone.get('09120000103')?.eligibility).toBe('CONSENT_REQUIRED');
+  });
+
+  it('blocks a manual number with no contact when consent is required', () => {
+    const c = campaign({
+      audience: { ...campaign().audience, manualNumbers: ['09120000103'] },
+    });
+    const recipient = buildRecipientPlan(c, [])[0];
+    expect(canSubmitNow({ campaign: c, recipient, contacts: [], suppressions: [] }).ok).toBe(false);
+    const permissive = campaign({
+      audience: { ...campaign().audience, manualNumbers: ['09120000103'], requireConsent: false },
+    });
+    const allowedRecipient = buildRecipientPlan(permissive, [])[0];
+    expect(allowedRecipient.eligibility).toBe('VALID');
+  });
+
+  it('does not treat a partial multipart send as fully failed or retryable', () => {
+    let parts = makeParts(2);
+    parts = applyPartSent(parts, 0, 2, true);
+    parts = applyPartSent(parts, 1, 2, false, 'RESULT_ERROR_GENERIC_FAILURE');
+    expect(hasPartialSend(parts)).toBe(true);
+    expect(submissionStateFromParts(parts)).toBe('SUBMISSION_UNKNOWN');
+    parts = applyPartSent(parts, 1, 2, false, 'RESULT_ERROR_GENERIC_FAILURE');
+    expect(submissionStateFromParts(parts)).toBe('SUBMISSION_UNKNOWN');
+  });
+
+  it('extends parts from native totalParts instead of clamping late part indexes', () => {
+    const estimated = makeParts(1);
+    const afterSecond = applyPartSent(estimated, 1, 2, true);
+    expect(afterSecond).toHaveLength(2);
+    expect(afterSecond[1].sentState).toBe('SENT');
+    expect(afterSecond[0].sentState).toBe('PENDING');
+    const delivered = applyPartDelivered(afterSecond, 1, 2, true);
+    expect(delivered[1].deliveryState).toBe('DELIVERED');
+    expect(resizeAttemptParts(delivered, 3)).toHaveLength(3);
   });
 
   it('never treats SENT as DELIVERED and separates delivery states per part', () => {
@@ -174,6 +216,16 @@ describe('campaign engine', () => {
     expect(result.archiveEvents[0].type).toBe('DELIVERY_UNKNOWN');
     expect(nextQueuedRecipient(result.recipients, c.id)).toBeNull();
     expect(result.attempts[0].submissionState).toBe('SUBMISSION_UNKNOWN');
+  });
+
+  it('keeps already delivered parts when native reports a larger actual part count', () => {
+    let parts = makeParts(1);
+    parts = applyPartSent(parts, 0, 1, true);
+    parts = applyPartDelivered(parts, 0, 1, true);
+    const resized = resizeAttemptParts(parts, 2);
+    expect(resized).toHaveLength(2);
+    expect(resized[0].deliveryState).toBe('DELIVERED');
+    expect(resized[1].sentState).toBe('PENDING');
   });
 
   it('uses configured SMS part quota and pauses before exceeding it', () => {

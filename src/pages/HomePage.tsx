@@ -1,53 +1,313 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft,
+  Archive,
+  BarChart3,
+  Bell,
   Building2,
   CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
+  Clock,
   Inbox,
+  Lock,
   Megaphone,
-  MessageSquareText,
   Plus,
   Send,
   ShieldCheck,
   Smartphone,
+  SquarePen,
   Star,
+  Upload,
+  UserPlus,
   UserRound,
   Users,
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Card, EmptyState, SectionTitle, useToast } from '../components/ui';
-import { CampaignStatusBadge, MessageStatusBadge, bucketTone } from '../components/status';
-import { formatJalali, relativeTime, smsEstimate } from '../lib/format';
-import { buildAudience, campaignProgress, evaluatePolicy, findPolicy } from '../lib/campaign';
-import { OverviewStat } from '../components/Layout';
-import { isNativeApp } from '../services/smsGateway';
+import { Badge, Button, useToast } from '../components/ui';
+import { InstallBanner } from '../components/InstallBanner';
+import { SmsPermissionGuide } from '../components/SmsPermissionGuide';
+import { CampaignStatusBadge } from '../components/status';
+import { digitsFa, formatJalali, formatPhone } from '../lib/format';
+import { formatClockTime, formatJalaliDateLong } from '../lib/jalali';
+import { buildAudience, evaluatePolicy, findPolicy } from '../lib/campaign';
+import { businessToolsEnabled, planOf, proToolsVisible } from '../lib/plan';
+import { canProcessPlusQueue } from '../lib/sendQueue';
+import { countDueFollowUps } from '../lib/followUps';
+import { checkSmsPermissions, isNativeApp } from '../services/smsGateway';
 import { INBOX_BUCKET_LABELS } from '../lib/inboxClassifier';
-import type { InboxBucket as Bucket } from '../lib/types';
+import type { Conversation, InboxBucket as Bucket, InboxMeta } from '../lib/types';
 
-const BUCKETS: { key: Bucket; icon: typeof UserRound; caption: string }[] = [
-  { key: 'personal', icon: UserRound, caption: 'از شماره‌های موبایل شخصی' },
-  { key: 'organizational', icon: Building2, caption: 'بانک‌ها، اپراتورها و سازمان‌ها' },
-  { key: 'advertising', icon: Megaphone, caption: 'پیام‌های انبوه و خدماتی' },
+interface BucketStyle {
+  surface: string;
+  text: string;
+  iconWrap: string;
+  chip: string;
+  icon: typeof UserRound;
+}
+
+const BUCKET_STYLES: Record<Bucket, BucketStyle> = {
+  personal: {
+    surface: 'border-evergreen/25 bg-evergreen-soft',
+    text: 'text-evergreen-strong',
+    iconWrap: 'bg-evergreen',
+    chip: 'bg-evergreen-soft text-evergreen-strong',
+    icon: UserRound,
+  },
+  organizational: {
+    surface: 'border-info/20 bg-info-soft',
+    text: 'text-info',
+    iconWrap: 'bg-info',
+    chip: 'bg-info-soft text-info',
+    icon: Building2,
+  },
+  advertising: {
+    surface: 'border-warning/30 bg-warning/[0.07]',
+    text: 'text-warning',
+    iconWrap: 'bg-warning',
+    chip: 'bg-warning/10 text-warning',
+    icon: Megaphone,
+  },
+};
+
+type QuickAction = { to: string; label: string; icon: typeof Send; primary?: boolean; proOnly?: boolean };
+
+const QUICK = {
+  newMessage: { to: '/inbox/new', label: 'پیام جدید', icon: SquarePen, primary: true },
+  newContact: { to: '/contacts/new', label: 'مخاطب جدید', icon: UserPlus },
+  importContacts: { to: '/contacts/import', label: 'ورود مخاطب', icon: Upload },
+  newCampaign: { to: '/campaigns/new', label: 'کمپین جدید', icon: Send },
+  groups: { to: '/contacts?tab=groups', label: 'گروه‌ها', icon: Users },
+  archive: { to: '/archive', label: 'بایگانی ناموفق', icon: Archive },
+  occasions: { to: '/occasions', label: 'مناسبت‌ها', icon: CalendarClock },
+  queue: { to: '/queue', label: 'صف ارسال', icon: CalendarClock },
+  followUps: { to: '/followups', label: 'پیگیری‌ها', icon: Bell, proOnly: true },
+  myReport: { to: '/my-report', label: 'گزارش ساده', icon: BarChart3, proOnly: true },
+} satisfies Record<string, QuickAction>;
+
+const BASE_QUICK_ACTIONS: QuickAction[] = [
+  QUICK.newMessage,
+  QUICK.newContact,
+  QUICK.importContacts,
+  QUICK.groups,
+  QUICK.queue,
+  QUICK.occasions,
 ];
 
+const ADVANCED_QUICK_ACTIONS: QuickAction[] = [QUICK.newCampaign, QUICK.archive];
+
+function faNumber(value: number, max = 999): string {
+  return value > max ? `${digitsFa(max)}+` : value.toLocaleString('fa-IR');
+}
+
+function recentTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const time = date.getTime();
+  if (time >= todayStart) {
+    return digitsFa(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
+  }
+  if (time >= todayStart - 86400000) return 'دیروز';
+  return formatJalali(iso);
+}
+
+function HomeClock() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div
+      className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 py-1 text-[14px] text-muted"
+      aria-label="تاریخ و ساعت"
+    >
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <CalendarDays size={17} className="shrink-0 text-evergreen" aria-hidden />
+        <span className="truncate">{formatJalaliDateLong(now)}</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+        <Clock size={17} className="text-evergreen" aria-hidden />
+        <span className="tabular-nums">{formatClockTime(now)}</span>
+      </span>
+    </div>
+  );
+}
+
+function SectionHeading({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="min-w-0 text-[18px] font-bold leading-7 text-ink">{title}</h2>
+      {action}
+    </div>
+  );
+}
+
+function BucketCard({ bucket, unread }: { bucket: Bucket; unread: number }) {
+  const style = BUCKET_STYLES[bucket];
+  const Icon = style.icon;
+  return (
+    <Link
+      to={`/inbox?view=${bucket}`}
+      aria-label={`${INBOX_BUCKET_LABELS[bucket]}، ${unread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
+      className={`flex min-h-[76px] min-w-0 items-center gap-3 rounded-card border p-3.5 transition active:scale-[0.99] sm:min-h-[128px] sm:flex-col sm:items-start ${style.surface}`}
+    >
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white sm:order-2 sm:h-9 sm:w-9 ${style.iconWrap}`}>
+        <Icon size={20} strokeWidth={2} />
+      </span>
+      <div className="min-w-0 flex-1 sm:order-1">
+        <p className="text-[24px] font-bold leading-8 text-ink">{faNumber(unread)}</p>
+        <p className={`line-clamp-2 text-[15px] font-semibold leading-6 ${style.text}`}>
+          {INBOX_BUCKET_LABELS[bucket]}
+        </p>
+        <p className="mt-0.5 text-[13px] leading-5 text-muted">خوانده‌نشده</p>
+      </div>
+    </Link>
+  );
+}
+
+function QuickTile({
+  to,
+  label,
+  icon: Icon,
+  primary = false,
+  proAccent = false,
+}: {
+  to: string;
+  label: string;
+  icon: typeof Send;
+  primary?: boolean;
+  proAccent?: boolean;
+}) {
+  return (
+    <Link
+      to={to}
+      className={`flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-card border px-2 py-3 text-center transition active:scale-[0.98] ${
+        primary
+          ? 'border-forest bg-forest text-white shadow-[0_10px_24px_-18px_rgba(0,77,64,0.9)]'
+          : 'border-line bg-card text-ink shadow-card hover:border-evergreen/40'
+      }`}
+    >
+      <span
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+          primary
+            ? 'bg-white/10 text-white'
+            : proAccent
+              ? 'bg-gold-soft text-gold-ink'
+              : 'bg-evergreen-soft text-evergreen'
+        }`}
+      >
+        <Icon size={21} strokeWidth={1.9} />
+      </span>
+      <span className="line-clamp-2 text-[14px] font-medium leading-5">{label}</span>
+    </Link>
+  );
+}
+
+function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta: InboxMeta }) {
+  const style = BUCKET_STYLES[meta.bucket];
+  const Icon = style.icon;
+  const last = c.messages[c.messages.length - 1];
+  const name = c.name?.trim() || formatPhone(c.phone) || 'ناشناس';
+  const unread = c.unread > 0;
+  return (
+    <Link
+      to={`/inbox/${c.id}`}
+      className="grid min-h-[88px] grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-3 px-3.5 py-3 transition hover:bg-warm active:bg-warm"
+    >
+      <span
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${style.chip} ${
+          meta.bucket === 'personal' ? 'text-[16px] font-bold' : ''
+        }`}
+        aria-hidden
+      >
+        {meta.bucket === 'personal' ? name.slice(0, 1) || '؟' : <Icon size={20} strokeWidth={1.9} />}
+      </span>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <p className={`min-w-0 truncate text-[15px] leading-6 text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
+            {name}
+          </p>
+          {meta.priority && (
+            <Star size={15} className="shrink-0 fill-warning text-warning" aria-label="پیام مهم" />
+          )}
+        </div>
+        <p className={`mt-0.5 truncate text-[14px] leading-6 text-muted ${unread ? 'font-medium' : ''}`}>
+          {last?.body || 'بدون پیام'}
+        </p>
+        <span className={`mt-1.5 inline-flex min-h-[24px] items-center rounded-[8px] px-2 py-0.5 text-[12px] font-medium leading-5 ${style.chip}`}>
+          {INBOX_BUCKET_LABELS[meta.bucket]}
+        </span>
+      </div>
+      <div className="flex min-w-[44px] flex-col items-end gap-1.5">
+        <span className="whitespace-nowrap text-[13px] leading-5 text-muted">{recentTime(c.updatedAt)}</span>
+        {unread && (
+          <span
+            className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-forest px-1.5 text-[13px] font-semibold leading-6 text-white"
+            aria-label={`${c.unread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
+          >
+            {faNumber(c.unread, 99)}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 export default function HomePage() {
-  const { contacts, conversations, campaigns, sims, settings, syncSims, inboxOf, suppression } = useApp();
+  const { contacts, conversations, campaigns, sims, syncSims, inboxOf, suppression, settings, followUps } = useApp();
   const { notify } = useToast();
+  const now = new Date();
+  const simpleMode = !businessToolsEnabled(settings, now);
+  const showProTools = proToolsVisible(settings, now);
+  const proAccent = planOf(settings, now) === 'pro';
+  const dueFollowUps = countDueFollowUps(followUps, canProcessPlusQueue(settings, now), now);
+  const quickActions: QuickAction[] = [...BASE_QUICK_ACTIONS, ...(showProTools ? [QUICK.followUps, QUICK.myReport] : [])];
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const native = isNativeApp();
+  const [smsPermission, setSmsPermission] = useState<boolean | null>(native ? null : true);
+
+  useEffect(() => {
+    if (!native) {
+      setSmsPermission(true);
+      return;
+    }
+    let alive = true;
+    void checkSmsPermissions()
+      .then((permission) => {
+        if (alive) setSmsPermission(Boolean(permission.sms && permission.phone));
+      })
+      .catch(() => {
+        if (alive) setSmsPermission(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [native]);
 
   const enableSms = async () => {
     setSyncing(true);
     const result = await syncSims();
+    if (native) {
+      const permission = await checkSmsPermissions();
+      setSmsPermission(Boolean(permission.sms && permission.phone));
+    }
     setSyncing(false);
     if (result.ok) notify(`${result.count.toLocaleString('fa-IR')} سیم‌کارت شناسایی شد.`, 'success');
     else notify(result.error ?? 'خواندن سیم‌کارت ناموفق بود.', 'error');
   };
 
-  const active = conversations.filter((c) => !c.archived);
+  const active = useMemo(() => conversations.filter((c) => !c.archived), [conversations]);
   const metaById = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof inboxOf>>();
+    const map = new Map<string, InboxMeta>();
     active.forEach((c) => map.set(c.id, inboxOf(c)));
     return map;
   }, [active, inboxOf]);
@@ -67,293 +327,343 @@ export default function HomePage() {
     return result;
   }, [active, metaById]);
 
-  const priority = active.filter((c) => metaById.get(c.id)?.priority);
+  const priority = useMemo(
+    () => active.filter((c) => metaById.get(c.id)?.priority),
+    [active, metaById],
+  );
   const priorityUnread = priority.reduce((sum, c) => sum + c.unread, 0);
   const unread = active.reduce((sum, c) => sum + c.unread, 0);
-  const eligible = contacts.filter((c) => c.consent === 'granted' && !c.unsubscribed).length;
+  const activeBucketCount = Object.values(bucketCounts).filter((bucket) => bucket.total > 0).length;
+
   const activeCampaigns = campaigns.filter((c) => ['scheduled', 'running', 'paused'].includes(c.status));
   const selectedSim = sims.find((s) => s.selected) ?? sims[0] ?? null;
-  const recent = [...active].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 5);
+  const recent = [...active]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 5);
   const nextCampaign = [...campaigns]
     .filter((c) => ['scheduled', 'running', 'paused'].includes(c.status))
     .sort((a, b) => a.schedule.startDate.localeCompare(b.schedule.startDate))[0];
   const policy = findPolicy(selectedSim);
   const gate = evaluatePolicy(policy, nextCampaign ? buildAudience(nextCampaign, contacts, suppression).eligible.length : 0);
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'صبح بخیر' : hour < 18 ? 'روز بخیر' : 'شب بخیر';
+  const showPermissionButton = native && smsPermission === false;
+
+  const subtitle =
+    unread > 0
+      ? `${faNumber(unread)} پیام خوانده‌نشده در ${faNumber(activeBucketCount)} صندوق`
+      : active.length > 0
+        ? 'همه پیام‌ها خوانده شده‌اند'
+        : 'پیامی خوانده‌نشده ندارید';
+
+  const hasTodayItems = dueFollowUps > 0 || priorityUnread > 0;
 
   return (
-    <div className="animate-fade space-y-5">
-      <section className="relative overflow-hidden rounded-[22px] bg-forest px-5 py-5 text-white sm:px-7 sm:py-6">
-        <svg className="pointer-events-none absolute -left-10 -top-12 h-56 w-56 opacity-[0.14]" viewBox="0 0 96 96" fill="none" aria-hidden>
-          <path d="M48 10 L80 28 V64 L48 82 L16 64 V28 Z" stroke="#EAD28A" strokeWidth="2" />
-          <path d="M48 22 L70 35 V57 L48 70 L26 57 V35 Z" stroke="#EAD28A" strokeWidth="1.5" />
-        </svg>
-        <div className="relative">
-          <p className="text-[11.5px] font-medium tracking-wide text-softgold/90">MAKDAN • در پیامک، همه‌چیزدان</p>
-          <h1 className="mt-1.5 text-[21px] font-bold leading-8 sm:text-[25px]">
-            {greeting}
-            {settings.ownerName ? `، ${settings.ownerName}` : ''}
-          </h1>
-          <p className="mt-1 max-w-md text-[12.5px] leading-6 text-white/75">
-            صندوق‌ها، مخاطبان و کمپین‌ها یک‌جا و منظم. همه داده‌ها روی همین دستگاه می‌ماند.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link to="/campaigns/new">
-              <Button variant="gold" size="sm" icon={<Plus size={16} />}>کمپین جدید</Button>
-            </Link>
-            <Link to="/inbox/new">
-              <Button size="sm" className="!border-white/25 !bg-white/10 !text-white hover:!bg-white/15" icon={<Send size={15} />}>
-                ارسال پیام
-              </Button>
-            </Link>
-            <Link to="/inbox">
-              <Button size="sm" className="!border-white/25 !bg-transparent !text-white hover:!bg-white/10" icon={<Inbox size={15} />}>
-                صندوق پیامک
-              </Button>
+    <div className="animate-fade bg-forest lg:bg-transparent">
+      <div className="home-content-bottom rounded-t-[24px] bg-warm px-3 pt-4 min-[360px]:px-4 lg:rounded-none lg:bg-transparent lg:p-0">
+        <div className="mx-auto w-full max-w-[560px] lg:max-w-none">
+          <HomeClock />
+
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-[24px] font-bold leading-9 text-ink">صندوق پیام‌ها</h1>
+              <p className="mt-0.5 text-[15px] leading-7 text-muted">{subtitle}</p>
+            </div>
+            <Link
+              to="/inbox?view=all"
+              className="flex min-h-[44px] shrink-0 items-center gap-0.5 px-1 text-[14px] font-medium text-evergreen-strong"
+            >
+              همه پیام‌ها
+              <ChevronLeft size={17} />
             </Link>
           </div>
-        </div>
-      </section>
 
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <OverviewStat label="پیام خوانده‌نشده" value={unread.toLocaleString('fa-IR')} icon={<Inbox size={16} />} accent />
-        <OverviewStat label="پیام‌های مهم" value={priority.length.toLocaleString('fa-IR')} hint={`${priorityUnread.toLocaleString('fa-IR')} خوانده‌نشده`} icon={<Star size={16} />} />
-        <OverviewStat label="مخاطب واجد شرایط" value={eligible.toLocaleString('fa-IR')} hint={`از ${contacts.length.toLocaleString('fa-IR')} مخاطب`} icon={<Users size={16} />} />
-        <OverviewStat label="کمپین فعال" value={activeCampaigns.length.toLocaleString('fa-IR')} hint={`${campaigns.length.toLocaleString('fa-IR')} کمپین ثبت‌شده`} icon={<Send size={16} />} />
-      </section>
+          <InstallBanner />
+          <SmsPermissionGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="min-w-0 space-y-5 lg:col-span-3">
-          {/* Three inbox categories */}
-          <section>
-            <SectionTitle
-              title="صندوق‌های پیام"
-              subtitle="دسته‌بندی با چند نشانه: دفترچه مخاطبان، فهرست فرستنده‌ها، متن پیام و سابقه شما"
-              action={
-                <Link to="/inbox?view=all" className="flex items-center gap-1 text-[12px] font-medium text-evergreen hover:underline">
-                  همه پیام‌ها <ChevronLeft size={14} />
-                </Link>
-              }
-            />
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              {BUCKETS.map(({ key, icon: Icon, caption }) => (
-                <Link
-                  key={key}
-                  to={`/inbox?view=${key}`}
-                  className="card group p-4 transition hover:border-evergreen/40"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`grid h-11 w-11 place-items-center rounded-[13px] ${
-                      key === 'personal' ? 'bg-evergreen/10 text-evergreen' : key === 'organizational' ? 'bg-[#1B5E8A]/10 text-[#1B5E8A]' : 'bg-gold/15 text-[#8A6B2C]'
-                    }`}>
-                      <Icon size={21} strokeWidth={1.8} />
+          <section className="mb-5" aria-label="کارهای امروز">
+            <SectionHeading title="امروز" />
+            {hasTodayItems ? (
+              <div className="space-y-2">
+                {dueFollowUps > 0 && (
+                  <Link
+                    to="/followups"
+                    className="flex min-h-[72px] items-center gap-3 rounded-card border border-warning/30 bg-warning/[0.07] p-3.5 transition active:scale-[0.99]"
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-warning text-white">
+                      <Bell size={20} />
                     </span>
-                    <div className="text-left">
-                      <p className="text-[22px] font-bold leading-7 text-ink">{bucketCounts[key].unread.toLocaleString('fa-IR')}</p>
-                      <p className="text-[10px] text-muted">خوانده‌نشده</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-6 text-ink">پیگیری‌های سررسیده</p>
+                      <p className="text-[14px] leading-6 text-muted">
+                        {faNumber(dueFollowUps)} پیگیری منتظر تأیید شماست
+                      </p>
                     </div>
-                  </div>
-                  <p className="mt-3 text-[13.5px] font-semibold text-ink">{INBOX_BUCKET_LABELS[key]}</p>
-                  <p className="mt-0.5 min-h-[2.5rem] text-[10.5px] leading-5 text-muted">{caption}</p>
-                  <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[10.5px] text-muted">
-                    <span>{bucketCounts[key].total.toLocaleString('fa-IR')} گفتگو</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-evergreen">مشاهده <ChevronLeft size={13} /></span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+                    <ChevronLeft size={18} className="shrink-0 text-warning" />
+                  </Link>
+                )}
+                {priorityUnread > 0 && (
+                  <Link
+                    to="/inbox?view=priority"
+                    className="flex min-h-[72px] items-center gap-3 rounded-card border border-evergreen/25 bg-evergreen-soft p-3.5 transition active:scale-[0.99]"
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen text-white">
+                      <Star size={20} fill="currentColor" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-6 text-forest">پیام‌های مهم</p>
+                      <p className="text-[14px] leading-6 text-muted">
+                        {faNumber(priorityUnread)} خوانده‌نشده از {faNumber(priority.length)} گفتگو
+                      </p>
+                    </div>
+                    <ChevronLeft size={18} className="shrink-0 text-evergreen" />
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="flex min-h-[60px] items-center gap-2.5 rounded-card border border-line bg-card p-3.5 text-[14px] text-muted">
+                <CheckCircle2 size={20} className="shrink-0 text-evergreen" />
+                امروز کار فوری ندارید.
+              </div>
+            )}
           </section>
 
-          {/* Priority inbox: a view, not a fourth category */}
-          <section>
-            <Link
-              to="/inbox?view=priority"
-              className="flex items-center gap-3 rounded-[16px] border border-forest/15 bg-gradient-to-l from-forest/[0.07] to-card px-4 py-3.5 transition hover:border-forest/35"
-            >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-forest text-softgold">
-                <Star size={20} strokeWidth={1.9} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-semibold text-forest">پیام‌های مهم | Priority Inbox</p>
-                <p className="mt-0.5 text-[10.5px] leading-5 text-muted">
-                  نمای ویژه روی هر سه صندوق: کد تأیید، پیام بانکی، هشدار خدماتی، مخاطب موردعلاقه و علامت‌های دستی شما.
-                </p>
-              </div>
-              <div className="shrink-0 text-left">
-                <p className="text-[20px] font-bold leading-6 text-forest">{priorityUnread.toLocaleString('fa-IR')}</p>
-                <p className="text-[9.5px] text-muted">خوانده‌نشده</p>
-              </div>
-              <ChevronLeft size={17} className="shrink-0 text-evergreen" />
-            </Link>
-          </section>
+          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+            <div className="contents lg:block lg:min-w-0 lg:space-y-6">
+              <section className="order-1 lg:order-none" aria-label="صندوق‌های پیام">
+                <SectionHeading title="صندوق‌ها" />
+                <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-3">
+                  {(['personal', 'organizational', 'advertising'] as Bucket[]).map((bucket) => (
+                    <BucketCard key={bucket} bucket={bucket} unread={bucketCounts[bucket].unread} />
+                  ))}
+                </div>
+              </section>
 
-          {/* recent messages */}
-          <section>
-            <SectionTitle
-              title="آخرین پیام‌ها"
-              subtitle="دسته‌بندی خودکار فقط پیشنهاد است؛ شما هر زمان می‌توانید آن را عوض کنید."
-              action={
-                <Link to="/inbox" className="flex items-center gap-1 text-[12px] font-medium text-evergreen hover:underline">
-                  صندوق <ChevronLeft size={14} />
-                </Link>
-              }
-            />
-            <Card className="overflow-hidden divide-y divide-line">
-              {recent.length === 0 ? (
-                <EmptyState
-                  icon={<MessageSquareText size={22} />}
-                  title="هنوز پیامی ندارید"
-                  description="پیام‌های دریافتی از گوشی را در صندوق وارد کنید یا یک گفتگوی تازه بسازید."
+              <section className="order-3 lg:order-none" aria-label="ابزارها">
+                <SectionHeading title="ابزارها" />
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {quickActions.map((action) => (
+                    <QuickTile
+                      key={action.to}
+                      to={action.to}
+                      label={action.label}
+                      icon={action.icon}
+                      primary={action.primary}
+                      proAccent={proAccent && Boolean(action.proOnly)}
+                    />
+                  ))}
+                </div>
+
+                {!simpleMode && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setAdvancedOpen((v) => !v)}
+                      aria-expanded={advancedOpen}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[12px] px-1 py-2 text-[14px] font-semibold text-muted hover:text-ink"
+                    >
+                      <span>ابزارهای پیشرفته</span>
+                      <ChevronDown size={18} className={`transition ${advancedOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {advancedOpen && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {ADVANCED_QUICK_ACTIONS.map((action) => (
+                          <QuickTile key={action.to} to={action.to} label={action.label} icon={action.icon} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <section className="order-4 lg:order-none">
+                <SectionHeading
+                  title="آخرین پیام‌ها"
                   action={
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <Link to="/inbox"><Button size="sm" variant="outline" icon={<Inbox size={15} />}>رفتن به صندوق</Button></Link>
-                      <Link to="/inbox/new"><Button size="sm" icon={<Send size={15} />}>شروع گفتگو</Button></Link>
-                    </div>
+                    <Link
+                      to="/inbox?view=all"
+                      className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-evergreen-strong"
+                    >
+                      همه پیام‌ها
+                      <ChevronLeft size={16} />
+                    </Link>
                   }
                 />
-              ) : (
-                recent.map((c) => {
-                  const last = c.messages[c.messages.length - 1];
-                  const meta = metaById.get(c.id);
-                  if (!meta) return null;
-                  return (
-                    <Link key={c.id} to={`/inbox/${c.id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition hover:bg-warm/60">
-                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest/[0.07] text-[12px] font-semibold text-evergreen">
-                        {(c.name || '؟').slice(0, 1)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className={`truncate text-[13px] ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name}</p>
-                          {meta.priority && <Star size={12} className="shrink-0 fill-gold text-gold" />}
-                          <Badge tone={bucketTone(meta.bucket)} className="!py-0 !text-[9.5px]">{INBOX_BUCKET_LABELS[meta.bucket]}</Badge>
-                          {c.unread > 0 && (
-                            <span className="ltr mr-auto rounded-full bg-forest px-1.5 text-[10px] font-medium text-white">{c.unread.toLocaleString('fa-IR')}</span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-[11.5px] text-muted">{last?.body ?? 'بدون پیام'}</p>
-                      </div>
-                      <span className="shrink-0 whitespace-nowrap text-[10px] text-muted">{relativeTime(c.updatedAt)}</span>
-                    </Link>
-                  );
-                })
-              )}
-            </Card>
-          </section>
-
-          {/* upcoming campaign */}
-          <section>
-            <SectionTitle
-              title="کمپین در پیش رو"
-              subtitle="صف ماندگار، ارسال بخشی و ثبت نتیجه هر تلاش"
-              action={
-                <Link to="/campaigns" className="flex items-center gap-1 text-[12px] font-medium text-evergreen hover:underline">
-                  کمپین‌ها <ChevronLeft size={14} />
-                </Link>
-              }
-            />
-            {nextCampaign ? (
-              <Card className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Link to={`/campaigns/${nextCampaign.id}`} className="text-[14px] font-semibold hover:text-evergreen">
-                      {nextCampaign.title || 'کمپین بدون عنوان'}
-                    </Link>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarClock size={13} /> {formatJalali(`${nextCampaign.schedule.startDate}T${nextCampaign.schedule.startTime}:00`)}
+                <div className="overflow-hidden rounded-card border border-line bg-card shadow-card">
+                  {recent.length === 0 ? (
+                    <div className="flex flex-col items-center px-4 py-8 text-center">
+                      <span className="grid h-16 w-16 place-items-center rounded-full bg-evergreen-soft text-evergreen">
+                        <Inbox size={26} strokeWidth={1.8} />
                       </span>
-                      <span className="ltr">{smsEstimate(nextCampaign.messageText).segments} SMS</span>
-                      <span>هر {nextCampaign.schedule.intervalMin} دقیقه</span>
-                    </p>
-                  </div>
-                  <CampaignStatusBadge status={nextCampaign.status} />
-                </div>
-                <div className="mt-3 flex items-center gap-2 text-[11px] text-muted">
-                  <ShieldCheck size={14} className={gate.allowed ? 'text-success' : 'text-warning'} />
-                  <span>{gate.allowed ? gate.title : 'قاعده اپراتور تأیید نشده است؛ اجرای کمپین مسدود می‌ماند.'}</span>
-                </div>
-              </Card>
-            ) : (
-              <Card>
-                <EmptyState
-                  icon={<Send size={22} />}
-                  title="کمپین فعالی نیست"
-                  description="کمپین فوری سه‌مرحله‌ای یا کمپین حرفه‌ای چندمرحله‌ای بسازید."
-                  action={<Link to="/campaigns/new"><Button size="sm" icon={<Plus size={15} />}>ساخت کمپین</Button></Link>}
-                />
-              </Card>
-            )}
-          </section>
-        </div>
-
-        <div className="min-w-0 space-y-5 lg:col-span-2">
-          {/* selected sim */}
-          <section>
-            <SectionTitle title="سیم‌کارت انتخابی" subtitle="خط واقعی این گوشی برای ارسال" />
-            <Card className="p-4">
-              {selectedSim ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-forest text-softgold">
-                        <Smartphone size={19} strokeWidth={1.8} />
-                      </div>
-                      <div>
-                        <p className="text-[13.5px] font-semibold">سیم {selectedSim.slot} — {selectedSim.operator}</p>
-                        <p className="text-[11px] text-muted">{selectedSim.lineType} • {selectedSim.label}</p>
+                      <h3 className="mt-3 text-[18px] font-semibold leading-7 text-ink">هنوز پیامی ندارید</h3>
+                      <p className="mt-1 max-w-[300px] text-[14px] leading-7 text-muted">
+                        پیام‌های دریافتی را در صندوق ببینید یا یک گفتگوی تازه بسازید.
+                      </p>
+                      <div className="mt-4 flex w-full max-w-[300px] flex-col gap-2">
+                        <Link
+                          to="/inbox/new"
+                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[15px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
+                        >
+                          <SquarePen size={18} />
+                          شروع گفتگو
+                        </Link>
+                        <Link
+                          to="/inbox"
+                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] border border-line-strong bg-card px-4 py-2 text-[15px] font-semibold text-forest transition hover:border-evergreen hover:bg-warm"
+                        >
+                          <Inbox size={18} />
+                          رفتن به صندوق
+                        </Link>
                       </div>
                     </div>
-                    <Badge tone={selectedSim.connection === 'active' ? 'success' : 'error'}>
-                      {selectedSim.connection === 'active' ? 'فعال' : 'غیرفعال'}
-                    </Badge>
-                  </div>
-                  <p className="mt-3 rounded-[10px] bg-warm px-3 py-2 text-[11px] leading-6 text-muted">{selectedSim.lastStatus}</p>
-                  <div className="mt-3 flex items-center justify-between text-[11px]">
-                    <span className="text-muted">قاعده اپراتور</span>
-                    <Badge tone={gate.allowed ? 'success' : 'warning'}>{gate.allowed ? 'تأییدشده' : 'نیازمند بررسی'}</Badge>
-                  </div>
-                  <Link to="/sims" className="mt-3 flex items-center justify-between rounded-[11px] border border-line px-3 py-2.5 text-[12px] text-evergreen hover:border-evergreen/40">
-                    مدیریت سیم‌کارت‌ها <ArrowLeft size={14} />
-                  </Link>
-                </>
-              ) : (
-                <p className="p-2 text-[12px] text-muted">سیم‌کارتی شناسایی نشده است. در صفحه سیم‌کارت‌ها دستگاه را به‌روز کنید.</p>
-              )}
-            </Card>
-          </section>
-
-          {/* quick actions */}
-          <section>
-            <SectionTitle title="دسترسی سریع" />
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { to: '/contacts/new', label: 'افزودن مخاطب', icon: UserRound },
-                { to: '/contacts/import', label: 'ورود فایل مخاطب', icon: Users },
-                { to: '/archive', label: 'بایگانی ناموفق', icon: ShieldCheck },
-                { to: '/reports', label: 'گزارش‌ها', icon: CalendarClock },
-              ].map(({ to, label, icon: Icon }) => (
-                <Link key={to} to={to} className="card flex flex-col gap-2 p-3.5 transition hover:border-evergreen/35">
-                  <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-evergreen/[0.07] text-evergreen">
-                    <Icon size={16} strokeWidth={1.9} />
-                  </span>
-                  <span className="text-[12px] font-medium leading-5">{label}</span>
-                </Link>
-              ))}
+                  ) : (
+                    <div className="divide-y divide-line-soft">
+                      {recent.map((conversation) => {
+                        const meta = metaById.get(conversation.id);
+                        return meta ? (
+                          <RecentRow key={conversation.id} conversation={conversation} meta={meta} />
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
             </div>
-          </section>
 
-          <Card className="border-gold/30 bg-gold/[0.06] p-4">
-            <p className="text-[11.5px] font-semibold text-[#7A5A11]">ارسال واقعی پیامک</p>
-            <p className="mt-1 text-[11px] leading-6 text-ink/75">
-              مکدان پیامک را با سیم‌کارت انتخابی همین گوشی می‌فرستد. ارسال واقعی فقط در برنامه اندروید ممکن است؛ در مرورگر می‌توانید داده‌ها و کمپین‌ها را آماده کنید.
-            </p>
-            {isNativeApp() && (
-              <Button size="sm" variant="outline" className="mt-2" loading={syncing} onClick={() => void enableSms()}>
-                فعال‌سازی دسترسی پیامک
-              </Button>
-            )}
-          </Card>
+            <div className="contents lg:block lg:space-y-6">
+              <section className="order-5 lg:order-none" aria-label="وضعیت">
+                <SectionHeading
+                  title={simpleMode ? 'سیم‌کارت' : `کمپین فعال: ${faNumber(activeCampaigns.length)}`}
+                  action={
+                    simpleMode ? undefined : (
+                      <Link
+                        to="/campaigns"
+                        className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-evergreen-strong"
+                      >
+                        همه کمپین‌ها
+                        <ChevronLeft size={16} />
+                      </Link>
+                    )
+                  }
+                />
+
+                <div className="space-y-3">
+                  <div className="rounded-card border border-line bg-card shadow-card">
+                    <Link
+                      to="/sims"
+                      className="flex min-h-[84px] items-center gap-3 rounded-card p-3.5 transition active:bg-warm"
+                    >
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-forest text-white/90">
+                        <Smartphone size={20} strokeWidth={1.8} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-semibold leading-6 text-ink">
+                          {selectedSim ? `سیم ${selectedSim.slot} — ${selectedSim.operator}` : 'سیم‌کارت انتخابی'}
+                        </p>
+                        <p className="truncate text-[14px] leading-6 text-muted">
+                          {selectedSim
+                            ? `${selectedSim.lineType} • ${selectedSim.label}`
+                            : 'سیم‌کارتی شناسایی نشده است'}
+                        </p>
+                      </div>
+                      {selectedSim && (
+                        <Badge
+                          tone={selectedSim.connection === 'active' ? 'success' : 'error'}
+                          className="shrink-0"
+                        >
+                          {selectedSim.connection === 'active' ? 'فعال' : 'غیرفعال'}
+                        </Badge>
+                      )}
+                      <ChevronLeft size={18} className="shrink-0 text-evergreen" />
+                    </Link>
+                    {showPermissionButton && (
+                      <div className="space-y-2 border-t border-line-soft px-3.5 pb-3.5 pt-3">
+                        <Button
+                          variant="outline"
+                          className="w-full"
+                          icon={<ShieldCheck size={18} />}
+                          loading={syncing}
+                          onClick={() => void enableSms()}
+                        >
+                          فعال‌سازی دسترسی پیامک
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setGuideOpen(true)}
+                          className="min-h-[44px] w-full rounded-[10px] px-2 py-2 text-center text-[14px] font-medium text-evergreen-strong hover:bg-evergreen-soft"
+                        >
+                          راهنمای اجازه پیامک
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {!simpleMode && (nextCampaign ? (
+                    <Link
+                      to={`/campaigns/${nextCampaign.id}`}
+                      className="block rounded-card border border-line bg-card p-3.5 shadow-card transition active:bg-warm"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+                          <CalendarClock size={20} strokeWidth={1.8} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-6 text-ink">
+                              {nextCampaign.title || 'کمپین بدون عنوان'}
+                            </p>
+                            <CampaignStatusBadge status={nextCampaign.status} />
+                          </div>
+                          <p className="mt-1 flex items-center gap-1.5 text-[14px] leading-6 text-muted">
+                            <CalendarClock size={15} className="shrink-0" />
+                            <span className="truncate">
+                              {formatJalali(
+                                `${nextCampaign.schedule.startDate}T${nextCampaign.schedule.startTime || '09:00'}:00`,
+                              )}
+                            </span>
+                          </p>
+                          <div className="mt-1.5 flex items-start gap-1.5">
+                            <ShieldCheck
+                              size={16}
+                              className={`mt-1 shrink-0 ${gate.allowed ? 'text-success' : 'text-warning'}`}
+                            />
+                            <p className={`text-[14px] leading-6 ${gate.allowed ? 'text-muted' : 'text-warning'}`}>
+                              {gate.allowed
+                                ? gate.title
+                                : 'قاعده اپراتور تأیید نشده است؛ اجرای کمپین مسدود می‌ماند.'}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronLeft size={18} className="mt-1 shrink-0 text-evergreen" />
+                      </div>
+                    </Link>
+                  ) : (
+                    <div className="rounded-card border border-line bg-card p-3.5 shadow-card">
+                      <div className="flex min-h-[56px] items-center gap-3">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+                          <Send size={20} strokeWidth={1.8} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[15px] font-semibold leading-6 text-ink">کمپین فعالی نیست</p>
+                          <p className="text-[14px] leading-6 text-muted">کمپین تازه‌ای بسازید.</p>
+                        </div>
+                      </div>
+                      <Link
+                        to="/campaigns/new"
+                        className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[15px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
+                      >
+                        <Plus size={18} />
+                        ساخت کمپین
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <p className="order-6 flex items-center justify-center gap-1.5 text-center text-[14px] leading-6 text-muted lg:order-none">
+                <Lock size={15} className="shrink-0" />
+                داده‌ها فقط روی همین دستگاه ذخیره می‌شود.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

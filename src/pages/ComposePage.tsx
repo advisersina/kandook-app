@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Send, UserRound } from 'lucide-react';
+import { ArrowRight, CalendarClock, Send, UserRound } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
@@ -9,18 +9,26 @@ import {
   Card,
   Field,
   Input,
+  PreviewRow,
   Select,
   TextArea,
   useToast,
 } from '../components/ui';
-import { normalizePhone, smsEstimate } from '../lib/format';
+import { MessageToolsPanel } from '../components/MessageToolsPanel';
+import { ScheduleJobForm } from '../components/ScheduleJobForm';
+import { digitsFa, formatPhone, normalizePhone, smsEstimate } from '../lib/format';
 import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { isNativeApp } from '../services/smsGateway';
+import { buildFinalMessage, insertTextAtCursor, resolveMessageTools } from '../lib/messageTools';
+import { canProcessPlusQueue } from '../lib/sendQueue';
+import { planOf } from '../lib/plan';
+import { estimateSmsCost } from '../lib/tariffs';
 
 export default function ComposePage() {
   const navigate = useNavigate();
-  const { contacts, sims, startConversation, sendMessage, updateMessageStatus } = useApp();
+  const { contacts, sims, settings, startConversation, sendMessage, updateMessageStatus } = useApp();
   const { notify } = useToast();
+  const [mode, setMode] = useState<'now' | 'schedule'>('now');
   const [phone, setPhone] = useState('');
   const [body, setBody] = useState('');
   const [simId, setSimId] = useState(sims.find((s) => s.selected)?.id ?? sims[0]?.id ?? '');
@@ -28,6 +36,13 @@ export default function ComposePage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  const tools = resolveMessageTools(settings);
+  const canUsePlus = canProcessPlusQueue(settings, new Date());
+  const autoSignature = canUsePlus && tools.autoSignature;
+  const finalBody = buildFinalMessage(body, settings.signature ?? '', autoSignature);
+  const normalized = normalizePhone(phone);
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -36,12 +51,23 @@ export default function ComposePage() {
       .slice(0, 5);
   }, [contacts, query]);
 
-  const estimate = smsEstimate(body);
-  const sim = sims.find((s) => s.id === simId);
+  const estimate = smsEstimate(finalBody);
+  const sim = sims.find((s) => s.id === simId) ?? null;
+  const cost = sim ? estimateSmsCost(sim, estimate.encoding, estimate.segments, Boolean(settings.smsPackageActive)) : null;
 
-  const submit = async () => {
+  const insertText = (snippet: string) => {
+    const el = bodyRef.current;
+    const result = insertTextAtCursor(body, snippet, el?.selectionStart, el?.selectionEnd);
+    setBody(result.text);
+    window.setTimeout(() => {
+      if (!bodyRef.current) return;
+      bodyRef.current.focus();
+      bodyRef.current.setSelectionRange(result.caret, result.caret);
+    }, 0);
+  };
+
+  const submitNow = async () => {
     if (sending) return;
-    const normalized = normalizePhone(phone);
     if (!normalized) {
       setError('شماره موبایل معتبر نیست. قالب درست: 09xxxxxxxxx');
       return;
@@ -59,16 +85,22 @@ export default function ComposePage() {
       return;
     }
     setError('');
-    const contact = contacts.find((c) => c.phone === normalized);
+    const contact = contacts.find((c) => normalizePhone(c.phone) === normalized);
     const conv = startConversation(
       normalized,
-      contact ? `${contact.firstName} ${contact.lastName}` : picked || normalized,
-      body.trim(),
-      simId,
+      contact ? `${contact.firstName} ${contact.lastName}`.trim() : picked || normalized,
+      finalBody,
+      simId || null,
     );
     const messageId = conv.messages[0]?.id;
     setSending(true);
-    const result = await sendMessage({ simId, phone: normalized, body: body.trim() });
+    const result = await sendMessage({
+      simId,
+      phone: normalized,
+      body: finalBody,
+      attemptId: messageId,
+      messageId,
+    });
     if (messageId) updateMessageStatus(conv.id, messageId, result.ok ? 'submitted' : 'failed');
     setSending(false);
     if (result.ok) {
@@ -79,15 +111,21 @@ export default function ComposePage() {
     navigate(`/inbox/${conv.id}`);
   };
 
+  const recipientLabel = normalized
+    ? `${contacts.find((c) => normalizePhone(c.phone) === normalized)?.firstName ?? picked ?? ''}`.trim() || formatPhone(normalized)
+    : '—';
+
   return (
     <div className="animate-fade">
-      <Link to="/inbox" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[12px] pl-2 pr-3 text-[12.5px] text-ink/75 hover:bg-forest/5">
+      <Link to="/inbox" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
         <ArrowRight size={17} /> صندوق
       </Link>
 
       <Card className="p-4 sm:p-5">
-        <h1 className="text-[17px] font-bold">نوشتن پیام جدید</h1>
-        <p className="mt-1 text-[12px] leading-6 text-muted">یک پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود. پیام‌های شخصی در صف جدا و به‌ترتیب ارسال می‌شوند.</p>
+        <h1 className="text-[19px] font-bold">نوشتن پیام جدید</h1>
+        <p className="mt-1 text-[14px] leading-6 text-muted">
+          پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود. می‌توانید همین حالا بفرستید یا برای آینده زمان‌بندی کنید.
+        </p>
         {!isNativeApp() && (
           <div className="mt-3">
             <Callout tone="warning" title="حالت مرورگر">
@@ -96,86 +134,167 @@ export default function ComposePage() {
           </div>
         )}
 
-        <div className="mt-4">
-          <Field label="گیرنده" required error={error} hint="شماره موبایل ایران با قالب 09xxxxxxxxx">
-            <Input
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setError('');
-              }}
-              placeholder="09xxxxxxxxx"
-              className="ltr text-left"
-              inputMode="tel"
-              invalid={Boolean(error)}
-            />
-          </Field>
+        <div className="mt-4 inline-flex rounded-[14px] border border-line bg-warm/60 p-1" role="tablist" aria-label="نوع ارسال">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'now'}
+            onClick={() => setMode('now')}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
+              mode === 'now' ? 'bg-forest text-white' : 'text-ink/75 hover:bg-card'
+            }`}
+          >
+            <Send size={14} /> ارسال فوری
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'schedule'}
+            onClick={() => setMode('schedule')}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
+              mode === 'schedule' ? 'bg-forest text-white' : 'text-ink/75 hover:bg-card'
+            }`}
+          >
+            <CalendarClock size={14} /> زمان‌بندی
+          </button>
+        </div>
 
-          <div className="mb-4 rounded-[13px] border border-[#EDE9DC] bg-warm/60 p-3">
-            <div className="relative mb-2">
-              <UserRound size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="جستجوی مخاطب در دفترچه مکدان…"
-                className="!h-10 !bg-card pr-9 text-[12.5px]"
-              />
-            </div>
-            <div className="max-h-40 space-y-1 overflow-y-auto">
-              {suggestions.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    setPhone(c.phone);
-                    setPicked(`${c.firstName} ${c.lastName}`);
+        {mode === 'schedule' ? (
+          <div className="mt-4">
+            {!canUsePlus && (
+              <Callout tone="warning" title="زمان‌بندی در یارمک پرو" className="mb-3">
+                زمان‌بندی و صف ارسال با اشتراک پلاس فعال می‌شوند. متن شما حفظ می‌شود.
+              </Callout>
+            )}
+            <ScheduleJobForm
+              initialPhone={normalized ?? phone}
+              initialText={finalBody || body}
+              initialSimId={simId}
+              onCreated={() => navigate('/queue')}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="mt-4">
+              <Field label="گیرنده" required error={error} hint="شماره موبایل ایران با قالب 09xxxxxxxxx">
+                <Input
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
                     setError('');
                   }}
-                  className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2 py-1.5 text-right hover:bg-card"
-                >
-                  <span className="truncate text-[12px]">
-                    {c.firstName} {c.lastName}
-                  </span>
-                  <span className="ltr shrink-0 text-[10.5px] text-muted">{c.phone}</span>
-                </button>
-              ))}
-              {suggestions.length === 0 && <p className="text-[11px] text-muted">مخاطبی پیدا نشد.</p>}
+                  placeholder="09xxxxxxxxx"
+                  className="ltr text-left"
+                  inputMode="tel"
+                  invalid={Boolean(error)}
+                />
+              </Field>
+
+              <div className="mb-4 rounded-[14px] border border-line-soft bg-warm/60 p-3">
+                <div className="relative mb-2">
+                  <UserRound size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+                  <Input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="جستجوی مخاطب در دفترچه یارمک…"
+                    className="!h-10 !bg-card pr-9 text-[14px]"
+                  />
+                </div>
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {suggestions.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setPhone(c.phone);
+                        setPicked(`${c.firstName} ${c.lastName}`.trim());
+                        setError('');
+                      }}
+                      className="flex min-h-10 w-full items-center justify-between gap-2 rounded-[12px] px-2 py-1.5 text-right hover:bg-card"
+                    >
+                      <span className="truncate text-[14px]">
+                        {c.firstName} {c.lastName}
+                      </span>
+                      <span className="ltr shrink-0 text-[13px] text-muted">{formatPhone(c.phone)}</span>
+                    </button>
+                  ))}
+                  {suggestions.length === 0 && <p className="text-[13px] text-muted">مخاطبی پیدا نشد.</p>}
+                </div>
+              </div>
+
+              <Field label="ارسال از سیم‌کارت" required>
+                <Select value={simId} onChange={(e) => setSimId(e.target.value)}>
+                  {sims.length === 0 && <option value="">سیم‌کارتی شناسایی نشده است</option>}
+                  {sims.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      سیم {s.slot} — {s.operator} • {s.lineType}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <MessageToolsPanel body={body} onInsert={insertText} />
+
+              <Field
+                label="متن پیام"
+                required
+                hint={`${digitsFa(estimate.chars)} نویسه • تخمین ${digitsFa(estimate.segments)} بخش پیامک (${
+                  estimate.encoding === 'unicode' ? 'یونیکد فارسی' : 'GSM-7'
+                })`}
+              >
+                <TextArea
+                  ref={bodyRef}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  rows={5}
+                  placeholder="متن پیام را بنویسید…"
+                />
+              </Field>
+
+              {(body.trim() || phone.trim()) && (
+                <div className="mb-4 rounded-[14px] border border-line bg-warm/50 p-3">
+                  <p className="mb-1.5 text-[13px] font-semibold text-ink">پیش‌نمایش پیش از ارسال</p>
+                  <dl className="space-y-1 text-[13px] leading-6">
+                    <PreviewRow label="گیرنده">{recipientLabel}</PreviewRow>
+                    <PreviewRow label="زمان ارسال">همین حالا (پس از تأیید شما)</PreviewRow>
+                    <PreviewRow label="تعداد بخش">{digitsFa(estimate.segments)} بخش</PreviewRow>
+                    <PreviewRow label="برآورد هزینه">
+                      {cost == null
+                        ? 'نامشخص'
+                        : settings.smsPackageActive
+                          ? 'بدون هزینه (بسته پیامکی فعال)'
+                          : `حدود ${cost.toLocaleString('fa-IR', { maximumFractionDigits: 1 })} تومان`}
+                    </PreviewRow>
+                  </dl>
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-[12px] bg-card p-2.5 text-[14px] leading-6 text-ink/90">
+                    {finalBody.trim() || 'متن پیام اینجا نمایش داده می‌شود.'}
+                  </p>
+                  {autoSignature && settings.signature?.trim() && (
+                    <p className="mt-1.5 text-[12px] text-muted">امضای خودکار به انتهای پیام اضافه شد.</p>
+                  )}
+                </div>
+              )}
+
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                {sim && (
+                  <Badge tone={sim.connection === 'active' ? 'success' : 'error'}>
+                    سیم {digitsFa(sim.slot)} {sim.connection === 'active' ? 'فعال' : 'غیرفعال'}
+                  </Badge>
+                )}
+                {planOf(settings, new Date()) === 'pro' && <Badge tone="gold">یارمک پرو</Badge>}
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={() => void submitNow()} loading={sending} icon={<Send size={16} />} className="flex-1 sm:flex-none">
+                  ارسال پیامک
+                </Button>
+                <Button variant="outline" onClick={() => navigate('/inbox')}>
+                  انصراف
+                </Button>
+              </div>
             </div>
-          </div>
-
-          <Field label="ارسال از سیم‌کارت" required>
-            <Select value={simId} onChange={(e) => setSimId(e.target.value)}>
-              {sims.map((s) => (
-                <option key={s.id} value={s.id}>
-                  سیم {s.slot} — {s.operator} • {s.lineType}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field
-            label="متن پیام"
-            required
-            hint={`${estimate.chars.toLocaleString('fa-IR')} نویسه • تخمین ${estimate.segments.toLocaleString('fa-IR')} بخش پیامک (${
-              estimate.encoding === 'unicode' ? 'یونیکد فارسی' : 'GSM-7'
-            })`}
-          >
-            <TextArea value={body} onChange={(e) => setBody(e.target.value)} rows={5} placeholder="متن پیام را بنویسید…" />
-          </Field>
-
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            {sim && <Badge tone={sim.connection === 'active' ? 'success' : 'error'}>سیم {sim.slot} {sim.connection === 'active' ? 'فعال' : 'غیرفعال'}</Badge>}
-            <Badge tone="gold">تخمین بخش‌ها، نه قطعیت</Badge>
-          </div>
-
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => void submit()} loading={sending} icon={<Send size={16} />} className="flex-1 sm:flex-none">
-              ارسال پیامک
-            </Button>
-            <Button variant="outline" onClick={() => navigate('/inbox')}>
-              انصراف
-            </Button>
-          </div>
-        </div>
+          </>
+        )}
       </Card>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarHeart, CalendarClock, Plus, Send, ShieldAlert, Ticket, Trash2 } from 'lucide-react';
+import { CalendarHeart, CalendarClock, Plus, Send, Ticket, Trash2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
@@ -9,6 +9,7 @@ import {
   Checkbox,
   Field,
   Input,
+  Modal,
   PageHeader,
   Select,
   SectionTitle,
@@ -16,7 +17,8 @@ import {
   TextArea,
   useToast,
 } from '../components/ui';
-import { digitsFa, formatJalali, isoNow, uid } from '../lib/format';
+import { digitsFa, formatJalali, isoNow, smsEstimate, uid } from '../lib/format';
+import { estimateSmsCost } from '../lib/tariffs';
 import { SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { findPolicy } from '../lib/campaign';
 import {
@@ -29,6 +31,8 @@ import {
   type PlannedSend,
 } from '../lib/occasions';
 import { JALALI_MONTHS, dateToJalaali, dayKey } from '../lib/jalali';
+import { canProcessPlusQueue, plusEntitlement } from '../lib/sendQueue';
+import { businessToolsEnabled } from '../lib/plan';
 import type { DueKind, Occasion, OccasionKind } from '../lib/types';
 
 const BIRTHDAY_TEMPLATE =
@@ -44,9 +48,26 @@ const STATUS_TONE = {
 } as const;
 
 export default function OccasionsPage() {
-  const { occasions, contacts, sends, campaigns, sims, saveOccasion, deleteOccasion, recordOccasionSends, sendMessage } = useApp();
+  const {
+    occasions,
+    contacts,
+    sends,
+    campaigns,
+    sims,
+    settings,
+    updateSettings,
+    saveOccasion,
+    deleteOccasion,
+    recordOccasionSends,
+    sendMessage,
+  } = useApp();
   const { notify } = useToast();
   const [sending, setSending] = useState(false);
+  const [autoConfirmOpen, setAutoConfirmOpen] = useState(false);
+  const canUsePlus = canProcessPlusQueue(settings, new Date());
+  const expired = plusEntitlement(settings) === 'expired';
+  const businessMode = businessToolsEnabled(settings);
+  const autoOn = Boolean(settings.autoOccasionEnabled) && canUsePlus;
 
   const today = dayKey(new Date());
   const currentJy = dateToJalaali(new Date()).jy;
@@ -181,17 +202,49 @@ export default function OccasionsPage() {
         subtitle="تبریک تولد و یادآوری سررسید با پیامک واقعی"
       />
 
+      <Card className="mt-4 p-4">
+        <Switch
+          checked={autoOn}
+          disabled={!canUsePlus}
+          onChange={(value) => {
+            if (!canUsePlus) {
+              notify(expired ? 'اشتراک پلاس منقضی شده است؛ تمدید کنید.' : 'ارسال خودکار مناسبت با یارمک پرو فعال می‌شود.', 'error');
+              return;
+            }
+            if (value) {
+              setAutoConfirmOpen(true);
+              return;
+            }
+            updateSettings({ autoOccasionEnabled: false });
+            notify('ارسال خودکار مناسبت‌ها خاموش شد؛ هیچ پیام خودکاری فرستاده نمی‌شود.', 'info');
+          }}
+          label="ارسال خودکار مناسبت‌ها"
+          description={
+            !canUsePlus
+              ? expired
+                ? 'اشتراک پلاس منقضی شده است؛ ارسال خودکار متوقف است و داده‌ها فقط‌خواندنی مانده‌اند.'
+                : 'این قابلیت با یارمک پرو فعال می‌شود. به‌صورت پیش‌فرض خاموش است.'
+              : 'به‌صورت پیش‌فرض خاموش است. وقتی روشن باشد، موارد آماده امروز به‌صورت خودکار و یک‌بار ارسال می‌شوند و پیام تکراری ساخته نمی‌شود. خاموش‌کردن، ارسال خودکار را متوقف می‌کند.'
+          }
+        />
+        {businessMode && (
+          <p className="mt-2 border-t border-line pt-2 text-[12px] leading-5 text-muted">
+            ارسال دستی امروز همیشه در دسترس است؛ ارسال خودکار فقط برای مواردی است که برای امروز آماده شده‌اند.
+          </p>
+        )}
+      </Card>
+
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Card className="p-4">
-          <p className="text-[12.5px] font-semibold">صف امروز</p>
-          <p className="mt-1 text-[11.5px] leading-6 text-muted">{plan.policyTitle}</p>
+          <p className="text-[14px] font-semibold">صف امروز</p>
+          <p className="mt-1 text-[14px] leading-6 text-muted">{plan.policyTitle}</p>
           <div className="mt-2 flex items-end gap-1.5">
             <span className="text-[22px] font-bold leading-7">{digitsFa(plan.usedToday)}</span>
-            <span className="pb-0.5 text-[12px] text-muted">
+            <span className="pb-0.5 text-[14px] text-muted">
               از {plan.cap === null ? '—' : plan.cap.toLocaleString('fa-IR')} پیامک امروز
             </span>
           </div>
-          <p className="mt-1 text-[11px] leading-5 text-muted">
+          <p className="mt-1 text-[13px] leading-5 text-muted">
             ارسال فقط {SEND_WINDOW_LABEL}. وقتی سقف پر شود، یادآوری سررسیدها پیش از تبریک تولدها ارسال می‌شوند.
           </p>
           <div className="mt-3">
@@ -204,8 +257,8 @@ export default function OccasionsPage() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-[12.5px] font-semibold">قواعد این بخش</p>
-          <ul className="mt-2 space-y-1.5 text-[11.5px] leading-6 text-muted">
+          <p className="text-[14px] font-semibold">قواعد این بخش</p>
+          <ul className="mt-2 space-y-1.5 text-[14px] leading-6 text-muted">
             <li>• تبریک تولد فقط در همان روز تا ساعت ۲۰:۰۰ ارسال می‌شود؛ دیرکرد پذیرفته نیست.</li>
             <li>• یادآوری سررسید تا {digitsFa(DUE_LATE_DAYS)} روز بعد هم ارسال می‌شود.</li>
             <li>• ۳۰ اسفند در سال غیرکبیسه وجود ندارد؛ آخرین روز سال انتخاب می‌شود.</li>
@@ -214,6 +267,73 @@ export default function OccasionsPage() {
           </ul>
         </Card>
       </div>
+
+      <Modal
+        open={autoConfirmOpen}
+        onClose={() => setAutoConfirmOpen(false)}
+        title="تأیید فعال‌سازی ارسال خودکار مناسبت‌ها"
+        footer={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setAutoConfirmOpen(false)}>
+              انصراف
+            </Button>
+            <Button
+              className="ms-auto"
+              disabled={!selectedSim}
+              onClick={() => {
+                updateSettings({ autoOccasionEnabled: true });
+                setAutoConfirmOpen(false);
+                notify('ارسال خودکار مناسبت‌ها روشن شد؛ فقط موارد آماده امروز یک‌بار ارسال می‌شوند.', 'success');
+              }}
+            >
+              فعال‌سازی ارسال خودکار
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Callout tone="info" title="پیش‌نمایش پیش از فعال‌سازی">
+            وقتی روشن باشد، موارد آماده امروز {SEND_WINDOW_LABEL} از سیم‌کارت انتخاب‌شده یک‌بار ارسال می‌شوند. ارسال تکراری ساخته
+            نمی‌شود و با خاموش‌کردن، ارسال خودکار متوقف می‌شود.
+          </Callout>
+          {!selectedSim ? (
+            <Callout tone="warning" title="سیم‌کارت شناسایی نشده است">
+              برای فعال‌سازی، اول در صفحه مدیریت سیم‌کارت دستگاه را به‌روز کنید.
+            </Callout>
+          ) : (
+            <>
+              <p className="text-[13px] leading-6 text-muted">
+                سیم‌کارت: سیم {digitsFa(selectedSim.slot)} — {selectedSim.operator} • {plan.rows.filter((r) => r.runDate === today && (r.status === 'ready' || r.status === 'late') && !r.autoDisabled).length.toLocaleString('fa-IR')} مورد آماده امروز
+              </p>
+              {(() => {
+                const pending = plan.rows.filter(
+                  (r) => r.runDate === today && (r.status === 'ready' || r.status === 'late') && !r.autoDisabled,
+                );
+                if (pending.length === 0) {
+                  return <p className="rounded-[12px] bg-warm px-3 py-2.5 text-[13px] text-muted">امروز مورد آماده‌ای برای ارسال خودکار نیست؛ با فعال‌سازی، موارد روزهای بعد یک‌بار ارسال می‌شوند.</p>;
+                }
+                return (
+                  <ul className="max-h-60 space-y-2 overflow-y-auto">
+                    {pending.map((row) => {
+                      const est = smsEstimate(row.messageText);
+                      const cost = estimateSmsCost(selectedSim, est.encoding, est.segments, Boolean(settings.smsPackageActive));
+                      return (
+                        <li key={`${row.key}|${row.runDate}`} className="rounded-[12px] border border-line bg-warm/50 p-2.5 text-[13px] leading-6">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-ink">{row.name} · {row.kind === 'due' ? row.title : 'تولد'}</span>
+                            <span className="text-muted">{digitsFa(est.segments)} بخش • {settings.smsPackageActive ? 'بدون هزینه' : cost == null ? 'هزینه نامشخص' : `حدود ${cost.toLocaleString('fa-IR', { maximumFractionDigits: 1 })} تومان`}</span>
+                          </div>
+                          <p className="mt-1 whitespace-pre-wrap break-words rounded-[10px] bg-card px-2 py-1.5 text-ink/85">{row.messageText}</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                );
+              })()}
+            </>
+          )}
+        </div>
+      </Modal>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.15fr]">
         <Card className="h-fit p-4">
@@ -225,8 +345,8 @@ export default function OccasionsPage() {
                 key={k}
                 type="button"
                 onClick={() => changeKind(k)}
-                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[11px] border text-[12.5px] font-medium transition
-                  ${kind === k ? 'border-forest bg-forest text-white' : 'border-[#E4E0D2] bg-card text-ink/75'}`}
+                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[13px] border text-[14px] font-medium transition
+                  ${kind === k ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75'}`}
               >
                 {k === 'birthday' ? <CalendarHeart size={15} /> : <CalendarClock size={15} />}
                 {KIND_LABELS[k]}
@@ -334,8 +454,8 @@ export default function OccasionsPage() {
           </Field>
 
           {kind === 'birthday' && (
-            <div className="mb-3 flex items-start gap-2 rounded-[12px] border border-gold/30 bg-gold/[0.07] px-3 py-2">
-              <Ticket size={15} className="mt-0.5 shrink-0 text-[#8A6B2C]" />
+            <div className="mb-3 flex items-start gap-2 rounded-[14px] border border-info/30 bg-info/[0.06] px-3 py-2">
+              <Ticket size={15} className="mt-0.5 shrink-0 text-info" />
               <div className="min-w-0 flex-1">
                 <Switch
                   checked={discountOn}
@@ -347,7 +467,7 @@ export default function OccasionsPage() {
             </div>
           )}
 
-          {error && <p className="mb-3 text-[12px] text-error">{error}</p>}
+          {error && <p className="mb-3 text-[14px] text-error">{error}</p>}
 
           <Button className="w-full" icon={<Plus size={16} />} onClick={submit}>
             افزودن به برنامه
@@ -358,7 +478,7 @@ export default function OccasionsPage() {
           <Card className="p-4">
             <SectionTitle title="مناسبت‌های ثبت‌شده" subtitle={`${digitsFa(occasions.length)} رویداد`} />
             {occasions.length === 0 ? (
-              <p className="py-4 text-center text-[12px] text-muted">هنوز مناسبت یا سررسیدی ثبت نشده است.</p>
+              <p className="py-4 text-center text-[14px] text-muted">هنوز مناسبت یا سررسیدی ثبت نشده است.</p>
             ) : (
               <ul className="divide-y divide-[#EFEBDE]">
                 {occasions.map((o) => (
@@ -367,19 +487,19 @@ export default function OccasionsPage() {
                       {o.kind === 'birthday' ? <CalendarHeart size={16} /> : <CalendarClock size={16} />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-medium">
+                      <p className="truncate text-[14px] font-medium">
                         {o.name}
                         <span className="mr-1.5 font-normal text-muted">
                           {o.kind === 'due' ? `— ${o.title}` : '— تولد'}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-[11px] leading-5 text-muted">
+                      <p className="mt-0.5 text-[13px] leading-5 text-muted">
                         {digitsFa(o.jalali.day)} {JALALI_MONTHS[o.jalali.month - 1]}
                         {o.jalali.year ? ` ${digitsFa(o.jalali.year)}` : ' (هر سال)'} ·{' '}
                         {o.offsets.map(offsetLabel).join('، ')}
                       </p>
                       {o.kind === 'birthday' && o.discount?.enabled && (
-                        <Badge tone="gold" className="mt-1">
+                        <Badge tone="info" className="mt-1">
                           کد تخفیف اختصاصی
                         </Badge>
                       )}
@@ -407,37 +527,40 @@ export default function OccasionsPage() {
               subtitle="یادآوری‌ها اولویت یک و تبریک‌ها اولویت دو دارند."
             />
             {grouped.length === 0 ? (
-              <p className="py-4 text-center text-[12px] text-muted">در این بازه ارسالی برنامه‌ریزی نشده است.</p>
+              <p className="py-4 text-center text-[14px] text-muted">در این بازه ارسالی برنامه‌ریزی نشده است.</p>
             ) : (
               <div className="space-y-4">
                 {grouped.map(([runDate, rows]) => (
                   <div key={runDate}>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <p className="text-[12px] font-semibold">
+                      <p className="text-[14px] font-semibold">
                         {runDate === today ? 'امروز' : formatJalali(`${runDate}T12:00:00`)}
                       </p>
-                      <span className="text-[10.5px] text-muted">{digitsFa(rows.length)} مورد</span>
+                      <span className="text-[13px] text-muted">{digitsFa(rows.length)} مورد</span>
                     </div>
                     <ul className="space-y-1.5">
                       {rows.map((r) => (
-                        <li key={`${r.key}|${r.runDate}`} className="rounded-[11px] border border-[#EDE9DC] p-2.5">
+                        <li key={`${r.key}|${r.runDate}`} className="rounded-[13px] border border-line-soft p-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="min-w-0 truncate text-[12px] font-medium">
+                            <p className="min-w-0 truncate text-[14px] font-medium">
                               {r.name} <span className="font-normal text-muted">· {r.kind === 'due' ? r.title : 'تولد'}</span>
                             </p>
                             <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-muted">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                             <span>{offsetLabel(r.offset)}</span>
                             <span>· رویداد: {formatJalali(`${r.eventDate}T12:00:00`)}</span>
                             {r.lateDays > 0 && <span>· دیرکرد {digitsFa(r.lateDays)} روز</span>}
-                            {r.discountCode && <span className="ltr font-medium text-[#8A6B2C]">{r.discountCode}</span>}
+                            {r.discountCode && <span className="ltr font-medium text-info">{r.discountCode}</span>}
                           </div>
-                          {r.reason && <p className="mt-1 text-[10.5px] leading-5 text-warning">{r.reason}</p>}
-                          {r.note && <p className="mt-1 text-[10.5px] leading-5 text-[#8A6B2C]">{r.note}</p>}
+                          {r.autoDisabled && (
+                            <p className="mt-1 text-[13px] leading-5 text-muted">ارسال خودکار برای این مخاطب خاموش است؛ ارسال دستی ممکن است.</p>
+                          )}
+                          {r.reason && <p className="mt-1 text-[13px] leading-5 text-warning">{r.reason}</p>}
+                          {r.note && <p className="mt-1 text-[13px] leading-5 text-info">{r.note}</p>}
                           <details className="mt-1">
-                            <summary className="cursor-pointer text-[10.5px] text-evergreen">متن پیام</summary>
-                            <p className="mt-1 rounded-[8px] bg-warm px-2 py-1.5 text-[11px] leading-6">{r.messageText}</p>
+                            <summary className="cursor-pointer text-[13px] text-evergreen">متن پیام</summary>
+                            <p className="mt-1 rounded-[8px] bg-warm px-2 py-1.5 text-[13px] leading-6">{r.messageText}</p>
                           </details>
                         </li>
                       ))}
@@ -453,7 +576,7 @@ export default function OccasionsPage() {
               <SectionTitle title="ثبت‌شده امروز" subtitle="فقط در حافظه این مرورگر." />
               <ul className="space-y-1.5">
                 {plan.sentToday.slice(0, 8).map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <li key={s.id} className="flex items-center justify-between gap-2 text-[14px]">
                     <span className="min-w-0 truncate">
                       {s.name} · {s.kind === 'due' ? 'یادآوری' : 'تبریک'}
                     </span>

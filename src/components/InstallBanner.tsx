@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Download, X } from 'lucide-react';
 
@@ -58,20 +58,20 @@ export function InstallBanner() {
       role="region"
       aria-label="نصب اپلیکیشن"
     >
-      <div className="flex items-start gap-3 rounded-[14px] border border-evergreen/20 bg-card px-4 py-3 shadow-card">
+      <div className="flex items-start gap-3 rounded-[15px] border border-evergreen/20 bg-card px-4 py-3 shadow-card">
         <Download size={18} className="mt-0.5 shrink-0 text-evergreen" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-ink">نصب اپلیکیشن مکدان روی گوشی</p>
+          <p className="text-[14px] font-semibold text-ink">نصب اپلیکیشن یارمک روی گوشی</p>
           {isIOS ? (
-            <p className="mt-1 text-[12px] leading-6 text-muted">
+            <p className="mt-1 text-[14px] leading-6 text-muted">
               در Safari دکمه Share را بزنید و سپس Add to Home Screen را انتخاب کنید.
             </p>
           ) : deferred ? (
-            <p className="mt-1 text-[12px] leading-6 text-muted">
-              برای دسترسی سریع‌تر، مکدان را روی صفحهٔ اصلی نصب کنید.
+            <p className="mt-1 text-[14px] leading-6 text-muted">
+              برای دسترسی سریع‌تر، یارمک را روی صفحهٔ اصلی نصب کنید.
             </p>
           ) : (
-            <p className="mt-1 text-[12px] leading-6 text-muted">
+            <p className="mt-1 text-[14px] leading-6 text-muted">
               اگر گزینهٔ نصب نمایش داده نشد، از منوی مرورگر Add to Home Screen را انتخاب کنید.
             </p>
           )}
@@ -79,7 +79,7 @@ export function InstallBanner() {
             <button
               type="button"
               onClick={install}
-              className="mt-2 inline-flex h-9 items-center justify-center rounded-[10px] bg-forest px-4 text-[12.5px] font-medium text-white"
+              className="mt-2 inline-flex h-9 items-center justify-center rounded-[12px] bg-forest px-4 text-[14px] font-medium text-white"
             >
               نصب
             </button>

@@ -3,7 +3,6 @@ import { Banknote, Calculator, Receipt } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
-  Button,
   Callout,
   Card,
   Field,
@@ -53,9 +52,9 @@ export default function CostsPage() {
         <Card className="p-4">
           <div className="flex items-center gap-2">
             <Banknote size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">بستهٔ پیامکی</p>
+            <p className="text-[14px] font-semibold">بستهٔ پیامکی</p>
           </div>
-          <p className="mt-1 text-[11px] leading-6 text-muted">
+          <p className="mt-1 text-[13px] leading-6 text-muted">
             اگر بستهٔ پیامکی فعال است، همهٔ هزینه‌ها صفر نمایش داده می‌شوند.
           </p>
           <div className="mt-3">
@@ -71,7 +70,7 @@ export default function CostsPage() {
         <Card className="p-4">
           <div className="flex items-center gap-2">
             <Calculator size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">محاسبهٔ هزینهٔ یک پیام</p>
+            <p className="text-[14px] font-semibold">محاسبهٔ هزینهٔ یک پیام</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Field label="اپراتور">
@@ -102,17 +101,17 @@ export default function CostsPage() {
             <MiniStat label="هزینه (تومان)" value={digitsFa(cost)} />
           </div>
           {packageActive && (
-            <p className="mt-2 text-[10.5px] text-success">بستهٔ پیامکی فعال است: هزینهٔ صفر.</p>
+            <p className="mt-2 text-[13px] text-success">بستهٔ پیامکی فعال است: هزینهٔ صفر.</p>
           )}
         </Card>
       </div>
 
       <Card className="mt-4 p-4">
-        <p className="mb-3 text-[13px] font-semibold">تعرفهٔ هر صفحه (تومان، بدون مالیات)</p>
+        <p className="mb-3 text-[14px] font-semibold">تعرفهٔ هر صفحه (تومان، بدون مالیات)</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[14px]">
             <thead>
-              <tr className="border-b border-[#EDE9DC] text-muted">
+              <tr className="border-b border-line-soft text-muted">
                 <th className="py-2 text-right font-medium">اپراتور</th>
                 <th className="py-2 text-right font-medium">نوع خط</th>
                 <th className="py-2 text-right font-medium">فارسی (هر صفحه)</th>
@@ -121,7 +120,7 @@ export default function CostsPage() {
             </thead>
             <tbody>
               {rows.map((t) => (
-                <tr key={`${t.operator}-${t.lineType}`} className="border-b border-[#F2EFE4] last:border-0">
+                <tr key={`${t.operator}-${t.lineType}`} className="border-b border-line-soft last:border-0">
                   <td className="py-2">{t.operator}</td>
                   <td className="py-2">{t.lineType}</td>
                   <td className="py-2 ltr">
@@ -136,7 +135,7 @@ export default function CostsPage() {
           </table>
         </div>
         {packageActive && (
-          <p className="mt-2 text-[10.5px] text-success">بستهٔ پیامکی فعال است: همهٔ تعرفه‌ها صفر.</p>
+          <p className="mt-2 text-[13px] text-success">بستهٔ پیامکی فعال است: همهٔ تعرفه‌ها صفر.</p>
         )}
       </Card>
     </div>
@@ -145,9 +144,9 @@ export default function CostsPage() {
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[11px] border border-[#EDE9DC] bg-warm/60 px-2.5 py-2 text-center">
-      <p className="ltr text-[15px] font-semibold text-forest">{value}</p>
-      <p className="mt-0.5 text-[10px] text-muted">{label}</p>
+    <div className="rounded-[13px] border border-line-soft bg-warm/60 px-2.5 py-2 text-center">
+      <p className="ltr text-[16px] font-semibold text-forest">{value}</p>
+      <p className="mt-0.5 text-[12px] text-muted">{label}</p>
     </div>
   );
 }

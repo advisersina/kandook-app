@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   ClipboardPaste,
-  Clock,
   Download,
   FileSpreadsheet,
   FlaskConical,
@@ -17,7 +16,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Trash2,
   Users,
   X,
@@ -106,8 +104,8 @@ export default function CampaignWizardPage() {
   if (id && !existing) {
     return (
       <Card className="p-6 text-center">
-        <p className="text-[14px] font-medium">کمپین پیدا نشد</p>
-        <Link to="/campaigns" className="mt-3 inline-block text-[12px] text-evergreen underline">بازگشت به فهرست کمپین‌ها</Link>
+        <p className="text-[15px] font-medium">کمپین پیدا نشد</p>
+        <Link to="/campaigns" className="mt-3 inline-block text-[14px] text-evergreen underline">بازگشت به فهرست کمپین‌ها</Link>
       </Card>
     );
   }
@@ -179,14 +177,14 @@ export default function CampaignWizardPage() {
   return (
     <div className="animate-fade pb-24 lg:pb-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <Link to="/campaigns" className="inline-flex h-11 items-center gap-1.5 rounded-[12px] pl-2 pr-3 text-[12.5px] text-ink/75 hover:bg-forest/5">
+        <Link to="/campaigns" className="inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
           <ArrowRight size={17} /> کمپین‌ها
         </Link>
         {existing && <CampaignStatusBadge status={existing.status} />}
       </div>
 
       <h1 className="text-[20px] font-bold">{existing ? 'ادامه ساخت کمپین' : 'کمپین جدید'}</h1>
-      <p className="mt-1 text-[12px] leading-6 text-muted">
+      <p className="mt-1 text-[14px] leading-6 text-muted">
         {draft.title || 'بدون عنوان'} • پیش‌نویس به‌صورت خودکار در حافظه محلی ذخیره می‌شود.
       </p>
 
@@ -201,10 +199,10 @@ export default function CampaignWizardPage() {
               <button
                 key={label}
                 onClick={() => go(n)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10.5px] transition
-                  ${active ? 'border-forest bg-forest text-white' : done ? 'border-success/30 bg-success/[0.07] text-success' : 'border-[#E4E0D2] bg-card text-muted'}`}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[13px] transition
+                  ${active ? 'border-forest bg-forest text-white' : done ? 'border-success/30 bg-success/[0.07] text-success' : 'border-line bg-card text-muted'}`}
               >
-                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] ${active ? 'bg-softgold text-night' : done ? 'bg-success text-white' : 'bg-[#EAE6D9]'}`}>
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[12px] ${active ? 'bg-white text-forest' : done ? 'bg-success text-white' : 'bg-line'}`}>
                   {done ? <Check size={9} strokeWidth={3} /> : digitsFa(n)}
                 </span>
                 {label}
@@ -214,15 +212,15 @@ export default function CampaignWizardPage() {
         </div>
       </div>
       <div className="mt-2.5">
-        <Progress value={(step / 8) * 100} tone="gold" />
+        <Progress value={(step / 8) * 100} />
       </div>
 
       <Card className="mt-4 p-4 sm:p-5">
         <div className="mb-4 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-forest text-[11px] font-semibold text-softgold">
+          <span className="grid h-7 w-7 place-items-center rounded-[12px] bg-forest text-[13px] font-semibold text-white/90">
             {digitsFa(step)}
           </span>
-          <h2 className="text-[14.5px] font-semibold">{CAMPAIGN_STEPS[step - 1]}</h2>
+          <h2 className="text-[15.5px] font-semibold">{CAMPAIGN_STEPS[step - 1]}</h2>
         </div>
 
         {step === 1 && (
@@ -252,7 +250,7 @@ export default function CampaignWizardPage() {
           />
         )}
         {step === 7 && (
-          <StepTest draft={draft} update={update} sims={sims} sim={sim} notify={notify} testConfirmed={draft.testConfirmed} />
+          <StepTest draft={draft} update={update} sim={sim} notify={notify} testConfirmed={draft.testConfirmed} />
         )}
         {step === 8 && (
           <StepFinal
@@ -277,12 +275,12 @@ export default function CampaignWizardPage() {
       )}
 
       {/* sticky action bar */}
-      <div className="sticky bottom-[70px] z-20 mt-4 rounded-[14px] border border-[#E4E0D2] bg-card p-2.5 shadow-[0_8px_20px_-12px_rgba(6,44,38,0.4)] lg:bottom-4">
+      <div className="sticky bottom-[70px] z-20 mt-4 rounded-[15px] border border-line bg-card p-2.5 shadow-[0_8px_20px_-12px_rgba(6,44,38,0.4)] lg:bottom-4">
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => go(step - 1)} disabled={step === 1} icon={<ArrowRight size={15} />}>
             قبلی
           </Button>
-          <span className="mr-auto text-[11px] text-muted">
+          <span className="mr-auto text-[13px] text-muted">
             مرحله {digitsFa(step)} از {digitsFa(8)}
           </span>
           {step < 8 ? (
@@ -290,7 +288,7 @@ export default function CampaignWizardPage() {
               مرحله بعد
             </Button>
           ) : (
-            <span className="text-[11px] text-muted">تأیید نهایی در پایین صفحه</span>
+            <span className="text-[13px] text-muted">تأیید نهایی در پایین صفحه</span>
           )}
         </div>
       </div>
@@ -325,7 +323,7 @@ function StepIdentity({ draft, update }: { draft: Campaign; update: (p: Partial<
 function StepSim({ sims, draft, update }: { sims: Sim[]; draft: Campaign; update: (p: Partial<Campaign>) => void }) {
   return (
     <div>
-      <p className="mb-3 text-[12px] leading-6 text-muted">
+      <p className="mb-3 text-[14px] leading-6 text-muted">
         سیم‌کارت ارسال‌کننده را صریح انتخاب کنید. اطلاعات زیر از سیم‌کارت‌های دستگاه خوانده می‌شود.
       </p>
       <div className="space-y-2.5">
@@ -335,21 +333,21 @@ function StepSim({ sims, draft, update }: { sims: Sim[]; draft: Campaign; update
             <button
               key={s.id}
               onClick={() => update({ simId: s.id })}
-              className={`w-full rounded-[14px] border p-3.5 text-right transition ${
-                active ? 'border-forest bg-forest/[0.04] ring-1 ring-forest/20' : 'border-[#E4E0D2] hover:border-evergreen/40'
+              className={`w-full rounded-[15px] border p-3.5 text-right transition ${
+                active ? 'border-forest bg-forest/[0.04] ring-1 ring-forest/20' : 'border-line hover:border-evergreen/40'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <span className={`grid h-10 w-10 place-items-center rounded-[11px] ${active ? 'bg-forest text-softgold' : 'bg-warm text-evergreen'}`}>
+                  <span className={`grid h-10 w-10 place-items-center rounded-[13px] ${active ? 'bg-forest text-white/90' : 'bg-warm text-evergreen'}`}>
                     <Smartphone size={18} strokeWidth={1.8} />
                   </span>
                   <div>
-                    <p className="text-[13.5px] font-semibold">
+                    <p className="text-[15px] font-semibold">
                       سیم {digitsFa(s.slot)} — {s.operator} {s.lineType}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-muted">{s.label} • اسلات {digitsFa(s.slot)}</p>
-                    <p className="mt-1 text-[10.5px] text-muted">{s.lastStatus}</p>
+                    <p className="mt-0.5 text-[13px] text-muted">{s.label} • اسلات {digitsFa(s.slot)}</p>
+                    <p className="mt-1 text-[13px] text-muted">{s.lastStatus}</p>
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
@@ -413,7 +411,7 @@ function StepMessage({
           <button
             key={t.token}
             onClick={() => insert(t.token)}
-            className="rounded-full border border-[#DDD8C9] bg-warm px-2.5 py-1 text-[10.5px] text-evergreen hover:border-evergreen/40"
+            className="rounded-full border border-line-strong bg-warm px-2.5 py-1 text-[13px] text-evergreen hover:border-evergreen/40"
           >
             {t.label}
           </button>
@@ -426,16 +424,16 @@ function StepMessage({
         <MiniStat label="باقی‌مانده" value={digitsFa(estimate.remaining)} />
       </div>
 
-      <div className="rounded-[13px] border border-[#EAE6D9] bg-[#FAF8F1] p-3">
-        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted">
+      <div className="rounded-[14px] border border-line bg-warm p-3">
+        <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-muted">
           <MessageSquare size={13} /> پیش‌نمایش نمونه
         </p>
-        <div className="rounded-[12px] bg-forest px-3 py-2.5 text-[12.5px] leading-7 text-white">
+        <div className="rounded-[14px] bg-forest px-3 py-2.5 text-[14px] leading-7 text-white">
           <p className="whitespace-pre-wrap break-words">
             {draft.messageText ? renderTemplate(draft.messageText, sampleVars) : 'متن پیام اینجا نمایش داده می‌شود.'}
           </p>
         </div>
-        <p className="mt-2 text-[10.5px] leading-5 text-muted">
+        <p className="mt-2 text-[13px] leading-5 text-muted">
           این پیش‌نمایش با داده نمونه ساخته شده است. تعداد بخش‌ها تخمینی است و اپراتور ممکن است محاسبه متفاوتی داشته باشد.
         </p>
       </div>
@@ -453,9 +451,9 @@ function StepMessage({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[11px] border border-[#EDE9DC] bg-warm/60 px-2.5 py-2 text-center">
-      <p className="ltr text-[15px] font-semibold text-forest">{value}</p>
-      <p className="mt-0.5 text-[10px] text-muted">{label}</p>
+    <div className="rounded-[13px] border border-line-soft bg-warm/60 px-2.5 py-2 text-center">
+      <p className="ltr text-[16px] font-semibold text-forest">{value}</p>
+      <p className="mt-0.5 text-[12px] text-muted">{label}</p>
     </div>
   );
 }
@@ -577,23 +575,23 @@ function StepSource({
 
   return (
     <div>
-      <p className="mb-3 text-[12px] leading-6 text-muted">
+      <p className="mb-3 text-[14px] leading-6 text-muted">
         می‌توانید چند منبع را با هم ترکیب کنید. شماره‌های تکراری در مرحله بازبینی حذف می‌شوند.
       </p>
 
       {/* contacts + groups */}
-      <div className="rounded-[14px] border border-[#E4E0D2] p-3.5">
+      <div className="rounded-[15px] border border-line p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Users size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">دفترچه مخاطبان مکدان</p>
+            <p className="text-[14px] font-semibold">دفترچه مخاطبان یارمک</p>
           </div>
           <Badge tone="neutral">{digitsFa(aud.contactIds.length + aud.groupIds.length)} انتخاب</Badge>
         </div>
 
         <button
           onClick={() => setGroupPickerOpen((v) => !v)}
-          className="mt-2.5 flex w-full items-center justify-between rounded-[10px] border border-[#EDE9DC] bg-warm/60 px-3 py-2 text-[11.5px]"
+          className="mt-2.5 flex w-full items-center justify-between rounded-[12px] border border-line-soft bg-warm/60 px-3 py-2 text-[14px]"
         >
           <span>انتخاب گروه مخاطب</span>
           <span className="text-muted">
@@ -606,19 +604,19 @@ function StepSource({
               <button
                 key={g.id}
                 onClick={() => toggleGroup(g.id)}
-                className={`flex items-center justify-between rounded-[9px] border px-2.5 py-1.5 text-[11px] ${
-                  aud.groupIds.includes(g.id) ? 'border-forest bg-forest/[0.05] text-forest' : 'border-[#E4E0D2] text-ink/70'
+                className={`flex items-center justify-between rounded-[12px] border px-2.5 py-1.5 text-[13px] ${
+                  aud.groupIds.includes(g.id) ? 'border-forest bg-forest/[0.05] text-forest' : 'border-line text-ink/70'
                 }`}
               >
                 <span className="truncate">{g.name}</span>
-                <span className="ltr text-[10px] text-muted">{digitsFa(contacts.filter((c) => c.groupId === g.id || c.groupIds?.includes(g.id)).length)}</span>
+                <span className="ltr text-[12px] text-muted">{digitsFa(contacts.filter((c) => c.groupId === g.id || c.groupIds?.includes(g.id)).length)}</span>
               </button>
             ))}
           </div>
         )}
 
         <div className="mt-2.5">
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="جستجوی مخاطب…" className="!h-10 !text-[12px]" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="جستجوی مخاطب…" className="!h-10 !text-[14px]" />
         </div>
         <div className="mt-2 max-h-48 space-y-0.5 overflow-y-auto">
           {filtered.slice(0, 40).map((c) => {
@@ -630,34 +628,34 @@ function StepSource({
                 onClick={() => toggleContact(c.id)}
                 className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-right hover:bg-warm"
               >
-                <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border ${checked ? 'border-forest bg-forest text-white' : 'border-[#C9C4B4]'}`}>
+                <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border ${checked ? 'border-forest bg-forest text-white' : 'border-line-strong'}`}>
                   {checked && <Check size={10} strokeWidth={3} />}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[12px]">
+                <span className="min-w-0 flex-1 truncate text-[14px]">
                   {c.firstName} {c.lastName}
                 </span>
-                {blocked && <span className="shrink-0 text-[9.5px] text-warning">{c.unsubscribed ? 'لغو عضویت' : 'بدون رضایت'}</span>}
-                <span className="ltr shrink-0 text-[10px] text-muted">{formatPhone(c.phone)}</span>
+                {blocked && <span className="shrink-0 text-[12px] text-warning">{c.unsubscribed ? 'لغو عضویت' : 'بدون رضایت'}</span>}
+                <span className="ltr shrink-0 text-[12px] text-muted">{formatPhone(c.phone)}</span>
               </button>
             );
           })}
-          {filtered.length === 0 && <p className="py-2 text-center text-[11px] text-muted">مخاطبی پیدا نشد.</p>}
+          {filtered.length === 0 && <p className="py-2 text-center text-[13px] text-muted">مخاطبی پیدا نشد.</p>}
         </div>
       </div>
 
       {/* manual */}
-      <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
+      <div className="mt-2.5 rounded-[15px] border border-line p-3.5">
         <div className="flex items-center gap-2">
           <Plus size={16} className="text-evergreen" />
-          <p className="text-[13px] font-semibold">ورود دستی شماره</p>
+          <p className="text-[14px] font-semibold">ورود دستی شماره</p>
         </div>
-        <p className="mt-1 text-[10.5px] leading-5 text-muted">هر شماره در یک خط یا با کاما. شماره‌های نامعتبر در بازبینی مشخص می‌شوند.</p>
+        <p className="mt-1 text-[13px] leading-5 text-muted">هر شماره در یک خط یا با کاما. شماره‌های نامعتبر در بازبینی مشخص می‌شوند.</p>
         <TextArea
           value={manualText}
           onChange={(e) => setManualText(e.target.value)}
           rows={2}
           placeholder={'09120000130\n09120000131'}
-          className="ltr mt-2 text-left text-[12px]"
+          className="ltr mt-2 text-left text-[14px]"
         />
         <Button size="sm" variant="outline" className="mt-2" onClick={addManual} disabled={!manualText.trim()}>
           افزودن به فهرست
@@ -665,7 +663,7 @@ function StepSource({
         {aud.manualNumbers.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {aud.manualNumbers.map((n) => (
-              <span key={n} className="inline-flex items-center gap-1 rounded-full bg-warm px-2 py-0.5 text-[10.5px]">
+              <span key={n} className="inline-flex items-center gap-1 rounded-full bg-warm px-2 py-0.5 text-[13px]">
                 <span className="ltr">{n}</span>
                 <button
                   onClick={() => update({ audience: { ...aud, manualNumbers: aud.manualNumbers.filter((x) => x !== n) } })}
@@ -680,17 +678,17 @@ function StepSource({
       </div>
 
       {/* file */}
-      <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
+      <div className="mt-2.5 rounded-[15px] border border-line p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileSpreadsheet size={16} className="text-evergreen" />
-            <p className="text-[13px] font-semibold">فایل Excel، CSV یا TXT</p>
+            <p className="text-[14px] font-semibold">فایل Excel، CSV یا TXT</p>
           </div>
           <Badge tone={aud.fileNumbers.length > 0 ? 'success' : 'neutral'}>{digitsFa(aud.fileNumbers.length)} ردیف</Badge>
         </div>
         <button
           onClick={() => fileRef.current?.click()}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-[#D9D4C4] bg-warm/40 py-3 text-[11.5px] text-evergreen hover:border-evergreen/40"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-line-strong bg-warm/40 py-3 text-[14px] text-evergreen hover:border-evergreen/40"
         >
           <Plus size={14} /> انتخاب فایل
         </button>
@@ -705,30 +703,30 @@ function StepSource({
             e.target.value = '';
           }}
         />
-        {fileError && <p className="mt-1.5 text-[11px] text-error">{fileError}</p>}
+        {fileError && <p className="mt-1.5 text-[13px] text-error">{fileError}</p>}
         {aud.fileNumbers.length > 0 && (
           <button
             onClick={() => update({ audience: { ...aud, fileNumbers: [] } })}
-            className="mt-2 flex items-center gap-1 text-[10.5px] text-error"
+            className="mt-2 flex items-center gap-1 text-[13px] text-error"
           >
             <Trash2 size={12} /> پاک کردن فهرست فایل
           </button>
         )}
-        <p className="mt-2 text-[10px] leading-5 text-muted">فایل در مرورگر خوانده می‌شود و به هیچ سروری ارسال نمی‌شود. شماره ردیف اصلی هر ردیف حفظ می‌شود.</p>
+        <p className="mt-2 text-[12px] leading-5 text-muted">فایل در مرورگر خوانده می‌شود و به هیچ سروری ارسال نمی‌شود. شماره ردیف اصلی هر ردیف حفظ می‌شود.</p>
       </div>
 
       {/* plain text paste */}
-      <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
+      <div className="mt-2.5 rounded-[15px] border border-line p-3.5">
         <div className="flex items-center gap-2">
           <ClipboardPaste size={16} className="text-evergreen" />
-          <p className="text-[13px] font-semibold">چسباندن فهرست از Notepad</p>
+          <p className="text-[14px] font-semibold">چسباندن فهرست از Notepad</p>
         </div>
         <TextArea
           value={pastedText}
           onChange={(e) => setPastedText(e.target.value)}
           rows={3}
           placeholder={'09120000130\n09120000131, نام مخاطب'}
-          className="ltr mt-2 text-left text-[12px]"
+          className="ltr mt-2 text-left text-[14px]"
         />
         <Button size="sm" variant="outline" className="mt-2" onClick={addPasted} disabled={!pastedText.trim()}>
           افزودن متن به فهرست
@@ -737,9 +735,9 @@ function StepSource({
 
       {/* original row range */}
       {aud.fileNumbers.length > 0 && (
-        <div className="mt-2.5 rounded-[14px] border border-[#E4E0D2] p-3.5">
-          <p className="text-[13px] font-semibold">انتخاب بازه ردیف اصلی (اختیاری)</p>
-          <p className="mt-1 text-[10.5px] leading-5 text-muted">
+        <div className="mt-2.5 rounded-[15px] border border-line p-3.5">
+          <p className="text-[14px] font-semibold">انتخاب بازه ردیف اصلی (اختیاری)</p>
+          <p className="mt-1 text-[13px] leading-5 text-muted">
             شماره ردیف فایل اصلی را وارد کنید. ردیف‌ها بعد از فیلتر دوباره شماره‌گذاری نمی‌شوند. مثال: از ۱۰۵۰ تا ۱۵۰۰ → ۴۵۱ ردیف.
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -764,7 +762,7 @@ function StepSource({
               />
             </Field>
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
             <span>
               {digitsFa(analysis.entries.filter((e) => e.source === 'file').length)} ردیف در بازه انتخاب شده
               {analysis.rangeExcluded > 0 ? ` • ${digitsFa(analysis.rangeExcluded)} ردیف بیرون بازه` : ''}
@@ -815,7 +813,7 @@ function StepAudience({
         <MiniStat label="بیرون از بازه" value={digitsFa(analysis.rangeExcluded)} />
       </div>
 
-      <div className="mt-3 space-y-2 rounded-[13px] border border-[#EAE6D9] bg-warm/40 p-3">
+      <div className="mt-3 space-y-2 rounded-[14px] border border-line bg-warm/40 p-3">
         <Switch
           checked={aud.excludeUnsubscribed}
           onChange={(v) => update({ audience: { ...aud, excludeUnsubscribed: v } })}
@@ -828,7 +826,7 @@ function StepAudience({
           label="فقط مخاطبان با رضایت معتبر"
           description="بدون رضایت ثبت‌شده، ارسال تبلیغاتی مجاز نیست. توصیه می‌شود این گزینه فعال بماند."
         />
-        <div className="flex items-start gap-2 border-t border-[#EAE6D9] pt-2 text-[11px] leading-6 text-muted">
+        <div className="flex items-start gap-2 border-t border-line pt-2 text-[13px] leading-6 text-muted">
           <Info size={14} className="mt-1 shrink-0" />
           شماره‌های تکراری همیشه یک‌بار ارسال می‌شوند. {analysis.duplicates.length > 0 && `${digitsFa(analysis.duplicates.length)} شماره تکراری حذف شد.`}
         </div>
@@ -844,7 +842,7 @@ function StepAudience({
             {analysis.consentReview > 0 && <span className="block">{digitsFa(analysis.consentReview)} شماره خارج از دفترچه برای بررسی رضایت تبلیغاتی نیاز دارد</span>}
             <button
               type="button"
-              className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-evergreen underline"
+              className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-evergreen underline"
               onClick={() => {
                 const excluded = analysis.entries.filter((e) => e.reason);
                 const csv = toCsv(
@@ -862,21 +860,21 @@ function StepAudience({
 
       <button
         onClick={() => setShowEntries((v) => !v)}
-        className="mt-3 flex w-full items-center justify-between rounded-[11px] border border-[#E4E0D2] px-3 py-2 text-[12px]"
+        className="mt-3 flex w-full items-center justify-between rounded-[13px] border border-line px-3 py-2 text-[14px]"
       >
         <span>پیش‌نمایش فهرست انتخاب‌شده</span>
         <span className="text-muted">{showEntries ? 'بستن' : 'نمایش'}</span>
       </button>
       {showEntries && (
-        <div className="mt-2 max-h-52 overflow-y-auto rounded-[11px] border border-[#EDE9DC]">
+        <div className="mt-2 max-h-52 overflow-y-auto rounded-[13px] border border-line-soft">
           {analysis.entries.length === 0 ? (
-            <p className="p-3 text-center text-[11px] text-muted">فهرست خالی است.</p>
+            <p className="p-3 text-center text-[13px] text-muted">فهرست خالی است.</p>
           ) : (
             analysis.entries.map((e, i) => (
-              <div key={`${e.phone}-${i}`} className="flex items-center justify-between gap-2 border-b border-[#F2EFE4] px-3 py-1.5 last:border-0">
-                <span className="min-w-0 truncate text-[11.5px]">{e.name || 'بدون نام'}</span>
-                <span className="ltr text-[10px] text-muted">{e.phone}</span>
-                {e.reason && <span className="shrink-0 text-[9.5px] text-warning">{e.reason}</span>}
+              <div key={`${e.phone}-${i}`} className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5 last:border-0">
+                <span className="min-w-0 truncate text-[14px]">{e.name || 'بدون نام'}</span>
+                <span className="ltr text-[12px] text-muted">{e.phone}</span>
+                {e.reason && <span className="shrink-0 text-[12px] text-warning">{e.reason}</span>}
               </div>
             ))
           )}
@@ -884,7 +882,7 @@ function StepAudience({
       )}
 
       <div className="mt-5 border-t border-[#EFEBDE] pt-4">
-        <p className="mb-2.5 text-[13px] font-semibold">زمان‌بندی درخواستی</p>
+        <p className="mb-2.5 text-[14px] font-semibold">زمان‌بندی درخواستی</p>
         <div className="grid gap-x-3 sm:grid-cols-2">
           <Field label="تاریخ شروع">
             <Input
@@ -960,8 +958,8 @@ function StepAudience({
               <button
                 key={m}
                 onClick={() => update({ schedule: { ...draft.schedule, intervalMin: m } })}
-                className={`h-9 rounded-full border px-3 text-[11.5px] ${
-                  draft.schedule.intervalMin === m ? 'border-forest bg-forest text-white' : 'border-[#DDD8C9] bg-card text-ink/75'
+                className={`h-9 rounded-full border px-3 text-[14px] ${
+                  draft.schedule.intervalMin === m ? 'border-forest bg-forest text-white' : 'border-line-strong bg-card text-ink/75'
                 }`}
               >
                 هر {digitsFa(m)} دقیقه
@@ -976,12 +974,12 @@ function StepAudience({
                 className="ltr !h-9 w-20 text-center"
                 aria-label="فاصله دلخواه"
               />
-              <span className="text-[11px] text-muted">دقیقه (دلخواه)</span>
+              <span className="text-[13px] text-muted">دقیقه (دلخواه)</span>
             </div>
           </div>
         </Field>
 
-        <div className="flex items-center justify-between rounded-[11px] bg-warm px-3 py-2 text-[11px]">
+        <div className="flex items-center justify-between rounded-[13px] bg-warm px-3 py-2 text-[13px]">
           <span className="text-muted">منطقه زمانی</span>
           <span className="ltr font-medium">{draft.timezone}</span>
         </div>
@@ -1015,17 +1013,17 @@ function StepAudit({
 
   return (
     <div>
-      <p className="mb-3 text-[12px] leading-6 text-muted">
+      <p className="mb-3 text-[14px] leading-6 text-muted">
         این گزارش پیش از اجرا ساخته می‌شود. هر عدد باید قابل ردیابی باشد؛ هیچ محدودیت اپراتوری حدس زده نمی‌شود.
       </p>
 
-      <div className={`mb-3 rounded-[13px] border p-3.5 ${gate.allowed ? 'border-success/25 bg-success/[0.05]' : 'border-warning/30 bg-warning/[0.07]'}`}>
+      <div className={`mb-3 rounded-[14px] border p-3.5 ${gate.allowed ? 'border-success/25 bg-success/[0.05]' : 'border-warning/30 bg-warning/[0.07]'}`}>
         <div className="flex items-start gap-2">
           {gate.allowed ? <ShieldCheck size={18} className="mt-0.5 shrink-0 text-success" /> : <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warning" />}
           <div className="min-w-0">
-            <p className="text-[12.5px] font-semibold">{gate.title}</p>
-            <p className="mt-1 text-[11px] leading-6 text-ink/75">{gate.detail}</p>
-            <p className="mt-1 text-[10.5px] leading-5 text-muted">
+            <p className="text-[14px] font-semibold">{gate.title}</p>
+            <p className="mt-1 text-[13px] leading-6 text-ink/75">{gate.detail}</p>
+            <p className="mt-1 text-[13px] leading-5 text-muted">
               این قاعده برای کاربر قابل ویرایش نیست. سهم روزانه بخش‌های پیامک در صفحه سیم‌کارت قابل پیکربندی است و سقف تأییدشده اپراتور نیست.
             </p>
           </div>
@@ -1044,7 +1042,7 @@ function StepAudit({
       </RowGroup>
 
       <RowGroup title="پیام">
-        <Row label="متن" value={<span className="block max-w-[240px] whitespace-pre-wrap text-right text-[11px] leading-6">{draft.messageText || '—'}</span>} />
+        <Row label="متن" value={<span className="block max-w-[240px] whitespace-pre-wrap text-right text-[13px] leading-6">{draft.messageText || '—'}</span>} />
         <Row label="تعداد نویسه" value={digitsFa(estimate.chars)} />
         <Row label="بخش پیامک (تخمین)" value={digitsFa(estimate.segments)} />
       </RowGroup>
@@ -1084,7 +1082,7 @@ function StepAudit({
 
       {!gate.allowed && (
         <Callout tone="error" icon={<AlertTriangle size={16} />} title="تأیید کمپین مسدود است">
-          تا زمانی که محدودیت رسمی اپراتور با منبع و تاریخ ثبت نشود، مکدان اجازه اجرا نمی‌دهد. این محدودیت عمدی است و
+          تا زمانی که محدودیت رسمی اپراتور با منبع و تاریخ ثبت نشود، یارمک اجازه اجرا نمی‌دهد. این محدودیت عمدی است و
           نباید دور زده شود.
         </Callout>
       )}
@@ -1094,9 +1092,9 @@ function StepAudit({
 
 function RowGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mt-3 rounded-[13px] border border-[#EAE6D9] p-3">
-      <p className="mb-1.5 text-[11px] font-semibold text-evergreen">{title}</p>
-      <div className="divide-y divide-[#F2EFE4]">{children}</div>
+    <div className="mt-3 rounded-[14px] border border-line p-3">
+      <p className="mb-1.5 text-[13px] font-semibold text-evergreen">{title}</p>
+      <div className="divide-y divide-line-soft">{children}</div>
     </div>
   );
 }
@@ -1104,8 +1102,8 @@ function RowGroup({ title, children }: { title: string; children: React.ReactNod
 function Row({ label, value, tone }: { label: string; value: React.ReactNode; tone?: 'success' }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5">
-      <span className="shrink-0 text-[11px] text-muted">{label}</span>
-      <span className={`text-left text-[11.5px] font-medium ${tone === 'success' ? 'text-success' : ''}`}>{value}</span>
+      <span className="shrink-0 text-[13px] text-muted">{label}</span>
+      <span className={`text-left text-[14px] font-medium ${tone === 'success' ? 'text-success' : ''}`}>{value}</span>
     </div>
   );
 }
@@ -1115,13 +1113,11 @@ function Row({ label, value, tone }: { label: string; value: React.ReactNode; to
 function StepTest({
   draft,
   update,
-  sims,
   sim,
   notify,
 }: {
   draft: Campaign;
   update: (p: Partial<Campaign>) => void;
-  sims: Sim[];
   sim: Sim | null;
   notify: (m: string, k?: 'success' | 'error' | 'info') => void;
   testConfirmed: boolean;
@@ -1143,7 +1139,7 @@ function StepTest({
     }
     setStage('queued');
     setSending(true);
-    const result = await sendMessage({ simId: sim.id, phone: normalized, body: renderTemplate(draft.messageText || 'متن کمپین خالی است.', { firstName: 'تست', lastName: 'مکدان', city: 'تهران', business: 'کسب‌وکار نمونه' }) });
+    const result = await sendMessage({ simId: sim.id, phone: normalized, body: renderTemplate(draft.messageText || 'متن کمپین خالی است.', { firstName: 'تست', lastName: 'یارمک', city: 'تهران', business: 'کسب‌وکار نمونه' }) });
     setSending(false);
     if (result.ok) {
       setStage('submitted');
@@ -1165,17 +1161,17 @@ function StepTest({
         <Field label="شماره تست (گیرنده)">
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" className="ltr text-left" inputMode="tel" />
         </Field>
-        <p className="mt-1 text-[10.5px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           ارسال از: {sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator}` : 'انتخاب نشده'}
         </p>
       </div>
 
-      <div className="mt-3 rounded-[12px] border border-[#EAE6D9] bg-[#FAF8F1] p-3">
-        <div className="rounded-[11px] bg-forest px-3 py-2.5 text-[12px] leading-7 text-white">
+      <div className="mt-3 rounded-[14px] border border-line bg-warm p-3">
+        <div className="rounded-[13px] bg-forest px-3 py-2.5 text-[14px] leading-7 text-white">
           <p className="whitespace-pre-wrap break-words">
             {renderTemplate(draft.messageText || 'متن کمپین خالی است.', {
               firstName: 'تست',
-              lastName: 'مکدان',
+              lastName: 'یارمک',
               city: 'تهران',
               business: 'کسب‌وکار نمونه',
             })}
@@ -1188,13 +1184,13 @@ function StepTest({
           ارسال تست
         </Button>
         {stage !== 'idle' && (
-          <span className={`rounded-full px-2 py-0.5 text-[9.5px] ${stage === 'submitted' ? 'bg-success/15 text-success' : stage === 'failed' ? 'bg-error/15 text-error' : 'bg-warm text-muted'}`}>
+          <span className={`rounded-full px-2 py-0.5 text-[12px] ${stage === 'submitted' ? 'bg-success/15 text-success' : stage === 'failed' ? 'bg-error/15 text-error' : 'bg-warm text-muted'}`}>
             {stage === 'queued' ? 'در صف' : stage === 'submitted' ? 'برای ارسال ثبت شد' : 'ناموفق'}
           </span>
         )}
       </div>
 
-      <div className="mt-4 flex items-start gap-2 rounded-[11px] border border-[#EAE6D9] bg-warm/50 p-3">
+      <div className="mt-4 flex items-start gap-2 rounded-[13px] border border-line bg-warm/50 p-3">
         <Checkbox
           checked={draft.testConfirmed}
           onChange={(v) => update({ testConfirmed: v })}
@@ -1233,9 +1229,9 @@ function StepFinal({
 
   return (
     <div>
-      <div className="rounded-[14px] border border-forest/20 bg-forest/[0.04] p-3.5">
-        <p className="text-[13px] font-semibold">{draft.title || 'بدون عنوان'}</p>
-        <div className="mt-2 space-y-1.5 text-[11.5px] text-ink/80">
+      <div className="rounded-[15px] border border-forest/20 bg-forest/[0.04] p-3.5">
+        <p className="text-[14px] font-semibold">{draft.title || 'بدون عنوان'}</p>
+        <div className="mt-2 space-y-1.5 text-[14px] text-ink/80">
           <p>سیم‌کارت: {sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator} ${sim.lineType}` : 'انتخاب نشده'}</p>
           <p>مخاطبان واجد شرایط: {digitsFa(analysis.eligible.length)} نفر</p>
           <p>بخش پیامک: {digitsFa(estimate.segments)} بخش • فاصله: هر {digitsFa(draft.schedule.intervalMin)} دقیقه</p>
@@ -1264,7 +1260,7 @@ function StepFinal({
         </Callout>
       </div>
 
-      <div className="mt-3 rounded-[12px] border border-[#EAE6D9] p-3">
+      <div className="mt-3 rounded-[14px] border border-line p-3">
         <Checkbox
           checked={checked || confirmed}
           onChange={setChecked}
@@ -1281,7 +1277,7 @@ function StepFinal({
         {alreadyApproved ? 'ثبت دوباره تأیید' : 'تأیید نهایی و ثبت در صف ارسال'}
       </Button>
       {(!gate.allowed || !draft.testConfirmed) && (
-        <p className="mt-2 text-center text-[10.5px] leading-5 text-muted">
+        <p className="mt-2 text-center text-[13px] leading-5 text-muted">
           دکمه تأیید تا رفع موارد مسدودکننده فعال نمی‌شود.
         </p>
       )}

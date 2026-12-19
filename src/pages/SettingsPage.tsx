@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ChevronDown,
   ChevronLeft,
-  DatabaseBackup,
   Download,
+  Info,
   Lock,
-  RotateCcw,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -15,28 +15,224 @@ import { useApp } from '../store/AppStore';
 import {
   Badge,
   Button,
-  Callout,
   Card,
   ConfirmDialog,
   Field,
   Input,
+  Modal,
   PageHeader,
+  SegmentedTabs,
   Select,
   useToast,
 } from '../components/ui';
 import { digitsFa, downloadFile, isoNow } from '../lib/format';
 import { encryptBackup, decryptBackup } from '../lib/encryptedBackup';
 import { UpdateModal } from '../components/UpdateModal';
+import { SmsPermissionGuide } from '../components/SmsPermissionGuide';
+import { hashPin, isValidPin, makeSalt, normalizePin, verifyPin } from '../lib/appLock';
+import { BUSINESS_TRIAL_LIMITS, PLAN_LABELS, planOf } from '../lib/plan';
+import { plusEntitlement } from '../lib/sendQueue';
 import { checkForUpdate, DEFAULT_UPDATE_URL } from '../services/updateService';
 import type { RemoteVersion } from '../services/updateService';
 
-export default function SettingsPage() {
-  const { settings, sims, updateSettings, selectSim, exportBackup, importBackup, resetAll, deleteAllData, contacts, campaigns } = useApp();
+type SettingsTab = 'display' | 'messages' | 'security' | 'backup' | 'about';
+
+function PinField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  className = '',
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  className?: string;
+}) {
+  return (
+    <Field label={label} className={className}>
+      <Input
+        type="password"
+        inputMode="numeric"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(normalizePin(e.target.value))}
+        className="ltr"
+        placeholder={placeholder}
+        maxLength={6}
+      />
+    </Field>
+  );
+}
+
+function AppLockCard() {
+  const { settings, updateSettings } = useApp();
   const { notify } = useToast();
+  const enabled = Boolean(settings.appLockEnabled && settings.appLockPinHash && settings.appLockSalt);
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const clear = () => {
+    setCurrentPin('');
+    setNewPin('');
+    setConfirmPin('');
+  };
+
+  const verifyCurrent = () =>
+    verifyPin(normalizePin(currentPin), settings.appLockSalt ?? '', settings.appLockPinHash ?? '');
+
+  const rejectWrongCurrent = () => notify('رمز فعلی اشتباه است.', 'error');
+
+  const savePin = async () => {
+    const next = normalizePin(newPin);
+    if (!isValidPin(next)) {
+      notify('رمز باید ۴ تا ۶ رقم باشد.', 'error');
+      return;
+    }
+    if (next !== normalizePin(confirmPin)) {
+      notify('تکرار رمز با رمز جدید یکی نیست.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (enabled && !(await verifyCurrent())) {
+        rejectWrongCurrent();
+        return;
+      }
+      const salt = makeSalt();
+      updateSettings({ appLockEnabled: true, appLockSalt: salt, appLockPinHash: await hashPin(next, salt) });
+      notify(enabled ? 'رمز قفل تغییر کرد.' : 'قفل برنامه فعال شد.', 'success');
+      clear();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disableLock = async () => {
+    setBusy(true);
+    try {
+      if (!(await verifyCurrent())) {
+        rejectWrongCurrent();
+        return;
+      }
+      updateSettings({ appLockEnabled: false, appLockPinHash: null, appLockSalt: null });
+      notify('قفل برنامه غیرفعال شد.', 'success');
+      clear();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+            <Lock size={20} />
+          </span>
+          <div>
+            <h2 className="text-[16px] font-semibold">قفل برنامه</h2>
+            <p className="text-[14px] text-muted">{enabled ? 'فعال است' : 'غیرفعال است'}</p>
+          </div>
+        </div>
+        {enabled && <Badge tone="success">فعال</Badge>}
+      </div>
+      <p className="mt-3 text-[14px] leading-7 text-muted">
+        با فعال شدن قفل، هنگام باز کردن برنامه رمز ۴ تا ۶ رقمی پرسیده می‌شود. رمز فقط روی همین دستگاه ذخیره می‌شود و قابل بازیابی نیست.
+      </p>
+
+      {enabled && (
+        <PinField
+          label="رمز فعلی"
+          value={currentPin}
+          onChange={setCurrentPin}
+          placeholder="رمز فعلی"
+          className="mt-4 mb-0"
+        />
+      )}
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:gap-3">
+        <PinField
+          label={enabled ? 'رمز جدید' : 'رمز برنامه'}
+          value={newPin}
+          onChange={setNewPin}
+          placeholder="۴ تا ۶ رقم"
+          className="mb-0"
+        />
+        <PinField
+          label="تکرار رمز"
+          value={confirmPin}
+          onChange={setConfirmPin}
+          placeholder="تکرار رمز"
+          className="mb-0"
+        />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button loading={busy} onClick={() => void savePin()}>{enabled ? 'تغییر رمز' : 'فعال‌سازی قفل'}</Button>
+        {enabled && (
+          <Button variant="outline" disabled={busy} onClick={() => void disableLock()}>
+            غیرفعال کردن قفل
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+const INTERNAL_MODE_TAPS = 5;
+
+interface RestoreCandidate {
+  json: string;
+  source: string;
+  summary: string;
+  sims: number;
+}
+
+function summarizeBackup(json: string): Omit<RestoreCandidate, 'json' | 'source'> {
+  const parsed = JSON.parse(json) as {
+    app?: string;
+    exportedAt?: string;
+    data?: Record<string, unknown>;
+  };
+  if ((parsed.app !== 'KANDOOK' && parsed.app !== 'MAKDAN' && parsed.app !== 'YARMAK') || !parsed.data) {
+    throw new Error('ساختار فایل پشتیبان معتبر نیست.');
+  }
+  const data = parsed.data as {
+    contacts?: unknown;
+    conversations?: unknown;
+    campaigns?: unknown;
+    sims?: unknown;
+  };
+  const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
+  const exported = parsed.exportedAt ? new Date(parsed.exportedAt) : null;
+  const when = exported && !Number.isNaN(exported.getTime()) ? ` • ساخته‌شده در ${exported.toLocaleString('fa-IR')}` : '';
+  const parts = [
+    `${count(data.contacts).toLocaleString('fa-IR')} مخاطب`,
+    `${count(data.conversations).toLocaleString('fa-IR')} گفتگو`,
+    `${count(data.campaigns).toLocaleString('fa-IR')} کمپین`,
+  ];
+  return { summary: `${parts.join(' • ')}${when}`, sims: count(data.sims) };
+}
+
+export default function SettingsPage() {
+  const { settings, sims, updateSettings, selectSim, exportBackup, importBackup, deleteAllData, contacts, campaigns } = useApp();
+  const { notify } = useToast();
+  const appMode = settings.appMode ?? 'makdan';
+  const now = new Date();
+  const plan = planOf(settings, now);
+  const expiredPro = plan === 'free' && plusEntitlement(settings, now) === 'expired';
+  const fontSize = settings.fontSize ?? 'normal';
+  const [tab, setTab] = useState<SettingsTab>('display');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [backupMode, setBackupMode] = useState<'plain' | 'encrypted'>('plain');
+  const [techOpen, setTechOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const encFileRef = useRef<HTMLInputElement>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<RestoreCandidate | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [busy, setBusy] = useState(false);
   const [encExportPass, setEncExportPass] = useState('');
   const [encImportPass, setEncImportPass] = useState('');
@@ -44,6 +240,9 @@ export default function SettingsPage() {
   const [updateInfo, setUpdateInfo] = useState<RemoteVersion | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [internalTaps, setInternalTaps] = useState(0);
+  const showInternalMode = internalTaps >= INTERNAL_MODE_TAPS;
+  const revealInternalMode = () => setInternalTaps((count) => Math.min(count + 1, INTERNAL_MODE_TAPS));
 
   const doCheckUpdate = async () => {
     setCheckingUpdate(true);
@@ -66,7 +265,7 @@ export default function SettingsPage() {
 
   const doExport = () => {
     const json = exportBackup();
-    downloadFile(`makdan-backup-${new Date().toISOString().slice(0, 10)}.json`, json);
+    downloadFile(`yarmak-backup-${new Date().toISOString().slice(0, 10)}.json`, json);
     updateSettings({ lastBackupAt: isoNow() });
     notify('نسخه پشتیبان روی دستگاه ذخیره شد.');
   };
@@ -74,10 +273,11 @@ export default function SettingsPage() {
   const doImport = async (file: File) => {
     setBusy(true);
     try {
-      await importBackup(await file.text());
-      notify('داده محلی از فایل پشتیبان بازیابی شد.');
+      const text = await file.text();
+      const info = summarizeBackup(text);
+      setPendingRestore({ json: text, source: file.name, ...info });
     } catch (e) {
-      notify(e instanceof Error ? e.message : 'بازیابی ناموفق بود.', 'error');
+      notify(e instanceof Error ? e.message : 'خواندن فایل پشتیبان ناموفق بود.', 'error');
     } finally {
       setBusy(false);
     }
@@ -92,7 +292,7 @@ export default function SettingsPage() {
     try {
       const plain = exportBackup();
       const blob = await encryptBackup(plain, encExportPass);
-      downloadFile(`makdan-backup-enc-${new Date().toISOString().slice(0, 10)}.knd`, blob, 'text/plain');
+      downloadFile(`yarmak-backup-enc-${new Date().toISOString().slice(0, 10)}.knd`, blob, 'text/plain');
       updateSettings({ lastBackupAt: isoNow() });
       notify('پشتیبان رمزگذاری‌شده روی دستگاه ذخیره شد.');
     } catch (e) {
@@ -110,216 +310,379 @@ export default function SettingsPage() {
     setEncBusy(true);
     try {
       const plain = await decryptBackup(await file.text(), encImportPass);
-      await importBackup(plain);
-      notify('داده محلی از پشتیبان رمزگذاری‌شده بازیابی شد.');
+      const info = summarizeBackup(plain);
+      setPendingRestore({ json: plain, source: file.name, ...info });
     } catch (e) {
-      notify(e instanceof Error ? e.message : 'بازیابی ناموفق بود.', 'error');
+      notify(e instanceof Error ? e.message : 'خواندن پشتیبان رمزگذاری‌شده ناموفق بود.', 'error');
     } finally {
       setEncBusy(false);
     }
   };
 
+  const confirmRestore = async () => {
+    if (!pendingRestore || restoring) return;
+    setRestoring(true);
+    try {
+      await importBackup(pendingRestore.json);
+      const simsNote = pendingRestore.sims > 0 ? ' سیم‌کارت‌ها باید دوباره از گوشی شناسایی شوند.' : '';
+      notify(`داده محلی از فایل پشتیبان بازیابی شد.${simsNote}`, 'success');
+      setPendingRestore(null);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'بازیابی ناموفق بود.', 'error');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const planHint =
+    plan === 'business'
+      ? 'ابزارهای کمپین و گزارش‌های کاری در یارمک بیزینس فعال است.'
+      : plan === 'pro'
+        ? 'پیگیری شخصی و گزارش ساده در یارمک پرو فعال است.'
+        : expiredPro
+          ? 'اشتراک پرو تمام شده است. داده‌ها مانده‌اند و بعد از تمدید ادامه پیدا می‌کنند.'
+          : 'پیام‌های شخصی رایگان است. پیگیری شخصی و گزارش ساده با یارمک پرو باز می‌شود.';
+
   return (
     <div className="animate-fade">
-      <PageHeader title="تنظیمات" subtitle="حریم خصوصی، داده محلی و ترجیحات" />
+      <PageHeader
+        title="تنظیمات"
+        subtitle="نمایش، پیام‌ها، امنیت و پشتیبان‌گیری"
+        actions={<Badge tone={plan === 'pro' ? 'gold' : expiredPro ? 'warning' : 'neutral'}>{PLAN_LABELS[plan]}</Badge>}
+      />
 
-      <div className="space-y-3">
-        <Card className="p-4">
-          <p className="mb-3 text-[13px] font-semibold">هویت محلی</p>
-          <Field label="نام نمایشی مالک" hint="فقط برای سلام و نمایش در خانه. هیچ‌جا ارسال نمی‌شود.">
-            <Input value={settings.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} placeholder="نام شما" />
-          </Field>
-          <Field label="امضای پیش‌فرض پیام" hint="در نسخه کامل، به انتهای متن کمپین اضافه می‌شود.">
-            <Input value={settings.signature} onChange={(e) => updateSettings({ signature: e.target.value })} />
-          </Field>
-          <Field label="منطقه زمانی">
-            <Select value={settings.timezone} onChange={(e) => updateSettings({ timezone: e.target.value })} className="ltr">
-              <option value="Asia/Tehran">Asia/Tehran</option>
-            </Select>
-          </Field>
-          <Field label="سیم‌کارت پیش‌فرض">
-            <Select
-              value={settings.defaultSimId ?? ''}
-              onChange={(e) => e.target.value && selectSim(e.target.value)}
-            >
-              {sims.map((s) => (
-                <option key={s.id} value={s.id}>
-                  سیم {s.slot} — {s.operator} ({s.lineType})
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </Card>
+      <SmsPermissionGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
 
-        <Card className="divide-y divide-[#F0EDE1] overflow-hidden">
-          {[
-            { to: '/privacy', label: 'مرکز حریم خصوصی', desc: 'چه چیزی ذخیره می‌شود و چه چیزی نمی‌شود', icon: Lock },
-            { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌های دستگاه، سهم روزانه و خط پیش‌فرض', icon: Smartphone },
-            { to: '/compliance', label: 'قواعد اپراتور', desc: 'سقف روزانه و بازه ارسال (فقط مشاهده)', icon: ShieldCheck },
-          ].map(({ to, label, desc, icon: Icon }) => (
-            <Link key={to} to={to} className="flex items-center gap-3 px-4 py-3 hover:bg-warm/60">
-              <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-forest/[0.06] text-evergreen">
-                <Icon size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium">{label}</span>
-                <span className="block text-[10.5px] text-muted">{desc}</span>
-              </span>
-              <ChevronLeft size={16} className="text-muted" />
-            </Link>
-          ))}
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] font-semibold">پشتیبان‌گیری و بازیابی</p>
-            <Badge tone="neutral">
-              {contacts.length.toLocaleString('fa-IR')} مخاطب • {campaigns.length.toLocaleString('fa-IR')} کمپین
-            </Badge>
-          </div>
-          <p className="mt-1 text-[11px] leading-6 text-muted">
-            فایل پشتیبان شامل مخاطبان، گفتگوها و کمپین‌ها است و فقط روی دستگاه شما ساخته می‌شود. قواعد اپراتور از فایل به‌روزرسانی مالک اعمال می‌شود (بدون سرور).
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" icon={<Download size={14} />} onClick={doExport}>
-              دریافت پشتیبان JSON
-            </Button>
-            <Button size="sm" variant="outline" icon={<Upload size={14} />} loading={busy} onClick={() => fileRef.current?.click()}>
-              بازیابی از فایل
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void doImport(f);
-                e.target.value = '';
-              }}
-            />
-          </div>
-          <p className="mt-2 text-[10.5px] text-muted">
-            آخرین پشتیبان‌گیری: {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleString('fa-IR') : 'انجام نشده'}
-          </p>
-          <p className="mt-1 text-[10px] leading-5 text-muted">
-            توجه: فایل پشتیبان رمزگذاری نشده است. آن را در جای امن نگه دارید.
-          </p>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] font-semibold">پشتیبان رمزگذاری‌شده (برای همگام‌سازی دو گوشی)</p>
-            <Badge tone="neutral">AES-GCM</Badge>
-          </div>
-          <p className="mt-1 text-[11px] leading-6 text-muted">
-            فایل پشتیبان با رمز عبور شما رمزگذاری می‌شود. برای بازیابی روی گوشی دیگر، همین فایل و رمز عبور را استفاده کنید.
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <Field label="رمز عبور (خروجی)">
-              <Input type="password" value={encExportPass} onChange={(e) => setEncExportPass(e.target.value)} placeholder="رمز عبور" />
-            </Field>
-            <div className="flex items-end">
-              <Button size="sm" variant="outline" icon={<Download size={14} />} loading={encBusy} onClick={() => void doEncryptedExport()} className="w-full">
-                دریافت پشتیبان رمزگذاری‌شده
-              </Button>
-            </div>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <Field label="رمز عبور (ورودی)">
-              <Input type="password" value={encImportPass} onChange={(e) => setEncImportPass(e.target.value)} placeholder="رمز عبور" />
-            </Field>
-            <div className="flex items-end">
-              <Button size="sm" variant="outline" icon={<Upload size={14} />} loading={encBusy} onClick={() => encFileRef.current?.click()} className="w-full">
-                بازیابی از پشتیبان رمزگذاری‌شده
-              </Button>
-              <input
-                ref={encFileRef}
-                type="file"
-                accept=".knd,.txt,.json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void doEncryptedImport(f);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-[13px] font-semibold">داده و بازنشانی</p>
-          <div className="mt-3 space-y-2">
-            <div className="flex items-center justify-between gap-3 rounded-[11px] border border-[#EDE9DC] p-3">
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium">پاکسازی و شروع تازه</p>
-                <p className="text-[10.5px] leading-5 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها حذف می‌شوند و برنامه خالی می‌شود.</p>
-              </div>
-              <Button size="sm" variant="outline" icon={<RotateCcw size={13} />} onClick={() => setConfirmReset(true)}>
-                بازنشانی
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-[11px] border border-error/25 bg-error/[0.03] p-3">
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium text-error">حذف همه داده‌های محلی</p>
-                <p className="text-[10.5px] leading-5 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها برای همیشه حذف می‌شوند.</p>
-              </div>
-              <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => setConfirmDelete(true)}>
-                حذف
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-[13px] font-semibold">درباره این نسخه</p>
-          <div className="mt-2 space-y-1.5 text-[11px] leading-6 text-muted">
-            <p>MAKDAN • نسخه ۲.۰.۰-beta.1 • Android {typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) ? '(اندروید)' : '(مرورگر)'}</p>
-            <p>ذخیره‌سازی: IndexedDB محلی با نسخه‌بندی و مهاجرت غیرمخرب (نسخه ۳)</p>
-            <p>پل بومی ارسال: SmsManager و SubscriptionManager در برنامه اندروید</p>
-            <p>بدون سرور، بدون حساب کاربری، بدون تحلیلگر و بدون ارسال داده به بیرون</p>
-            <p>پایگاه داده فعلی IndexedDB است. مهاجرت کامل به SQLite در نقشه راه نسخه بعد قرار دارد.</p>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <Badge tone="success">ارسال واقعی فعال</Badge>
-            <Badge tone="neutral">سیم‌کارت دستگاه</Badge>
-          </div>
-        </Card>
-
-        <Callout tone="warning" title="محدودیت نسخه وب">
-          پیش‌نمایش وب برای بارگذاری اولیه به شبکه نیاز دارد و ارسال پیامک در آن انجام نمی‌شود. در برنامه اندروید، خواندن صندوق پیامک به مجوز READ_SMS و سیاست‌های گوگل‌پلی وابسته است و برنامه هنوز نقش پیش‌فرض پیامک را درخواست نمی‌کند.
-        </Callout>
-
-        <div className="pt-1 text-center">
-          <p className="text-[10.5px] text-muted">MAKDAN — در پیامک، همه‌چیزدان</p>
-        </div>
-
-      <Card className="p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-semibold">به‌روزرسانی اپلیکیشن</p>
-            <p className="text-[11px] leading-5 text-muted">بررسی نسخه جدید و دانلود مستقیم فایل APK</p>
-          </div>
-          <Button size="sm" variant="outline" icon={<Download size={14} />} loading={checkingUpdate} onClick={() => void doCheckUpdate()}>
-            بررسی به‌روزرسانی
-          </Button>
-        </div>
-      </Card>
+      <div className="mb-5">
+        <SegmentedTabs
+          tabs={[
+            { key: 'display', label: 'نمایش' },
+            { key: 'messages', label: 'پیام‌ها' },
+            { key: 'security', label: 'امنیت' },
+            { key: 'backup', label: 'پشتیبان' },
+            { key: 'about', label: 'درباره' },
+          ]}
+          value={tab}
+          onChange={(next) => setTab(next as SettingsTab)}
+        />
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        onClose={() => setConfirmReset(false)}
-        onConfirm={async () => {
-          await resetAll();
-          notify('برنامه پاکسازی شد.');
-        }}
-        title="پاکسازی و شروع تازه"
-        description="همه مخاطبان، گفتگوها و کمپین‌ها حذف می‌شوند. این عمل قابل بازگشت نیست."
-        confirmLabel="پاکسازی کن"
-        tone="primary"
-      />
+      {tab === 'display' && (
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <h2 className="text-[18px] font-bold">اندازه متن</h2>
+            <p className="mt-1 text-[14px] leading-7 text-muted">اندازه‌ای را انتخاب کنید که برای شما راحت‌تر است.</p>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {([
+                { value: 'normal', label: 'عادی', hint: '۱۶' },
+                { value: 'large', label: 'بزرگ', hint: '۱۸' },
+                { value: 'xlarge', label: 'خیلی بزرگ', hint: '۲۱' },
+              ] as const).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={fontSize === option.value}
+                  onClick={() => updateSettings({ fontSize: option.value })}
+                  className={`min-h-[64px] rounded-[12px] border px-2 py-2 text-center transition ${
+                    fontSize === option.value
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-line-strong bg-card text-ink hover:border-evergreen'
+                  }`}
+                >
+                  <span className="block text-[15px] font-semibold leading-6">{option.label}</span>
+                  <span className={`block text-[13px] leading-5 ${fontSize === option.value ? 'text-white/75' : 'text-muted'}`}>
+                    {option.hint} پیکسل
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 rounded-[12px] border border-line bg-warm p-4">
+              <p className="text-[14px] text-muted">نمونه متن</p>
+              <p className="mt-1 text-[16px] leading-8 text-ink">سلام! این پیام با اندازه انتخاب‌شده نمایش داده می‌شود.</p>
+            </div>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[18px] font-bold">نسخه یارمک</h2>
+                <p className="mt-1 text-[14px] leading-7 text-muted">{planHint}</p>
+              </div>
+              <Badge tone={plan === 'pro' ? 'gold' : expiredPro ? 'warning' : 'neutral'}>
+                {PLAN_LABELS[plan]}
+              </Badge>
+            </div>
+            {plan === 'business' && (
+              <p className="mt-2 text-[14px] leading-7 text-muted">
+                آزمایش بیزینس: {digitsFa(BUSINESS_TRIAL_LIMITS.days)} روز، حداکثر {digitsFa(BUSINESS_TRIAL_LIMITS.maxRecipients)} گیرنده و {digitsFa(BUSINESS_TRIAL_LIMITS.maxSims)} سیم‌کارت.
+              </p>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'messages' && (
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <h2 className="mb-4 text-[18px] font-bold">پیام و امضا</h2>
+            <Field label="نام نمایشی شما" hint="فقط برای سلام و نمایش در خانه. هیچ‌جا ارسال نمی‌شود.">
+              <Input value={settings.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} placeholder="نام شما" />
+            </Field>
+            <Field label="امضای پیش‌فرض پیام" hint="اگر امضای خودکار روشن باشد، به انتهای متن پیام اضافه می‌شود.">
+              <Input value={settings.signature} onChange={(e) => updateSettings({ signature: e.target.value })} placeholder="مثلاً نام کسب‌وکار شما" />
+            </Field>
+            <Field label="سیم‌کارت پیش‌فرض">
+              <Select
+                value={settings.defaultSimId ?? ''}
+                onChange={(e) => e.target.value && selectSim(e.target.value)}
+              >
+                {sims.length === 0 && <option value="">سیم‌کارتی شناسایی نشده است</option>}
+                {sims.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    سیم {s.slot} — {s.operator} ({s.lineType})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="منطقه زمانی" className="mb-0">
+              <Select value={settings.timezone} onChange={(e) => updateSettings({ timezone: e.target.value })} className="ltr">
+                <option value="Asia/Tehran">Asia/Tehran</option>
+              </Select>
+            </Field>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold">راهنمای اجازه پیامک</h2>
+                <p className="mt-1 text-[14px] leading-7 text-muted">مراحل ساده برای فعال کردن اجازه پیامک و تلفن</p>
+              </div>
+              <Button variant="outline" onClick={() => setGuideOpen(true)}>
+                مشاهده راهنما
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'security' && (
+        <div className="space-y-4">
+          <AppLockCard />
+          <Card className="divide-y divide-line-soft overflow-hidden">
+            {[
+              { to: '/privacy', label: 'حریم خصوصی و داده', desc: 'چه چیزی ذخیره می‌شود و چه چیزی نمی‌شود', icon: ShieldCheck },
+              { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌ها، سهم روزانه و خط پیش‌فرض', icon: Smartphone },
+              { to: '/compliance', label: 'قواعد اپراتور', desc: 'سقف روزانه و بازه ارسال (فقط مشاهده)', icon: Info },
+            ].map(({ to, label, desc, icon: Icon }) => (
+              <Link key={to} to={to} className="flex min-h-[64px] items-center gap-3 px-4 py-3 hover:bg-warm/60">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+                  <Icon size={19} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium">{label}</span>
+                  <span className="block text-[13px] leading-6 text-muted">{desc}</span>
+                </span>
+                <ChevronLeft size={18} className="shrink-0 text-muted" />
+              </Link>
+            ))}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'backup' && (
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-[18px] font-bold">پشتیبان‌گیری و بازیابی</h2>
+                <p className="mt-1 text-[14px] leading-7 text-muted">یک نسخه امن از داده‌های این دستگاه بگیرید.</p>
+              </div>
+              <Badge tone="neutral">
+                {contacts.length.toLocaleString('fa-IR')} مخاطب • {campaigns.length.toLocaleString('fa-IR')} کمپین
+              </Badge>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={backupMode === 'plain'}
+                onClick={() => setBackupMode('plain')}
+                className={`min-h-[48px] rounded-[12px] border px-3 py-2 text-[14px] font-medium transition ${
+                  backupMode === 'plain' ? 'border-forest bg-forest text-white' : 'border-line-strong bg-card text-ink'
+                }`}
+              >
+                پشتیبان ساده
+              </button>
+              <button
+                type="button"
+                aria-pressed={backupMode === 'encrypted'}
+                onClick={() => setBackupMode('encrypted')}
+                className={`min-h-[48px] rounded-[12px] border px-3 py-2 text-[14px] font-medium transition ${
+                  backupMode === 'encrypted' ? 'border-forest bg-forest text-white' : 'border-line-strong bg-card text-ink'
+                }`}
+              >
+                پشتیبان با رمز
+              </button>
+            </div>
+
+            {backupMode === 'plain' ? (
+              <div className="mt-4">
+                <p className="text-[14px] leading-7 text-muted">
+                  فایل ساده برای نگه‌داری روی همین دستگاه یا انتقال به گوشی دیگر است. این فایل رمز ندارد؛ آن را در جای امن نگه دارید.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button icon={<Download size={18} />} onClick={doExport}>
+                    دریافت فایل پشتیبان
+                  </Button>
+                  <Button variant="outline" icon={<Upload size={18} />} loading={busy} onClick={() => fileRef.current?.click()}>
+                    بازیابی از فایل
+                  </Button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void doImport(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+                <p className="mt-3 text-[14px] leading-7 text-muted">
+                  آخرین پشتیبان‌گیری: {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleString('fa-IR') : 'انجام نشده'}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <p className="text-[14px] leading-7 text-muted">
+                  فایل با رمز عبور شما قفل می‌شود. برای باز کردن آن روی گوشی دیگر، همین فایل و همان رمز لازم است.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <Field label="رمز عبور برای ساختن فایل" className="mb-0">
+                    <Input type="password" value={encExportPass} onChange={(e) => setEncExportPass(e.target.value)} placeholder="رمز عبور دلخواه" />
+                  </Field>
+                  <div className="flex items-end">
+                    <Button icon={<Download size={18} />} loading={encBusy} onClick={() => void doEncryptedExport()} className="w-full">
+                      دریافت پشتیبان رمزی
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <Field label="رمز عبور فایل برای بازیابی" className="mb-0">
+                    <Input type="password" value={encImportPass} onChange={(e) => setEncImportPass(e.target.value)} placeholder="رمز عبور فایل" />
+                  </Field>
+                  <div className="flex items-end">
+                    <Button variant="outline" icon={<Upload size={18} />} loading={encBusy} onClick={() => encFileRef.current?.click()} className="w-full">
+                      بازیابی از پشتیبان رمزی
+                    </Button>
+                    <input
+                      ref={encFileRef}
+                      type="file"
+                      accept=".knd,.txt,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void doEncryptedImport(f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                </div>
+                <p className="mt-3 text-[14px] leading-7 text-muted">
+                  آخرین پشتیبان‌گیری: {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleString('fa-IR') : 'انجام نشده'}
+                </p>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'about' && (
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <h2 className="text-[18px] font-bold">داده‌ها و بازنشانی</h2>
+            <p className="mt-1 text-[14px] leading-7 text-muted">این کارها همه چیز را روی همین دستگاه پاک می‌کنند. اول پشتیبان بگیرید.</p>
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-error/25 bg-error/[0.03] p-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-medium text-error">پاک‌کردن همه داده‌ها</p>
+                  <p className="text-[13px] leading-6 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها برای همیشه پاک می‌شوند.</p>
+                </div>
+                <Button variant="danger" icon={<Trash2 size={16} />} onClick={() => setConfirmDelete(true)}>
+                  پاک‌کردن همه
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-semibold">به‌روزرسانی برنامه</h2>
+                <p className="mt-1 text-[14px] leading-7 text-muted">بررسی نسخه جدید و دریافت فایل نصب</p>
+              </div>
+              <Button variant="outline" icon={<Download size={18} />} loading={checkingUpdate} onClick={() => void doCheckUpdate()}>
+                بررسی نسخه جدید
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <button type="button" onClick={revealInternalMode} className="w-full text-right">
+              <h2 className="text-[16px] font-semibold">یارمک · نسخه ۲.۰.۰-beta.1</h2>
+              <p className="mt-1 text-[14px] leading-7 text-muted">ساخته‌شده برای پیامک‌های شخصی و کاری، روی همین دستگاه.</p>
+            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Badge tone="success">ارسال واقعی در اندروید</Badge>
+              <Badge tone="neutral">داده فقط روی این دستگاه</Badge>
+            </div>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setTechOpen((v) => !v)}
+              aria-expanded={techOpen}
+              className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-right sm:px-5"
+            >
+              <span className="text-[16px] font-semibold">جزئیات فنی</span>
+              <ChevronDown size={20} className={`shrink-0 text-muted transition ${techOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {techOpen && (
+              <div className="space-y-2 border-t border-line-soft px-4 py-4 text-[14px] leading-7 text-muted sm:px-5">
+                <p>ذخیره‌سازی داده‌ها: پایگاه داده محلی IndexedDB نسخه ۶ با مهاجرت غیرمخرب. مهاجرت به SQLite در نقشه راه است.</p>
+                <p>ارسال در اندروید با SmsManager و SubscriptionManager دستگاه انجام می‌شود. مرورگر وب پیامک نمی‌فرستد و برای بارگذاری اولیه به شبکه نیاز دارد.</p>
+                <p>خواندن صندوق پیامک در اندروید به مجوز READ_SMS و سیاست‌های گوگل‌پلی وابسته است. برنامه هنوز نقش پیش‌فرض پیامک را درخواست نمی‌کند.</p>
+                <p>پشتیبان رمزی با AES-GCM و PBKDF2 محافظت می‌شود و بدون سرور، حساب کاربری یا ابزار تحلیلگر کار می‌کند.</p>
+                <p>یارمک داده‌ای به سرور خود نمی‌فرستد. تنها درخواست شبکه، بررسی اختیاری نسخه جدید است.</p>
+              </div>
+            )}
+          </Card>
+
+          {showInternalMode && (
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-1 text-[16px] font-semibold">حالت نمایش داخلی</h2>
+              <p className="text-[14px] leading-7 text-muted">این کلید فقط برای آزمون داخلی است.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button
+                  variant={appMode === 'makdan' ? 'primary' : 'outline'}
+                  onClick={() => updateSettings({ appMode: 'makdan' })}
+                >
+                  یارمک بیزینس
+                </Button>
+                <Button
+                  variant={appMode === 'yarmak' ? 'primary' : 'outline'}
+                  onClick={() => updateSettings({ appMode: 'yarmak' })}
+                >
+                  یارمک رایگان / پرو
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
@@ -327,10 +690,49 @@ export default function SettingsPage() {
           await deleteAllData();
           notify('همه داده‌های محلی حذف شد.', 'info');
         }}
-        title="حذف همه داده‌ها"
-        description="مخاطبان، شماره‌ها، گفتگوها، کمپین‌ها و قواعد ثبت‌شده از این مرورگر حذف می‌شوند. پیش از ادامه، در صورت نیاز پشتیبان بگیرید."
-        confirmLabel="همه را حذف کن"
+        title="پاک‌کردن همه داده‌ها"
+        description="مخاطبان، شماره‌ها، گفتگوها، کمپین‌ها و قواعد ثبت‌شده از این دستگاه حذف می‌شوند. پیش از ادامه، پشتیبان بگیرید."
+        confirmLabel="همه را پاک کن"
       />
+      <Modal
+        open={pendingRestore !== null}
+        onClose={() => {
+          if (!restoring) setPendingRestore(null);
+        }}
+        title="تأیید بازیابی پشتیبان"
+        footer={
+          pendingRestore ? (
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={restoring} onClick={() => setPendingRestore(null)}>
+                انصراف
+              </Button>
+              <Button variant="danger" className="flex-1" loading={restoring} onClick={() => void confirmRestore()}>
+                جایگزینی و بازیابی
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {pendingRestore && (
+          <div className="space-y-3 text-[14px] leading-7">
+            <div className="rounded-[14px] border border-line bg-warm/60 p-3">
+              <p className="font-medium text-ink">{pendingRestore.source}</p>
+              <p className="mt-1 text-[13px] leading-6 text-muted">{pendingRestore.summary}</p>
+            </div>
+            <p className="rounded-[14px] border border-error/25 bg-error/[0.04] p-3 text-error">
+              با تأیید، همه داده‌های فعلی این دستگاه (مخاطبان، گفتگوها، کمپین‌ها و تنظیمات) با محتوای این فایل جایگزین می‌شود. این کار قابل بازگشت نیست.
+            </p>
+            {pendingRestore.sims > 0 && (
+              <p className="text-[13px] leading-6 text-muted">
+                شناسه سیم‌کارت‌های داخل فایل مربوط به گوشی قبلی است. بعد از بازیابی، از صفحه مدیریت سیم‌کارت دکمه «به‌روزرسانی از گوشی» را بزنید.
+              </p>
+            )}
+            <p className="text-[13px] leading-6 text-muted">
+              اگر از داده‌های فعلی نسخه پشتیبان نگرفته‌اید، ابتدا انصراف دهید و پشتیبان بگیرید.
+            </p>
+          </div>
+        )}
+      </Modal>
       <UpdateModal open={updateOpen} info={updateInfo} onClose={() => setUpdateOpen(false)} />
     </div>
   );

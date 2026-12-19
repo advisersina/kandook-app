@@ -204,26 +204,26 @@ export default function ImportContactsPage() {
     navigate('/contacts');
   };
 
-  const sampleCsv = () => downloadFile('kandook-import-sample.csv', sampleContactsCsv(), 'text/csv');
+  const sampleCsv = () => downloadFile('yarmak-import-sample.csv', sampleContactsCsv(), 'text/csv');
 
   return (
     <div className="animate-fade">
-      <Link to="/contacts" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[12px] pl-2 pr-3 text-[12.5px] text-ink/75 hover:bg-forest/5">
+      <Link to="/contacts" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
       <h1 className="text-[20px] font-bold">ورود مخاطب از فایل</h1>
-      <p className="mt-1 text-[12.5px] leading-6 text-muted">
+      <p className="mt-1 text-[14px] leading-6 text-muted">
         فایل CSV یا Excel را انتخاب کنید. خواندن، اعتبارسنجی و ذخیره‌سازی فقط در همین مرورگر انجام می‌شود و فایل به هیچ سروری
         فرستاده نمی‌شود.
       </p>
 
-      <div className="mt-4 flex items-center gap-1.5 text-[11px]">
+      <div className="mt-4 flex items-center gap-1.5 text-[13px]">
         {(['upload', 'map', 'preview'] as Stage[]).map((s, i) => (
           <div key={s} className="flex flex-1 items-center gap-1.5">
             <span
-              className={`grid h-6 w-6 place-items-center rounded-full text-[10.5px] font-medium ${
-                stage === s ? 'bg-forest text-white' : ['upload', 'map', 'preview'].indexOf(stage) > i ? 'bg-success text-white' : 'bg-[#EAE6D9] text-muted'
+              className={`grid h-6 w-6 place-items-center rounded-full text-[13px] font-medium ${
+                stage === s ? 'bg-forest text-white' : ['upload', 'map', 'preview'].indexOf(stage) > i ? 'bg-success text-white' : 'bg-line text-muted'
               }`}
             >
               {i + 1}
@@ -231,7 +231,7 @@ export default function ImportContactsPage() {
             <span className={stage === s ? 'font-medium text-ink' : 'text-muted'}>
               {i === 0 ? 'انتخاب فایل' : i === 1 ? 'نگاشت ستون‌ها' : 'پیش‌نمایش و ورود'}
             </span>
-            {i < 2 && <span className="h-px flex-1 bg-[#E4E0D2]" />}
+            {i < 2 && <span className="h-px flex-1 bg-line" />}
           </div>
         ))}
       </div>
@@ -241,11 +241,11 @@ export default function ImportContactsPage() {
           <div>
             <button
               onClick={() => fileRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-[#D9D4C4] bg-warm/50 px-4 py-9 transition hover:border-evergreen/50 hover:bg-warm"
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-[15px] border-2 border-dashed border-line-strong bg-warm/50 px-4 py-9 transition hover:border-evergreen/50 hover:bg-warm"
             >
               <Upload size={24} className="text-evergreen" strokeWidth={1.6} />
-              <span className="text-[13px] font-medium">انتخاب فایل CSV یا Excel</span>
-              <span className="text-[11px] text-muted">فرمت‌های .csv، .xlsx و .xls پشتیبانی می‌شوند</span>
+              <span className="text-[14px] font-medium">انتخاب فایل CSV یا Excel</span>
+              <span className="text-[13px] text-muted">فرمت‌های .csv، .xlsx و .xls پشتیبانی می‌شوند</span>
             </button>
             <input
               ref={fileRef}
@@ -258,7 +258,7 @@ export default function ImportContactsPage() {
                 e.target.value = '';
               }}
             />
-            {error && <p className="mt-2 text-[12px] text-error">{error}</p>}
+            {error && <p className="mt-2 text-[14px] text-error">{error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" icon={<FileSpreadsheet size={15} />} onClick={sampleCsv}>
                 فایل نمونه CSV
@@ -266,7 +266,7 @@ export default function ImportContactsPage() {
               <Button variant="outline" size="sm" icon={<FileSpreadsheet size={15} />} onClick={() => void downloadSampleXlsx()}>
                 فایل نمونه Excel
               </Button>
-              <span className="text-[11px] text-muted">حداقل ستون لازم: شماره موبایل</span>
+              <span className="text-[13px] text-muted">حداقل ستون لازم: شماره موبایل</span>
             </div>
             <div className="mt-4">
               <SimulationNotice>
@@ -280,10 +280,10 @@ export default function ImportContactsPage() {
           <div>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-[13.5px] font-semibold">نگاشت ستون‌ها</p>
-                <p className="text-[11px] text-muted">{fileName} • {rows.length.toLocaleString('fa-IR')} سطر</p>
+                <p className="text-[15px] font-semibold">نگاشت ستون‌ها</p>
+                <p className="text-[13px] text-muted">{fileName} • {rows.length.toLocaleString('fa-IR')} سطر</p>
               </div>
-              <button className="text-[11px] text-muted" onClick={() => setStage('upload')}>تغییر فایل</button>
+              <button className="text-[13px] text-muted" onClick={() => setStage('upload')}>تغییر فایل</button>
             </div>
             <div className="grid gap-x-3 sm:grid-cols-2">
               {FIELDS.map((f) => (
@@ -297,7 +297,7 @@ export default function ImportContactsPage() {
                 </Field>
               ))}
             </div>
-            {error && <p className="mb-2 text-[12px] text-error">{error}</p>}
+            {error && <p className="mb-2 text-[14px] text-error">{error}</p>}
             <Button onClick={goPreview} className="mt-1">ادامه به پیش‌نمایش</Button>
           </div>
         )}
@@ -307,7 +307,7 @@ export default function ImportContactsPage() {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge tone="success">{validRows.length.toLocaleString('fa-IR')} معتبر</Badge>
               <Badge tone="error">{preview.filter((p) => p.issue).length.toLocaleString('fa-IR')} دارای مشکل</Badge>
-              <span className="mr-auto text-[11px] text-muted">{selected.length.toLocaleString('fa-IR')} انتخاب‌شده</span>
+              <span className="mr-auto text-[13px] text-muted">{selected.length.toLocaleString('fa-IR')} انتخاب‌شده</span>
             </div>
 
             <div className="mb-3 grid gap-x-3 sm:grid-cols-2">
@@ -332,14 +332,14 @@ export default function ImportContactsPage() {
               سطرهای با شماره نامعتبر یا تکراری به‌صورت خودکار غیرفعال هستند. می‌توانید آن‌ها را بررسی و اصلاح کنید.
             </Callout>
 
-            <div className="mt-3 max-h-[42vh] overflow-y-auto rounded-[12px] border border-[#EDE9DC]">
+            <div className="mt-3 max-h-[42vh] overflow-y-auto rounded-[14px] border border-line-soft">
               {preview.length === 0 ? (
-                <p className="p-4 text-center text-[12px] text-muted">سطری برای نمایش نیست.</p>
+                <p className="p-4 text-center text-[14px] text-muted">سطری برای نمایش نیست.</p>
               ) : (
                 preview.map((p) => {
                   const checked = selected.includes(p.index);
                   return (
-                    <div key={p.index} className={`flex items-start gap-2.5 border-b border-[#F2EFE4] px-3 py-2.5 last:border-0 ${checked ? '' : 'opacity-60'}`}>
+                    <div key={p.index} className={`flex items-start gap-2.5 border-b border-line-soft px-3 py-2.5 last:border-0 ${checked ? '' : 'opacity-60'}`}>
                       <Checkbox
                         checked={checked}
                         onChange={(v) =>
@@ -348,18 +348,18 @@ export default function ImportContactsPage() {
                         label={<span className="sr-only">انتخاب سطر</span>}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-medium">
+                        <p className="truncate text-[14px] font-medium">
                           {p.firstName} {p.lastName} {p.city && <span className="font-normal text-muted">• {p.city}</span>}
                         </p>
-                        <p className="ltr mt-0.5 text-right text-[11px] text-muted">{p.normalized ?? p.phone ?? '—'}</p>
+                        <p className="ltr mt-0.5 text-right text-[13px] text-muted">{p.normalized ?? p.phone ?? '—'}</p>
                         {(p.consent || p.unsubscribed != null) && (
-                          <p className="mt-0.5 text-[10px] text-muted">
+                          <p className="mt-0.5 text-[12px] text-muted">
                             {p.consent ? CONSENT_LABELS[p.consent].label : 'رضایت از انتخاب شما'} •{' '}
                             {p.unsubscribed ? 'لغو عضویت: بله' : 'لغو عضویت: خیر'}
                           </p>
                         )}
                         {p.issue && (
-                          <p className={`mt-1 text-[10.5px] ${p.duplicateInFile || p.duplicateInDb ? 'text-warning' : 'text-error'}`}>
+                          <p className={`mt-1 text-[13px] ${p.duplicateInFile || p.duplicateInDb ? 'text-warning' : 'text-error'}`}>
                             {p.issue}
                           </p>
                         )}

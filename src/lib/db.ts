@@ -1,8 +1,8 @@
 import type { DbShape } from './types';
 
 const DB_NAME = 'kandook-local';
-/** v3 adds queue, attempts, archive, suppression, sender rules and quota ledger. Never drops v2 stores. */
-export const DB_VERSION = 3;
+/** v6 adds personal follow-ups. Existing stores are never dropped. */
+export const DB_VERSION = 6;
 export const STORES = [
   'contacts',
   'groups',
@@ -20,6 +20,10 @@ export const STORES = [
   'suppression',
   'senderRules',
   'quotaLedger',
+  'sendJobs',
+  'sendJobAttempts',
+  'sendSchedules',
+  'followUps',
 ] as const;
 export type StoreName = (typeof STORES)[number];
 
@@ -57,6 +61,12 @@ function openDb(): Promise<IDBDatabase> {
         ensureIndex('senderRules', 'senderKey', 'senderKey');
         ensureIndex('quotaLedger', 'simId', 'simId');
         ensureIndex('quotaLedger', 'day', 'day');
+        ensureIndex('sendJobs', 'status', 'status');
+        ensureIndex('sendJobs', 'dueAt', 'dueAt');
+        ensureIndex('sendJobs', 'idempotencyKey', 'idempotencyKey');
+        ensureIndex('sendJobAttempts', 'jobId', 'jobId');
+        ensureIndex('followUps', 'conversationId', 'conversationId');
+        ensureIndex('followUps', 'status', 'status');
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -83,18 +93,31 @@ export const dbPut = <T>(store: StoreName, value: T) => tx<IDBValidKey>(store, '
 export const dbDelete = (store: StoreName, id: string) => tx<undefined>(store, 'readwrite', (s) => s.delete(id));
 export const dbClear = (store: StoreName) => tx<undefined>(store, 'readwrite', (s) => s.clear());
 
+export type DbBatchEntry =
+  | { store: StoreName; value: unknown }
+  | { store: StoreName; deleteId: string };
+
+/** Applies puts and deletes across stores in one atomic transaction. */
+export async function dbPutBatch(entries: DbBatchEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  const db = await openDb();
+  const storeNames = [...new Set(entries.map((e) => e.store))];
+  await new Promise<void>((resolve, reject) => {
+    const t = db.transaction(storeNames, 'readwrite');
+    for (const entry of entries) {
+      const os = t.objectStore(entry.store);
+      if ('deleteId' in entry) os.delete(entry.deleteId);
+      else os.put(entry.value as never);
+    }
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error ?? new Error('ذخیره‌سازی اتمی ناموفق بود'));
+    t.onabort = () => reject(t.error ?? new Error('ذخیره‌سازی اتمی لغو شد'));
+  });
+}
+
 /** Writes many records in one atomic transaction. Large queues do not produce thousands of transactions. */
 export async function dbPutMany<T>(store: StoreName, values: T[]): Promise<void> {
-  if (values.length === 0) return;
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const t = db.transaction(store, 'readwrite');
-    const os = t.objectStore(store);
-    for (const value of values) os.put(value as never);
-    t.oncomplete = () => resolve();
-    t.onerror = () => reject(t.error ?? new Error('ذخیره‌سازی گروهی ناموفق بود'));
-    t.onabort = () => reject(t.error ?? new Error('ذخیره‌سازی گروهی لغو شد'));
-  });
+  await dbPutBatch(values.map((value) => ({ store, value })));
 }
 
 export async function loadAll(): Promise<Partial<DbShape>> {
@@ -114,6 +137,10 @@ export async function loadAll(): Promise<Partial<DbShape>> {
     suppression,
     senderRules,
     quotaLedger,
+    sendJobs,
+    sendJobAttempts,
+    sendSchedules,
+    followUps,
   ] = await Promise.all([
     dbAll<DbShape['contacts'][number]>('contacts'),
     dbAll<DbShape['groups'][number]>('groups'),
@@ -130,6 +157,10 @@ export async function loadAll(): Promise<Partial<DbShape>> {
     dbAll<DbShape['suppression'][number]>('suppression'),
     dbAll<DbShape['senderRules'][number]>('senderRules'),
     dbAll<DbShape['quotaLedger'][number]>('quotaLedger'),
+    dbAll<DbShape['sendJobs'][number]>('sendJobs'),
+    dbAll<DbShape['sendJobAttempts'][number]>('sendJobAttempts'),
+    dbAll<DbShape['sendSchedules'][number]>('sendSchedules'),
+    dbAll<DbShape['followUps'][number]>('followUps'),
   ]);
   const settings = await dbGet<DbShape['settings']>('settings', 'app');
   return {
@@ -149,6 +180,10 @@ export async function loadAll(): Promise<Partial<DbShape>> {
     suppression,
     senderRules,
     quotaLedger,
+    sendJobs,
+    sendJobAttempts,
+    sendSchedules,
+    followUps,
   };
 }
 
@@ -181,6 +216,10 @@ export async function replaceAll(data: Partial<DbShape> & Pick<DbShape, 'setting
     put('suppression', data.suppression ?? []);
     put('senderRules', data.senderRules ?? []);
     put('quotaLedger', data.quotaLedger ?? []);
+    put('sendJobs', data.sendJobs ?? []);
+    put('sendJobAttempts', data.sendJobAttempts ?? []);
+    put('sendSchedules', data.sendSchedules ?? []);
+    put('followUps', data.followUps ?? []);
     t.oncomplete = () => resolve();
     t.onerror = () => reject(t.error ?? new Error('بازیابی پایگاه داده ناموفق بود'));
     t.onabort = () => reject(t.error ?? new Error('بازیابی پایگاه داده لغو شد'));

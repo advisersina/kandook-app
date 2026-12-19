@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { evaluatePolicy, findPolicy, buildAudience } from './campaign';
-import { OPERATOR_RULES } from './operatorRules';
 import type { Campaign, Contact, Sim } from './types';
 
 const sim: Sim = {

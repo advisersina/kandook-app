@@ -1,5 +1,12 @@
 import { Badge } from './ui';
-import type { CampaignStatus, InboxBucket, InboxCategory, MessageStatus, PolicyStatus } from '../lib/types';
+import type {
+  CampaignStatus,
+  InboxBucket,
+  MessageStatus,
+  PolicyStatus,
+  SendJobAttemptStatus,
+  SendJobStatus,
+} from '../lib/types';
 
 export const MESSAGE_STATUS: Record<MessageStatus, { label: string; tone: 'neutral' | 'warning' | 'info' | 'success' | 'error' }> = {
   received: { label: 'دریافت‌شده', tone: 'neutral' },
@@ -12,15 +19,15 @@ export const MESSAGE_STATUS: Record<MessageStatus, { label: string; tone: 'neutr
 export function MessageStatusBadge({ status, subtle = false }: { status: MessageStatus; subtle?: boolean }) {
   const s = MESSAGE_STATUS[status];
   return (
-    <Badge tone={s.tone} className={subtle ? '!px-1.5 !py-0 !text-[10px]' : ''}>
+    <Badge tone={s.tone} className={subtle ? '!px-1.5 !py-0 !text-[12px]' : ''}>
       {s.label}
     </Badge>
   );
 }
 
-export const CAMPAIGN_STATUS: Record<CampaignStatus, { label: string; tone: 'neutral' | 'warning' | 'success' | 'error' | 'info' | 'gold' }> = {
+export const CAMPAIGN_STATUS: Record<CampaignStatus, { label: string; tone: 'neutral' | 'warning' | 'success' | 'error' | 'info' }> = {
   draft: { label: 'پیش‌نویس', tone: 'neutral' },
-  scheduled: { label: 'زمان‌بندی‌شده', tone: 'gold' },
+  scheduled: { label: 'زمان‌بندی‌شده', tone: 'info' },
   running: { label: 'در حال اجرا', tone: 'info' },
   paused: { label: 'متوقف‌شده', tone: 'warning' },
   completed: { label: 'تکمیل‌شده', tone: 'success' },
@@ -33,18 +40,36 @@ export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
-/** Legacy labels kept for old records and pages that still read Conversation.category. */
-export const CATEGORY_LABELS: Record<InboxCategory, string> = {
-  personal: 'شخصی',
-  campaign: 'کمپین',
-  sent: 'ارسالی',
-  uncategorized: 'دسته‌بندی‌نشده',
+const SEND_JOB_STATUS: Record<SendJobStatus, { label: string; tone: 'neutral' | 'warning' | 'info' | 'success' | 'error' }> = {
+  pending: { label: 'در انتظار', tone: 'neutral' },
+  queued: { label: 'در صف', tone: 'info' },
+  submitted: { label: 'ارسال‌شده', tone: 'info' },
+  delivered: { label: 'تحویل‌شده', tone: 'success' },
+  failed: { label: 'ناموفق', tone: 'error' },
+  unknown: { label: 'نامشخص', tone: 'warning' },
+  missed: { label: 'زمان از دست رفته', tone: 'warning' },
+  blocked: { label: 'مسدود', tone: 'error' },
+  cancelled: { label: 'لغوشده', tone: 'neutral' },
 };
 
-export function bucketTone(bucket: InboxBucket): 'success' | 'info' | 'gold' {
+export function SendJobStatusBadge({ status }: { status: SendJobStatus }) {
+  const s = SEND_JOB_STATUS[status];
+  return <Badge tone={s.tone}>{s.label}</Badge>;
+}
+
+export const SEND_JOB_ATTEMPT_STATUS_LABELS: Record<SendJobAttemptStatus, string> = {
+  queued: 'در صف',
+  submitted: 'ارسال‌شده',
+  delivered: 'تحویل‌شده',
+  failed: 'ناموفق',
+  unknown: 'نامشخص',
+};
+
+/** Gold is reserved for Yarmak Pro; advertising bucket uses the warning tone. */
+export function bucketTone(bucket: InboxBucket): 'success' | 'info' | 'warning' {
   if (bucket === 'personal') return 'success';
   if (bucket === 'organizational') return 'info';
-  return 'gold';
+  return 'warning';
 }
 
 export function PolicyStatusBadge({ status }: { status: PolicyStatus }) {

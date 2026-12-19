@@ -1,22 +1,49 @@
+const rgb = (name) => `rgb(var(--color-${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        forest: '#004D40',
-        night: '#00352D',
-        evergreen: '#167A68',
-        gold: '#D4AF37',
-        softgold: '#EAD28A',
-        warm: '#F6F8F7',
-        card: '#FFFFFF',
-        ink: '#202A28',
-        muted: '#697773',
-        line: '#E2E9E6',
-        success: '#1F7A55',
-        warning: '#9A6512',
-        error: '#B23A3A',
+        forest: rgb('forest'),
+        night: rgb('night'),
+        evergreen: {
+          DEFAULT: rgb('evergreen'),
+          soft: rgb('evergreen-soft'),
+          strong: rgb('evergreen-strong'),
+        },
+        gold: {
+          DEFAULT: rgb('gold'),
+          soft: rgb('gold-soft'),
+          ink: rgb('gold-ink'),
+        },
+        softgold: rgb('softgold'),
+        warm: rgb('warm'),
+        card: rgb('card'),
+        ink: rgb('ink'),
+        muted: rgb('muted'),
+        line: {
+          DEFAULT: rgb('line'),
+          soft: rgb('line-soft'),
+          strong: rgb('line-strong'),
+        },
+        success: rgb('success'),
+        warning: rgb('warning'),
+        error: rgb('error'),
+        info: {
+          DEFAULT: rgb('info'),
+          soft: rgb('info-soft'),
+        },
+      },
+      fontSize: {
+        xs: ['14px', { lineHeight: '1.65' }],
+        sm: ['15px', { lineHeight: '1.65' }],
+        base: ['16px', { lineHeight: '1.75' }],
+        lg: ['18px', { lineHeight: '1.6' }],
+        xl: ['20px', { lineHeight: '1.5' }],
+        '2xl': ['24px', { lineHeight: '1.45' }],
+        '3xl': ['28px', { lineHeight: '1.4' }],
       },
       fontFamily: {
         sans: ['Vazirmatn Variable', 'Vazirmatn', 'Noto Sans Arabic', 'system-ui', 'sans-serif'],

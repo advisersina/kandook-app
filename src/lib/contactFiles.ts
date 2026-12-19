@@ -115,5 +115,5 @@ export async function downloadSampleXlsx(): Promise<void> {
     ],
     'نمونه ورود',
   );
-  downloadBlob('kandook-import-sample.xlsx', blob);
+  downloadBlob('yarmak-import-sample.xlsx', blob);
 }

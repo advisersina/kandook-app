@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { safeJalaliDate, dayKey, addDaysKey, daysBetweenKeys, dateToJalaali, isLeapJalaaliYear } from './jalali';
+import { safeJalaliDate, addDaysKey, daysBetweenKeys, dateToJalaali, isLeapJalaaliYear } from './jalali';
 
 describe('jalali', () => {
   it('converts 30 Esfand in non-leap year to 29 Esfand', () => {

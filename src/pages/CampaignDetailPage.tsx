@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
+import type { CampaignQueueState } from '../lib/types';
 import {
   Badge,
   Button,
@@ -49,13 +50,14 @@ import {
 } from '../lib/campaignEngine';
 import { isNativeApp } from '../services/smsGateway';
 
-const QUEUE_LABELS = {
+const QUEUE_LABELS: Record<CampaignQueueState, string> = {
   pending: 'در انتظار شروع',
   running: 'در حال اجرا',
   paused: 'متوقف',
   completed: 'تکمیل‌شده',
-  failed: 'ناموفق / لغو‌شده',
-} as const;
+  failed: 'ناموفق',
+  cancelled: 'لغوشده',
+};
 
 const PAGE_SIZE = 25;
 
@@ -140,14 +142,14 @@ export default function CampaignDetailPage() {
 
   return (
     <div className="animate-fade">
-      <Link to="/campaigns" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[12px] pl-2 pr-3 text-[12.5px] text-ink/75 hover:bg-forest/5">
+      <Link to="/campaigns" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
         <ArrowRight size={17} /> کمپین‌ها
       </Link>
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[20px] font-bold leading-8">{campaign.title || 'بدون عنوان'}</h1>
-          <p className="mt-1 text-[12px] leading-6 text-muted">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
+          <p className="mt-1 text-[14px] leading-6 text-muted">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
         </div>
         <CampaignStatusBadge status={campaign.status} />
       </div>
@@ -202,14 +204,14 @@ export default function CampaignDetailPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Send size={16} className="text-evergreen" />
-              <p className="text-[13px] font-semibold">صف ارسال</p>
+              <p className="text-[14px] font-semibold">صف ارسال</p>
             </div>
-            <Badge tone={campaign.queueState === 'running' ? 'info' : campaign.queueState === 'paused' ? 'warning' : campaign.queueState === 'completed' ? 'success' : campaign.queueState === 'failed' ? 'error' : 'neutral'}>
+            <Badge tone={campaign.queueState === 'running' ? 'info' : campaign.queueState === 'paused' ? 'warning' : campaign.queueState === 'completed' ? 'success' : campaign.queueState === 'failed' || campaign.queueState === 'cancelled' ? 'error' : 'neutral'}>
               {QUEUE_LABELS[campaign.queueState]}
             </Badge>
           </div>
           <div className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
+            <div className="mb-1.5 flex items-center justify-between text-[13px] text-muted">
               <span>پیشرفت صف ماندگار</span>
               <span className="ltr">{digitsFa(progress)}%</span>
             </div>
@@ -226,18 +228,18 @@ export default function CampaignDetailPage() {
               { label: DELIVERY_LABELS.PARTIAL_DELIVERY, value: summary.partial, tone: 'text-warning' },
               { label: 'در انتظار تحویل', value: summary.deliveryPending, tone: 'text-muted' },
             ].map((s) => (
-              <div key={s.label} className="rounded-[10px] bg-warm/70 px-1 py-2">
-                <p className={`ltr text-[14px] font-semibold ${s.tone}`}>{digitsFa(s.value)}</p>
-                <p className="mt-0.5 text-[9.5px] leading-4 text-muted">{s.label}</p>
+              <div key={s.label} className="rounded-[12px] bg-warm/70 px-1 py-2">
+                <p className={`ltr text-[15px] font-semibold ${s.tone}`}>{digitsFa(s.value)}</p>
+                <p className="mt-0.5 text-[12px] leading-4 text-muted">{s.label}</p>
               </div>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] leading-5 text-muted">
+            <p className="text-[12px] leading-5 text-muted">
               «ارسال‌شده» یعنی درخواست ارسال پذیرفته شده و با «تحویل تأییدشده» یکسان نیست. هر تلاش و هر بخش پیامک جداگانه ثبت می‌شود.
             </p>
             {(summary.failed + summary.undeliverable + summary.partial + summary.unknown + summary.deliveryUnknown) > 0 && (
-              <Link to={`/archive?campaign=${campaign.id}`} className="text-[11px] font-medium text-evergreen underline">
+              <Link to={`/archive?campaign=${campaign.id}`} className="text-[13px] font-medium text-evergreen underline">
                 بایگانی نتایج ناموفق ({digitsFa(campaignArchiveCount)})
               </Link>
             )}
@@ -259,8 +261,8 @@ export default function CampaignDetailPage() {
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card className="p-4">
-          <p className="mb-2 text-[12.5px] font-semibold">مشخصات کمپین</p>
-          <div className="space-y-2 text-[12px]">
+          <p className="mb-2 text-[14px] font-semibold">مشخصات کمپین</p>
+          <div className="space-y-2 text-[14px]">
             <Info icon={<Smartphone size={14} />} label="سیم‌کارت" value={sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator} ${sim.lineType}` : 'انتخاب نشده'} />
             <Info icon={<CalendarClock size={14} />} label="شروع" value={formatJalali(start.toISOString(), true)} />
             <Info icon={<Clock size={14} />} label="فاصله / پایان تقریبی" value={`هر ${digitsFa(campaign.schedule.intervalMin)} دقیقه • ${formatJalali(end.toISOString(), true)}`} />
@@ -269,12 +271,12 @@ export default function CampaignDetailPage() {
             <Info icon={<ShieldCheck size={14} />} label="قاعده اپراتور" value={policy ? <PolicyStatusBadge status={policy.status} /> : 'ثبت نشده'} />
             {campaign.dailyCap != null && <Info icon={<Clock size={14} />} label="سقف روزانه کمپین" value={`${digitsFa(campaign.dailyCap)} مخاطب`} />}
           </div>
-          {campaign.notes && <p className="mt-3 rounded-[10px] bg-warm px-2.5 py-2 text-[11px] leading-6 text-muted">{campaign.notes}</p>}
+          {campaign.notes && <p className="mt-3 rounded-[12px] bg-warm px-2.5 py-2 text-[13px] leading-6 text-muted">{campaign.notes}</p>}
         </Card>
 
         <Card className="p-4">
-          <p className="mb-2 text-[12.5px] font-semibold">پیش‌نمایش متن</p>
-          <div className="rounded-[11px] bg-forest px-3 py-2.5 text-[12px] leading-7 text-white">
+          <p className="mb-2 text-[14px] font-semibold">پیش‌نمایش متن</p>
+          <div className="rounded-[13px] bg-forest px-3 py-2.5 text-[14px] leading-7 text-white">
             <p className="whitespace-pre-wrap break-words">
               {campaign.messageText
                 ? renderTemplate(campaign.messageText, {
@@ -286,14 +288,14 @@ export default function CampaignDetailPage() {
                 : 'متن ثبت نشده است.'}
             </p>
           </div>
-          <p className="mt-2 text-[10px] leading-5 text-muted">نمونه با متغیرهای شخصی‌سازی پر شده است. پیش‌نمایش تخمینی است.</p>
+          <p className="mt-2 text-[12px] leading-5 text-muted">نمونه با متغیرهای شخصی‌سازی پر شده است. پیش‌نمایش تخمینی است.</p>
 
-          <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px]">
-            <div className="rounded-[10px] border border-line p-2">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 text-[13px]">
+            <div className="rounded-[12px] border border-line p-2">
               <span className="text-muted">تکراری</span>
               <p className="ltr font-semibold">{digitsFa(analysis.duplicates.length)}</p>
             </div>
-            <div className="rounded-[10px] border border-line p-2">
+            <div className="rounded-[12px] border border-line p-2">
               <span className="text-muted">لغو عضویت / عدم ارسال</span>
               <p className="ltr font-semibold">{digitsFa(analysis.unsubscribed.length + analysis.suppressed.length)}</p>
             </div>
@@ -305,11 +307,11 @@ export default function CampaignDetailPage() {
       {recipients.length > 0 && (
         <Card className="mt-3 p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[12.5px] font-semibold">وضعیت مخاطبان صف</p>
+            <p className="text-[14px] font-semibold">وضعیت مخاطبان صف</p>
             <Badge tone="neutral">{digitsFa(recipients.length)} مخاطب</Badge>
           </div>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-right text-[10.5px]">
+            <table className="w-full min-w-[560px] text-right text-[13px]">
               <thead className="text-muted">
                 <tr className="border-b border-line">
                   <th className="py-1.5 font-medium">ردیف</th>
@@ -325,12 +327,12 @@ export default function CampaignDetailPage() {
                     <td className="ltr py-2 text-muted">{r.rowNumber != null ? digitsFa(r.rowNumber) : '—'}</td>
                     <td className="py-2">
                       <span className="ltr block">{formatPhone(r.phoneNormalized ?? r.phoneOriginal)}</span>
-                      <span className="block max-w-[140px] truncate text-[9.5px] text-muted">{r.name || ELIGIBILITY_LABELS[r.eligibility]}</span>
+                      <span className="block max-w-[140px] truncate text-[12px] text-muted">{r.name || ELIGIBILITY_LABELS[r.eligibility]}</span>
                     </td>
                     <td className="py-2">{r.eligibility !== 'VALID' ? ELIGIBILITY_LABELS[r.eligibility] : QUEUE_STATE_LABELS[r.queueState]}</td>
                     <td className="py-2">
                       {SUBMISSION_LABELS[r.submissionState]}
-                      {r.lastError && <span className="mt-0.5 block max-w-[150px] truncate text-[9px] text-error" title={r.lastError}>{r.lastError}</span>}
+                      {r.lastError && <span className="mt-0.5 block max-w-[150px] truncate text-[12px] text-error" title={r.lastError}>{r.lastError}</span>}
                     </td>
                     <td className="py-2">{DELIVERY_LABELS[r.deliveryState]}</td>
                   </tr>
@@ -339,7 +341,7 @@ export default function CampaignDetailPage() {
             </table>
           </div>
           {pageCount > 1 && (
-            <div className="mt-3 flex items-center justify-between text-[11px] text-muted">
+            <div className="mt-3 flex items-center justify-between text-[13px] text-muted">
               <span>صفحه {digitsFa(currentPage + 1)} از {digitsFa(pageCount)} • نمایش {digitsFa(pageItems.length)} از {digitsFa(recipients.length)}</span>
               <div className="flex gap-1.5">
                 <Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>قبلی</Button>
@@ -352,14 +354,14 @@ export default function CampaignDetailPage() {
 
       {/* steps */}
       <Card className="mt-3 p-4">
-        <p className="mb-2 text-[12.5px] font-semibold">مراحل کمپین</p>
+        <p className="mb-2 text-[14px] font-semibold">مراحل کمپین</p>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {CAMPAIGN_STEPS.map((s, i) => {
             const done = i + 1 < campaign.step;
             const current = i + 1 === campaign.step;
             return (
-              <div key={s} className={`flex items-center gap-1.5 rounded-[9px] px-2 py-1.5 text-[10.5px] ${current ? 'bg-forest/[0.06] text-forest' : done ? 'text-success' : 'text-muted'}`}>
-                {done ? <CheckCircle2 size={12} /> : current ? <Clock size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-[#D4D0C2]" />}
+              <div key={s} className={`flex items-center gap-1.5 rounded-[12px] px-2 py-1.5 text-[13px] ${current ? 'bg-forest/[0.06] text-forest' : done ? 'text-success' : 'text-muted'}`}>
+                {done ? <CheckCircle2 size={12} /> : current ? <Clock size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-line-strong" />}
                 <span className="truncate">{digitsFa(i + 1)}. {s}</span>
               </div>
             );
@@ -370,15 +372,15 @@ export default function CampaignDetailPage() {
       {/* events */}
       <Card className="mt-3 p-4">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-[12.5px] font-semibold">تاریخچه قابل حسابرسی</p>
+          <p className="text-[14px] font-semibold">تاریخچه قابل حسابرسی</p>
           <Badge tone="neutral">{digitsFa(campaign.events.length)} رویداد</Badge>
         </div>
         <ol className="relative space-y-2.5 border-r border-line pr-3">
           {[...campaign.events].reverse().slice(0, 60).map((ev) => (
             <li key={ev.id} className="relative">
               <span className="absolute -right-[17px] top-1.5 h-2 w-2 rounded-full bg-evergreen/60" />
-              <p className="text-[11.5px]">{ev.message}</p>
-              <p className="ltr text-right text-[10px] text-muted">{formatJalali(ev.at, true)}</p>
+              <p className="text-[14px]">{ev.message}</p>
+              <p className="ltr text-right text-[12px] text-muted">{formatJalali(ev.at, true)}</p>
             </li>
           ))}
         </ol>
@@ -386,7 +388,7 @@ export default function CampaignDetailPage() {
 
       <div className="mt-3">
         <Callout tone="neutral" icon={<AlertTriangle size={16} />} title="یادآوری صداقت گزارش">
-          «ارسال‌شده» و «تحویل تأییدشده» دو وضعیت جدا هستند. اگر گوشی یا اپراتور گزارش تحویل ندهد، پیام در انتظار گزارش می‌ماند و مکدان آن را تحویل‌شده اعلام نمی‌کند.
+          «ارسال‌شده» و «تحویل تأییدشده» دو وضعیت جدا هستند. اگر گوشی یا اپراتور گزارش تحویل ندهد، پیام در انتظار گزارش می‌ماند و یارمک آن را تحویل‌شده اعلام نمی‌کند.
         </Callout>
       </div>
 
@@ -420,10 +422,10 @@ export default function CampaignDetailPage() {
 function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-line pb-1.5">
-      <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+      <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
         {icon} {label}
       </span>
-      <span className="text-left text-[11.5px] font-medium">{value}</span>
+      <span className="text-left text-[14px] font-medium">{value}</span>
     </div>
   );
 }

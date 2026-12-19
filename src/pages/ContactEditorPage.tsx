@@ -124,7 +124,7 @@ export default function ContactEditorPage() {
 
   return (
     <div className="animate-fade">
-      <Link to="/contacts" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[12px] pl-2 pr-3 text-[12.5px] text-ink/75 hover:bg-forest/5">
+      <Link to="/contacts" className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
@@ -132,7 +132,7 @@ export default function ContactEditorPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-[17px] font-bold">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
-            <p className="mt-1 text-[12px] text-muted">
+            <p className="mt-1 text-[14px] text-muted">
               {existing ? 'پرونده مخاطب فقط در حافظه محلی این دستگاه به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
             </p>
           </div>
@@ -140,18 +140,18 @@ export default function ContactEditorPage() {
             type="button"
             onClick={() => update({ favorite: !form.favorite })}
             aria-label="مخاطب موردعلاقه"
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-[13px] border transition ${
-              form.favorite ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted hover:border-evergreen/40'
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border transition ${
+              form.favorite ? 'border-warning bg-warning/15 text-warning' : 'border-line text-muted hover:border-evergreen/40'
             }`}
           >
-            <Star size={19} className={form.favorite ? 'fill-gold' : ''} />
+            <Star size={19} className={form.favorite ? 'fill-warning' : ''} />
           </button>
         </div>
 
         {duplicate && (
           <div className="mt-3">
             <Callout tone="warning" title="شماره تکراری">
-              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. مکدان پرونده‌ها را خودکار ادغام نمی‌کند؛ برای جلوگیری از ارسال دوباره، پرونده تکراری نسازید.
+              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. یارمک پرونده‌ها را خودکار ادغام نمی‌کند؛ برای جلوگیری از ارسال دوباره، پرونده تکراری نسازید.
               <Link to={`/contacts/${duplicate.id}`} className="mr-1 font-medium text-evergreen underline">مشاهده پرونده موجود</Link>
             </Callout>
           </div>
@@ -196,7 +196,7 @@ export default function ContactEditorPage() {
                   key={g.id}
                   type="button"
                   onClick={() => toggleGroup(g.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[14px] transition ${
                     active ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75 hover:border-evergreen/40'
                   }`}
                 >
@@ -205,19 +205,19 @@ export default function ContactEditorPage() {
                 </button>
               );
             })}
-            {groups.length === 0 && <span className="text-[11px] text-muted">هنوز گروهی نساخته‌اید. از صفحه مخاطبان گروه بسازید.</span>}
+            {groups.length === 0 && <span className="text-[13px] text-muted">هنوز گروهی نساخته‌اید. از صفحه مخاطبان گروه بسازید.</span>}
           </div>
         </div>
 
-        <div className="mb-4 rounded-[13px] border border-line bg-warm/50 p-3.5">
-          <p className="mb-2 text-[12.5px] font-semibold">اطلاعات تکمیلی</p>
+        <div className="mb-4 rounded-[14px] border border-line bg-warm/50 p-3.5">
+          <p className="mb-2 text-[14px] font-semibold">اطلاعات تکمیلی</p>
           {(form.customFields ?? []).length > 0 && (
             <div className="mb-2 space-y-1.5">
               {(form.customFields ?? []).map((field, index) => (
-                <div key={`${field.label}-${index}`} className="flex items-center gap-2 rounded-[10px] border border-line bg-card px-3 py-2">
+                <div key={`${field.label}-${index}`} className="flex items-center gap-2 rounded-[12px] border border-line bg-card px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10.5px] text-muted">{field.label}</p>
-                    <p className="truncate text-[12px]">{field.value}</p>
+                    <p className="text-[13px] text-muted">{field.label}</p>
+                    <p className="truncate text-[14px]">{field.value}</p>
                   </div>
                   <button
                     type="button"
@@ -232,8 +232,8 @@ export default function ContactEditorPage() {
             </div>
           )}
           <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
-            <Input value={newField.label} onChange={(e) => setNewField((s) => ({ ...s, label: e.target.value }))} placeholder="عنوان فیلد" className="!h-10 !text-[12px]" />
-            <Input value={newField.value} onChange={(e) => setNewField((s) => ({ ...s, value: e.target.value }))} placeholder="مقدار" className="!h-10 !text-[12px]" />
+            <Input value={newField.label} onChange={(e) => setNewField((s) => ({ ...s, label: e.target.value }))} placeholder="عنوان فیلد" className="!h-10 !text-[14px]" />
+            <Input value={newField.value} onChange={(e) => setNewField((s) => ({ ...s, value: e.target.value }))} placeholder="مقدار" className="!h-10 !text-[14px]" />
             <Button
               size="sm"
               variant="outline"
@@ -249,8 +249,8 @@ export default function ContactEditorPage() {
           </div>
         </div>
 
-        <div className="mb-4 rounded-[13px] border border-line bg-warm/50 p-3.5">
-          <p className="mb-2 text-[12.5px] font-semibold">رضایت و لغو عضویت</p>
+        <div className="mb-4 rounded-[14px] border border-line bg-warm/50 p-3.5">
+          <p className="mb-2 text-[14px] font-semibold">رضایت و لغو عضویت</p>
           <div className="grid gap-x-3 sm:grid-cols-2">
             <Field label="وضعیت رضایت تبلیغاتی" hint="بدون رضایت معتبر، مخاطب در کمپین تبلیغاتی انتخاب نمی‌شود.">
               <Select value={form.consent} onChange={(e) => update({ consent: e.target.value as ConsentStatus })}>
@@ -263,7 +263,7 @@ export default function ContactEditorPage() {
               <div className="flex h-12 items-center rounded-field border border-line bg-card px-3">
                 <Badge tone={CONSENT_LABELS[form.consent].tone}>{CONSENT_LABELS[form.consent].label}</Badge>
                 <button
-                  className="mr-auto text-[11px] text-evergreen"
+                  className="mr-auto text-[13px] text-evergreen"
                   onClick={() => update({ consentDate: isoNow() })}
                   type="button"
                 >
@@ -281,8 +281,17 @@ export default function ContactEditorPage() {
               description="مخاطب در فهرست سراسری عدم ارسال قرار می‌گیرد و در هیچ کمپینی قابل انتخاب نیست."
             />
             {form.unsubscribed && form.unsubscribedAt && (
-              <p className="mt-1 text-[11px] text-muted">تاریخ لغو عضویت: {formatJalali(form.unsubscribedAt)}</p>
+              <p className="mt-1 text-[13px] text-muted">تاریخ لغو عضویت: {formatJalali(form.unsubscribedAt)}</p>
             )}
+          </div>
+
+          <div className="mt-2 border-t border-line pt-2">
+            <Switch
+              checked={Boolean(form.occasionAutoOptOut)}
+              onChange={(v) => update({ occasionAutoOptOut: v })}
+              label="عدم ارسال خودکار مناسبت‌ها به این مخاطب"
+              description="تبریک تولد و یادآوری سررسید خودکار برای این مخاطب ارسال نمی‌شود؛ ارسال دستی همچنان ممکن است."
+            />
           </div>
         </div>
 
@@ -293,7 +302,7 @@ export default function ContactEditorPage() {
         </div>
 
         {existing && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-muted">
             <Badge tone="neutral">منبع: {SOURCE_LABELS[existing.source]}</Badge>
             <span>تاریخ ثبت: {formatJalali(existing.createdAt)}</span>
             <span className="ltr">{formatPhone(existing.phone)}</span>
@@ -314,23 +323,23 @@ export default function ContactEditorPage() {
       {existing && (
         <Card className="mt-3 p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold">
               <MessageSquareText size={15} className="text-evergreen" /> تاریخچه پیامک این مخاطب
             </p>
             <Badge tone="neutral">{history.length.toLocaleString('fa-IR')} پیام</Badge>
           </div>
           {history.length === 0 ? (
-            <p className="mt-2 text-[11.5px] leading-6 text-muted">پیامی با این شماره در صندوق محلی ثبت نشده است.</p>
+            <p className="mt-2 text-[14px] leading-6 text-muted">پیامی با این شماره در صندوق محلی ثبت نشده است.</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {history.map((m) => (
-                <li key={`${m.conversationId}-${m.id}`} className="rounded-[11px] border border-line bg-warm/40 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
+                <li key={`${m.conversationId}-${m.id}`} className="rounded-[13px] border border-line bg-warm/40 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-[12px] text-muted">
                     <span>{m.direction === 'in' ? 'دریافتی' : 'ارسالی'} • {m.status === 'delivered' ? 'تحویل تأییدشده' : m.status === 'failed' ? 'ناموفق' : m.status === 'received' ? 'دریافت‌شده' : 'در حال ارسال'}</span>
                     <span className="ltr">{formatJalali(m.at, true)}</span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-[11.5px] leading-6 text-ink/80">{m.body}</p>
-                  <Link to={`/inbox/${m.conversationId}`} className="mt-1 inline-block text-[10.5px] text-evergreen hover:underline">مشاهده گفتگو</Link>
+                  <p className="mt-1 line-clamp-2 text-[14px] leading-6 text-ink/80">{m.body}</p>
+                  <Link to={`/inbox/${m.conversationId}`} className="mt-1 inline-block text-[13px] text-evergreen hover:underline">مشاهده گفتگو</Link>
                 </li>
               ))}
             </ul>

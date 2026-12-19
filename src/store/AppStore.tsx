@@ -10,6 +10,7 @@ import type {
   ContactGroup,
   Conversation,
   DbShape,
+  FollowUp,
   InboxBucket,
   InboxMeta,
   Occasion,
@@ -18,14 +19,39 @@ import type {
   QuotaLedgerEntry,
   SenderRule,
   SendAttempt,
+  SendJob,
+  SendJobAttempt,
+  SendJobAttemptStatus,
+  SendSchedule,
   Sim,
   SuppressionEntry,
 } from '../lib/types';
-import { dbDelete, dbPut, dbPutMany, loadAll, replaceAll, wipeAll } from '../lib/db';
+import { dbDelete, dbPut, dbPutBatch, dbPutMany, loadAll, replaceAll, wipeAll } from '../lib/db';
 import { isoNow, normalizePhone, smsEstimate, uid } from '../lib/format';
 import { dayKey } from '../lib/jalali';
 import { isWithinSendWindow, OPERATOR_RULES as RULES } from '../lib/operatorRules';
 import { campaignScheduleDate, findPolicy } from '../lib/campaign';
+import {
+  applyAttemptUpdate,
+  canManuallyRequeue,
+  canProcessPlusQueue,
+  cancelSendJob as cancelSendJobLib,
+  cancelSendSchedule as cancelSendScheduleLib,
+  createSendJobAttempt,
+  createSendSchedule as createSendScheduleLib,
+  evaluateJobEligibility,
+  evaluateJobQuota,
+  nextRunnableJob,
+  reconcileSendJobs,
+  requeueSendJob,
+  type CreateSendScheduleInput,
+} from '../lib/sendQueue';
+import { buildFollowUp, closeOpenFollowUps, findOpenFollowUp } from '../lib/followUps';
+import { autoOccasionRows, makeOccasionSendRecord } from '../lib/autoOccasions';
+import { mergeMessageStatus } from '../lib/messageStatus';
+import { makeWebhookEventId, type KeyWebhookEventType } from '../lib/webhookEvents';
+import { emitKeyWebhookEvent } from '../services/webhookEvents';
+import { buildOccasionPlan } from '../lib/occasions';
 import {
   archiveTypeForDelivery,
   attemptsTodayForCampaign,
@@ -47,8 +73,11 @@ import {
   classifyConversation,
   contactMatchesConversation,
   effectiveInbox,
+  normalizeSenderAddress,
   senderKey,
+  senderRuleId,
 } from '../lib/inboxClassifier';
+import { migrateConversations, migrateSenderRules } from '../lib/inboxMigration';
 import {
   getDeviceSims,
   isNativeApp,
@@ -56,10 +85,12 @@ import {
   onSmsFailed,
   onSmsPartDelivered,
   onSmsPartSent,
+  onSmsSent,
   operatorFromCarrier,
   sendSms,
   type DeviceSim,
   type DeviceSms,
+  type SmsEvent,
 } from '../services/smsGateway';
 
 interface AppState {
@@ -79,9 +110,18 @@ interface AppState {
   suppression: SuppressionEntry[];
   senderRules: SenderRule[];
   quotaLedger: QuotaLedgerEntry[];
+  sendJobs: SendJob[];
+  sendJobAttempts: SendJobAttempt[];
+  sendSchedules: SendSchedule[];
+  followUps: FollowUp[];
 }
 
 interface SendResult {
+  ok: boolean;
+  error?: string;
+}
+
+interface ActionResult {
   ok: boolean;
   error?: string;
 }
@@ -95,8 +135,11 @@ interface AppContextValue extends AppState {
   deleteGroup: (id: string) => void;
   importContacts: (list: Contact[]) => void;
   inboxOf: (conversation: Conversation) => InboxMeta;
-  setConversationCategory: (id: string, category: Conversation['category']) => void;
   setConversationBucket: (id: string, bucket: InboxBucket) => void;
+  setConversationsBucket: (ids: string[], bucket: InboxBucket) => void;
+  deleteSenderRule: (senderKey: string) => void;
+  setConversationInbox: (id: string, inbox: InboxMeta) => void;
+  setSenderRuleBucket: (senderKey: string, bucket: InboxBucket) => void;
   setConversationPriority: (id: string, priority: boolean) => void;
   archiveConversation: (id: string, archived: boolean) => void;
   deleteConversation: (id: string) => void;
@@ -104,6 +147,22 @@ interface AppContextValue extends AppState {
   appendMessage: (conversationId: string, message: Conversation['messages'][number]) => void;
   updateMessageStatus: (conversationId: string, messageId: string, status: Conversation['messages'][number]['status']) => void;
   startConversation: (phone: string, name: string, body: string, simId: string | null) => Conversation;
+  saveFollowUp: (args: {
+    conversationId: string;
+    contactId: string | null;
+    phone: string;
+    name: string;
+    text: string;
+    dueAt: string;
+  }) => { ok: boolean; followUp?: FollowUp; error?: string };
+  completeFollowUp: (id: string) => ActionResult;
+  deleteFollowUp: (id: string) => ActionResult;
+  sendFollowUp: (id: string, simId: string | null) => Promise<ActionResult>;
+  createSendSchedule: (input: CreateSendScheduleInput) => { ok: boolean; schedule?: SendSchedule; job?: SendJob; error?: string };
+  cancelSendSchedule: (id: string) => ActionResult;
+  confirmMissedSendJob: (id: string) => ActionResult;
+  retrySendJob: (id: string) => ActionResult;
+  cancelSendJob: (id: string) => ActionResult;
   saveCampaign: (campaign: Campaign) => void;
   removeCampaign: (id: string) => void;
   saveOccasion: (occasion: Occasion) => void;
@@ -117,13 +176,12 @@ interface AppContextValue extends AppState {
   selectSim: (id: string) => void;
   updateSim: (sim: Sim) => void;
   syncSims: () => Promise<{ ok: boolean; count: number; error?: string }>;
-  sendMessage: (args: { simId: string | null; phone: string; body: string }) => Promise<SendResult>;
+  sendMessage: (args: { simId: string | null; phone: string; body: string; attemptId?: string; messageId?: string }) => Promise<SendResult>;
   importIncoming: (list: DeviceSms[]) => number;
   updateSettings: (patch: Partial<AppSettings>) => void;
   log: (entry: Omit<AuditEntry, 'id' | 'at'>) => void;
   exportBackup: () => string;
   importBackup: (json: string) => Promise<void>;
-  resetAll: () => Promise<void>;
   deleteAllData: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -145,6 +203,17 @@ const makeDefaultSettings = (): AppSettings => ({
   createdAt: isoNow(),
   lastBackupAt: null,
   smsPackageActive: false,
+  updateUrl: '',
+  appMode: 'makdan',
+  fontSize: 'normal',
+  appLockEnabled: false,
+  appLockPinHash: null,
+  appLockSalt: null,
+  plusStatus: 'inactive',
+  plusExpiresAt: null,
+  plusTrialUsed: false,
+  autoSignature: true,
+  autoOccasionEnabled: false,
 });
 
 const makeInitial = (): AppState => ({
@@ -164,6 +233,10 @@ const makeInitial = (): AppState => ({
   suppression: [],
   senderRules: [],
   quotaLedger: [],
+  sendJobs: [],
+  sendJobAttempts: [],
+  sendSchedules: [],
+  followUps: [],
 });
 
 function normalizeContact(c: Contact): Contact {
@@ -228,6 +301,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const busyRef = useRef<Set<string>>(new Set());
+  const busyJobRef = useRef<Set<string>>(new Set());
+  const quotaSkipRef = useRef<Map<string, string>>(new Map());
+  const followUpBusyRef = useRef<Set<string>>(new Set());
+  const autoOccasionBusyRef = useRef(false);
   const personalQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const persist = useCallback(<T extends { id: string }>(store: keyof DbShape, value: T) => {
@@ -244,6 +321,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void dbPut('audit', full);
   }, []);
 
+  const sendPersonalSms = useCallback(
+    async (args: { simId: string | null; phone: string; body: string; attemptId?: string; messageId?: string }): Promise<SendResult> => {
+      const run = async (): Promise<SendResult> => {
+        const current = stateRef.current;
+        const sim = current.sims.find((x) => x.id === args.simId) ?? current.sims.find((x) => x.selected) ?? null;
+        const subId = sim?.check.subscriptionId;
+        if (!sim || subId == null) {
+          return { ok: false, error: 'سیم‌کارت انتخاب‌شده شناسایی نشده است. از صفحه سیم‌کارت‌ها دستگاه را به‌روز کنید.' };
+        }
+        try {
+          await sendSms(subId, args.phone, args.body, { attemptId: args.attemptId, messageId: args.messageId });
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, error: e instanceof Error ? e.message : 'ارسال پیامک ناموفق بود.' };
+        }
+      };
+      const result = personalQueueRef.current.then(run, run);
+      personalQueueRef.current = result.catch(() => undefined);
+      return result;
+    },
+    [],
+  );
+
+  const notifyWebhook = useCallback((type: KeyWebhookEventType, sourceId: string, data: Record<string, unknown>) => {
+    const at = isoNow();
+    emitKeyWebhookEvent({ id: makeWebhookEventId(type, sourceId, at), type, createdAt: at, data });
+  }, []);
+
+  const applyJobAttemptUpdate = useCallback(
+    (
+      attemptId: string,
+      incoming: SendJobAttemptStatus,
+      extra?: { errorCode?: string | null; errorMessage?: string | null; segments?: number; finishOnSubmit?: boolean },
+    ) => {
+      const at = isoNow();
+      setState((prev) => {
+        const res = applyAttemptUpdate(prev.sendJobs, prev.sendJobAttempts, {
+          attemptId,
+          incoming,
+          at,
+          errorCode: extra?.errorCode,
+          errorMessage: extra?.errorMessage,
+          segments: extra?.segments,
+          finishOnSubmit: extra?.finishOnSubmit,
+        });
+        if (!res.changedJob && !res.changedAttempt) return prev;
+        if (res.changedJob) {
+          persist('sendJobs', res.changedJob);
+          const type =
+            res.changedJob.status === 'delivered'
+              ? 'send-job.delivered'
+              : res.changedJob.status === 'failed'
+                ? 'send-job.failed'
+                : res.changedJob.status === 'unknown'
+                  ? 'send-job.unknown'
+                  : null;
+          if (type) {
+            notifyWebhook(type, res.changedJob.id, {
+              jobId: res.changedJob.id,
+              status: res.changedJob.status,
+              kind: res.changedJob.kind,
+              error: res.changedJob.lastError,
+            });
+          }
+        }
+        if (res.changedAttempt) persist('sendJobAttempts', res.changedAttempt);
+        return { ...prev, sendJobs: res.jobs, sendJobAttempts: res.attempts };
+      });
+    },
+    [persist, notifyWebhook],
+  );
+
   const bootstrap = useCallback(async () => {
     setError(null);
     try {
@@ -251,23 +400,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const contacts = (data.contacts ?? []).map(normalizeContact);
       let groups = data.groups ?? [];
       if (!data.settings && contacts.length === 0 && groups.length === 0) {
-        // First-run defaults for MAKDAN. Existing installs and deliberately emptied group lists are untouched.
+        // First-run defaults for Yarmak. Existing installs and deliberately emptied group lists are untouched.
         groups = [
           { id: 'grp_customers', name: 'مشتریان', description: 'مشتریان فعلی', color: '#004D40' },
           { id: 'grp_family', name: 'خانواده', description: 'اعضای خانواده', color: '#167A68' },
-          { id: 'grp_friends', name: 'دوستان', description: 'دوستان', color: '#D4AF37' },
+          { id: 'grp_friends', name: 'دوستان', description: 'دوستان', color: '#6B7A8F' },
           { id: 'grp_colleagues', name: 'همکاران', description: 'همکاران کاری', color: '#1B5E8A' },
-          { id: 'grp_vip', name: 'VIP', description: 'مخاطبان ویژه', color: '#8A6B2C' },
+          { id: 'grp_vip', name: 'VIP', description: 'مخاطبان ویژه', color: '#6D5A9C' },
           { id: 'grp_advertising', name: 'مخاطبان تبلیغاتی', description: 'فهرست تبلیغاتی با رضایت', color: '#9A6512' },
         ];
         void dbPutMany('groups', groups);
       }
-      const senderRules = data.senderRules ?? [];
-      const conversations = (data.conversations ?? []).map((conv) => {
-        if (conv.inbox && conv.inbox.signals.length > 0 && conv.inbox.signals[0] !== 'placeholder') return conv;
-        const contact = contacts.find((c) => contactMatchesConversation(c, conv)) ?? null;
-        return { ...conv, inbox: classifyConversation(conv, contact ? [contact] : [], senderRules) };
-      });
+      const rawConversations = data.conversations ?? [];
+      const ruleMigration = migrateSenderRules(rawConversations, data.senderRules ?? []);
+      const senderRules = ruleMigration.rules;
+      const conversationMigration = migrateConversations(rawConversations, contacts, senderRules);
+      const conversations = conversationMigration.conversations;
+      if (ruleMigration.changed && senderRules.length > 0) void dbPutMany('senderRules', senderRules);
+      ruleMigration.removedIds.forEach((id) => void dbDelete('senderRules', id));
       const campaigns = (data.campaigns ?? []).map(normalizeCampaign);
       const sims = (data.sims ?? []).map(normalizeSim);
       let recipients = data.campaignRecipients ?? [];
@@ -292,6 +442,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
       }
 
+      const settings: AppSettings = { ...makeDefaultSettings(), ...(data.settings ?? {}) };
+      const now = new Date();
+      const reconciledJobs = reconcileSendJobs({
+        jobs: data.sendJobs ?? [],
+        attempts: data.sendJobAttempts ?? [],
+        schedules: data.sendSchedules ?? [],
+        now,
+        canProcess: canProcessPlusQueue(settings, now),
+      });
+      if (reconciledJobs.changedJobs.length > 0) void dbPutMany('sendJobs', reconciledJobs.changedJobs);
+      if (reconciledJobs.changedAttempts.length > 0) {
+        void dbPutMany('sendJobAttempts', reconciledJobs.changedAttempts);
+      }
+
       const next: AppState = {
         contacts,
         groups,
@@ -301,7 +465,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         policies: RULES,
         occasions: data.occasions ?? [],
         sends: data.sends ?? [],
-        settings: data.settings ?? makeDefaultSettings(),
+        settings,
         audit: data.audit ?? [],
         campaignRecipients: recipients,
         sendAttempts: attempts,
@@ -309,13 +473,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         suppression: data.suppression ?? [],
         senderRules,
         quotaLedger: data.quotaLedger ?? [],
+        sendJobs: reconciledJobs.jobs,
+        sendJobAttempts: reconciledJobs.attempts,
+        sendSchedules: data.sendSchedules ?? [],
+        followUps: data.followUps ?? [],
       };
       if (!data.settings) void dbPut('settings', next.settings);
-      // Silent, non-destructive metadata fill for upgraded v2 data.
-      const convNeedsSave = (data.conversations ?? []).filter(
-        (c, i) => JSON.stringify(c) !== JSON.stringify(next.conversations[i]),
-      );
-      if (convNeedsSave.length > 0) void dbPutMany('conversations', next.conversations);
+      // Silent, non-destructive metadata fill for upgraded and migrated data.
+      if (conversationMigration.changedIds.length > 0) void dbPutMany('conversations', conversations);
       setState(next);
       setReady(true);
     } catch (e) {
@@ -509,11 +674,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         const summary = queueSummary(recipients, campaign.id);
         if (summary.queued === 0 && summary.dispatching === 0 && summary.paused === 0) {
+          const finishedAt = isoNow();
           patchCampaign(campaign.id, (cur) => ({
             ...cur,
             status: 'completed',
             queueState: 'completed',
-            updatedAt: isoNow(),
+            updatedAt: finishedAt,
             stats: {
               total: summary.total,
               eligible: summary.eligible,
@@ -521,8 +687,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               delivered: summary.delivered,
               failed: summary.failed,
             },
-            events: [...cur.events, { id: uid('ev'), at: isoNow(), type: 'completed', message: 'همه مخاطبان صف تعیین تکلیف شدند.' }],
+            events: [...cur.events, { id: uid('ev'), at: finishedAt, type: 'completed', message: 'همه مخاطبان صف تعیین تکلیف شدند.' }],
           }));
+          notifyWebhook('campaign.completed', campaign.id, {
+            campaignId: campaign.id,
+            status: 'completed',
+            total: summary.total,
+            sent: summary.sent,
+            delivered: summary.delivered,
+            failed: summary.failed,
+          });
           continue;
         }
         if (summary.queued === 0) continue;
@@ -737,7 +911,243 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [notifyWebhook]);
+
+  /* --------------------- plus send queue engine --------------------- */
+  useEffect(() => {
+    let stopped = false;
+
+    const putJob = (job: SendJob) => {
+      setState((prev) => ({
+        ...prev,
+        sendJobs: prev.sendJobs.some((j) => j.id === job.id)
+          ? prev.sendJobs.map((j) => (j.id === job.id ? job : j))
+          : [job, ...prev.sendJobs],
+      }));
+      persist('sendJobs', job);
+    };
+    const putAttempt = (attempt: SendJobAttempt) => {
+      setState((prev) => ({
+        ...prev,
+        sendJobAttempts: prev.sendJobAttempts.some((a) => a.id === attempt.id)
+          ? prev.sendJobAttempts.map((a) => (a.id === attempt.id ? attempt : a))
+          : [attempt, ...prev.sendJobAttempts],
+      }));
+      persist('sendJobAttempts', attempt);
+    };
+
+    const tick = async () => {
+      if (stopped) return;
+      const snap = stateRef.current;
+      const now = new Date();
+      const at = now.toISOString();
+      const canProcess = canProcessPlusQueue(snap.settings, now);
+
+      const rec = reconcileSendJobs({
+        jobs: snap.sendJobs,
+        attempts: snap.sendJobAttempts,
+        schedules: snap.sendSchedules,
+        now,
+        canProcess,
+      });
+      rec.changedJobs.forEach(putJob);
+      rec.changedAttempts.forEach(putAttempt);
+      if (!canProcess) return;
+
+      const today = dayKey(now);
+      const runnable = rec.jobs.filter(
+        (job) => job.status === 'queued' && !job.currentAttemptId && quotaSkipRef.current.get(job.id) !== today,
+      );
+      const job = nextRunnableJob(runnable);
+      if (!job || busyJobRef.current.has(job.id)) return;
+
+      const sim =
+        snap.sims.find((s) => s.id === job.simId) ??
+        snap.sims.find((s) => s.selected) ??
+        snap.sims[0] ??
+        null;
+      const eligibility = evaluateJobEligibility({
+        phone: job.phone,
+        contactId: job.contactId,
+        contacts: snap.contacts,
+        suppressions: snap.suppression,
+        requireConsent: job.kind === 'scheduled' || job.kind === 'recurring',
+      });
+      if (!eligibility.ok) {
+        putJob({
+          ...job,
+          status: 'blocked',
+          lastError: eligibility.reason,
+          requiresConfirmation: false,
+          updatedAt: at,
+          finishedAt: job.finishedAt ?? at,
+        });
+        return;
+      }
+
+      const parts = Math.max(1, smsEstimate(job.text).segments || 1);
+      const usedParts = snap.quotaLedger
+        .filter((entry) => entry.simId === sim?.id && entry.day === today)
+        .reduce((sum, entry) => sum + Math.max(1, entry.parts), 0);
+      const quota = evaluateJobQuota({ sim, usedParts, segments: parts });
+      if (!quota.ok) {
+        if (!sim || sim.check.subscriptionId == null) {
+          putJob({
+            ...job,
+            status: 'blocked',
+            lastError: quota.reason,
+            requiresConfirmation: false,
+            updatedAt: at,
+            finishedAt: job.finishedAt ?? at,
+          });
+        } else {
+          quotaSkipRef.current.set(job.id, today);
+        }
+        return;
+      }
+
+      busyJobRef.current.add(job.id);
+      const attempt = createSendJobAttempt({ job, attemptNumber: job.attemptCount + 1, sim, now });
+      putAttempt(attempt);
+      putJob({
+        ...job,
+        simId: job.simId ?? sim?.id ?? null,
+        currentAttemptId: attempt.id,
+        attemptCount: attempt.attemptNumber,
+        updatedAt: at,
+      });
+      try {
+        const result = await sendSms(sim!.check.subscriptionId!, job.phone, job.text, {
+          attemptId: attempt.id,
+          messageId: job.id,
+        });
+        applyJobAttemptUpdate(attempt.id, 'submitted', {
+          segments: result.partCount,
+          finishOnSubmit: true,
+        });
+        const entry: QuotaLedgerEntry = {
+          id: uid('qld'),
+          simId: sim!.id,
+          campaignId: null,
+          recipientId: null,
+          attemptId: attempt.id,
+          day: dayKey(new Date()),
+          parts: Math.max(1, result.partCount),
+          at: isoNow(),
+        };
+        setState((prev) => ({ ...prev, quotaLedger: [entry, ...prev.quotaLedger] }));
+        persist('quotaLedger', entry);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'ارسال ناموفق بود';
+        applyJobAttemptUpdate(attempt.id, 'failed', {
+          errorCode: /permission/i.test(message) ? 'PERMISSION_DENIED' : 'SEND_FAILED',
+          errorMessage: message,
+        });
+      } finally {
+        busyJobRef.current.delete(job.id);
+      }
+    };
+
+    void tick();
+    const timer = window.setInterval(() => void tick(), 5000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [applyJobAttemptUpdate, persist]);
+
+  /* ---------------- native callbacks for queue attempts ---------------- */
+  useEffect(() => {
+    const offSent = onSmsSent((data) => {
+      if (data.attemptId) applyJobAttemptUpdate(data.attemptId, 'submitted', { finishOnSubmit: true });
+    });
+    const offFailed = onSmsFailed((data) => {
+      if (!data.attemptId) return;
+      applyJobAttemptUpdate(data.attemptId, 'failed', {
+        errorCode: data.error ?? 'SEND_FAILED',
+        errorMessage: data.error ?? 'ارسال ناموفق بود.',
+      });
+    });
+    const offDelivered = onSmsPartDelivered((data) => {
+      if (!data.attemptId) return;
+      if (data.error) {
+        applyJobAttemptUpdate(data.attemptId, 'failed', { errorMessage: data.error });
+      } else {
+        applyJobAttemptUpdate(data.attemptId, 'delivered');
+      }
+    });
+    return () => {
+      offSent();
+      offFailed();
+      offDelivered();
+    };
+  }, [applyJobAttemptUpdate]);
+
+  /* ---------------- automatic occasions (explicit opt-in) ---------------- */
+  useEffect(() => {
+    let stopped = false;
+    const tick = async () => {
+      if (stopped || autoOccasionBusyRef.current) return;
+      const snap = stateRef.current;
+      const now = new Date();
+      if (!snap.settings.autoOccasionEnabled) return;
+      if (!canProcessPlusQueue(snap.settings, now)) return;
+      if (!isWithinSendWindow(now)) return;
+      const sim = snap.sims.find((s) => s.selected) ?? snap.sims[0] ?? null;
+      if (!sim || sim.check.subscriptionId == null) return;
+      const policy = findPolicy(sim);
+      const plan = buildOccasionPlan({
+        occasions: snap.occasions,
+        contacts: snap.contacts,
+        sends: snap.sends,
+        campaigns: snap.campaigns,
+        sim,
+        policy,
+        days: 1,
+        now,
+        autoOnly: true,
+      });
+      const rows = autoOccasionRows(plan, snap.sends, now);
+      if (rows.length === 0) return;
+      autoOccasionBusyRef.current = true;
+      try {
+        for (const row of rows) {
+          if (stopped) break;
+          const current = stateRef.current;
+          if (!current.settings.autoOccasionEnabled || !canProcessPlusQueue(current.settings, new Date())) break;
+          const occasion = current.occasions.find((o) => o.id === row.occasionId) ?? null;
+          const eligibility = evaluateJobEligibility({
+            phone: row.phone,
+            contactId: occasion?.contactId ?? null,
+            contacts: current.contacts,
+            suppressions: current.suppression,
+            requireConsent: true,
+          });
+          let status: OccasionSend['status'] = 'blocked';
+          if (eligibility.ok) {
+            const result = await sendPersonalSms({
+              simId: sim.id,
+              phone: row.phone,
+              body: row.messageText,
+              messageId: `occasion:${row.key}`,
+            });
+            if (result.ok) status = 'sent';
+          }
+          const record = makeOccasionSendRecord(row, sim.id, status, isoNow());
+          setState((prev) => ({ ...prev, sends: [record, ...prev.sends].slice(0, 500) }));
+          persist('sends', record);
+        }
+      } finally {
+        autoOccasionBusyRef.current = false;
+      }
+    };
+    void tick();
+    const timer = window.setInterval(() => void tick(), 60_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [persist, sendPersonalSms, state.settings.autoOccasionEnabled]);
 
   /* ---------------- multipart sent/delivery callbacks ---------------- */
   useEffect(() => {
@@ -913,21 +1323,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     });
 
-    // Legacy personal-message events (no attempt id).
-    const markConversationStatus = (phone: string, status: 'delivered' | 'failed') => {
-      const normalized = normalizePhone(phone);
-      if (!normalized) return;
+    // Personal messages: match the message id first, then fall back to the phone
+    // for legacy sends that have no attempt/message id.
+    const markConversationMessage = (data: SmsEvent, status: 'submitted' | 'delivered' | 'failed') => {
+      const ids = new Set([data.attemptId, data.messageId].filter((v): v is string => Boolean(v)));
+      const normalized = normalizePhone(data.phoneNumber);
+      if (ids.size === 0 && !normalized) return;
       setState((prev) => {
         let changed = false;
         const conversations = prev.conversations.map((conv) => {
-          if (conv.phone !== normalized) return conv;
+          if (ids.size === 0 && conv.phone !== normalized) return conv;
           let touched = false;
           const messages = conv.messages.map((m) => {
-            if (m.direction === 'out' && m.status === 'submitted') {
-              touched = true;
-              return { ...m, status };
-            }
-            return m;
+            if (m.direction !== 'out') return m;
+            const target = ids.size > 0 ? ids.has(m.id) : m.status === 'submitted';
+            if (!target) return m;
+            const nextStatus = mergeMessageStatus(m.status, status);
+            if (nextStatus === m.status) return m;
+            touched = true;
+            return { ...m, status: nextStatus };
           });
           if (!touched) return conv;
           changed = true;
@@ -939,12 +1353,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const offLegacyDelivered = onSmsDelivered((data) => {
-      if (!data.attemptId) markConversationStatus(data.phoneNumber, 'delivered');
-    });
-    const offLegacyFailed = onSmsFailed((data) => {
-      if (!data.attemptId) markConversationStatus(data.phoneNumber, 'failed');
-    });
+    const offLegacyDelivered = onSmsDelivered((data) => markConversationMessage(data, 'delivered'));
+    const offLegacyFailed = onSmsFailed((data) => markConversationMessage(data, 'failed'));
 
     return () => {
       offSent();
@@ -1042,23 +1452,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => ({ ...prev, contacts: [...normalized, ...prev.contacts] }));
         void dbPutMany('contacts', normalized);
       },
-      setConversationCategory: (id, category) => {
-        // Legacy action kept for old backups/pages. New UI uses the three-bucket inbox.
-        setState((prev) => {
-          const target = prev.conversations.find((c) => c.id === id);
-          if (!target) return prev;
-          const updated = { ...target, category, updatedAt: isoNow() };
-          persist('conversations', updated);
-          return { ...prev, conversations: prev.conversations.map((c) => (c.id === id ? updated : c)) };
-        });
-      },
       setConversationBucket: (id, bucket) => {
         setState((prev) => {
           const target = prev.conversations.find((c) => c.id === id);
           if (!target) return prev;
           const key = senderKey(target.phone);
-          const ruleId = `rule:${key.replace(/[^a-zA-Z0-9]/g, '_')}`;
-          const rule: SenderRule = { id: ruleId, senderKey: key, bucket, createdAt: isoNow() };
+          const ruleId = senderRuleId(key);
+          const rule: SenderRule = {
+            id: ruleId,
+            senderKey: key,
+            senderName: target.senderDisplayName ?? target.phone,
+            bucket,
+            createdAt: isoNow(),
+          };
           const rules = [...prev.senderRules.filter((r) => r.id !== ruleId), rule];
           const contact = prev.contacts.find((c) => contactMatchesConversation(c, target)) ?? null;
           const inbox = classifyConversation(target, contact ? [contact] : [], rules, {
@@ -1073,6 +1479,100 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             senderRules: rules,
             conversations: prev.conversations.map((c) => (c.id === id ? updated : c)),
           };
+        });
+      },
+      setConversationsBucket: (ids, bucket) => {
+        setState((prev) => {
+          const idSet = new Set(ids);
+          const selected = prev.conversations.filter((c) => idSet.has(c.id));
+          const keys = new Set(selected.map((c) => senderKey(c.phone)));
+          if (keys.size === 0) return prev;
+          const rules = [...prev.senderRules];
+          for (const key of keys) {
+            const ruleId = senderRuleId(key);
+            const example = selected.find((c) => senderKey(c.phone) === key);
+            const rule: SenderRule = {
+              id: ruleId,
+              senderKey: key,
+              senderName: example?.senderDisplayName ?? example?.phone ?? key,
+              bucket,
+              createdAt: isoNow(),
+            };
+            const index = rules.findIndex((r) => r.senderKey === key);
+            if (index >= 0) rules[index] = rule;
+            else rules.push(rule);
+            void dbPut('senderRules', rule);
+          }
+          const conversations = prev.conversations.map((c) => {
+            if (!keys.has(senderKey(c.phone))) return c;
+            const contact = prev.contacts.find((contactItem) => contactMatchesConversation(contactItem, c)) ?? null;
+            const inbox = classifyConversation(c, contact ? [contact] : [], rules, {
+              manualBucket: bucket,
+              priorityManual: c.inbox?.priorityManual ?? null,
+            });
+            const updated = { ...c, inbox, updatedAt: isoNow() };
+            void dbPut('conversations', updated);
+            return updated;
+          });
+          return { ...prev, senderRules: rules, conversations };
+        });
+      },
+      deleteSenderRule: (key) => {
+        setState((prev) => {
+          const rule = prev.senderRules.find((r) => r.senderKey === key);
+          if (rule) void dbDelete('senderRules', rule.id);
+          const rules = prev.senderRules.filter((r) => r.senderKey !== key);
+          const conversations = prev.conversations.map((c) => {
+            if (senderKey(c.phone) !== key) return c;
+            const contact = prev.contacts.find((contactItem) => contactMatchesConversation(contactItem, c)) ?? null;
+            const inbox = classifyConversation(c, contact ? [contact] : [], rules, {
+              manualBucket: null,
+              priorityManual: c.inbox?.priorityManual ?? null,
+            });
+            const updated = { ...c, inbox, updatedAt: isoNow() };
+            void dbPut('conversations', updated);
+            return updated;
+          });
+          return { ...prev, senderRules: rules, conversations };
+        });
+      },
+      setSenderRuleBucket: (key, bucket) => {
+        setState((prev) => {
+          const rules = [...prev.senderRules];
+          const existing = rules.find((r) => r.senderKey === key);
+          const example = prev.conversations.find((c) => senderKey(c.phone) === key);
+          const rule: SenderRule = {
+            id: senderRuleId(key),
+            senderKey: key,
+            senderName: existing?.senderName ?? example?.senderDisplayName ?? example?.phone ?? key,
+            bucket,
+            createdAt: existing?.createdAt ?? isoNow(),
+          };
+          const index = rules.findIndex((r) => r.senderKey === key);
+          if (index >= 0) rules[index] = rule;
+          else rules.push(rule);
+          void dbPut('senderRules', rule);
+          const conversations = prev.conversations.map((c) => {
+            if (senderKey(c.phone) !== key) return c;
+            const contact = prev.contacts.find((contactItem) => contactMatchesConversation(contactItem, c)) ?? null;
+            const inbox = classifyConversation(c, contact ? [contact] : [], rules, {
+              manualBucket: bucket,
+              priorityManual: c.inbox?.priorityManual ?? null,
+            });
+            const updated = { ...c, inbox, updatedAt: isoNow() };
+            void dbPut('conversations', updated);
+            return updated;
+          });
+          return { ...prev, senderRules: rules, conversations };
+        });
+      },
+      setConversationInbox: (id, inbox) => {
+        setState((prev) => {
+          const target = prev.conversations.find((c) => c.id === id);
+          if (!target) return prev;
+          const updated: Conversation = { ...target, inbox };
+          void dbPut('conversations', updated);
+          return { ...prev, conversations: prev.conversations.map((c) => (c.id === id ? updated : c)) };
         });
       },
       setConversationPriority: (id, priority) => {
@@ -1100,7 +1600,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       },
       deleteConversation: (id) => {
-        setState((prev) => ({ ...prev, conversations: prev.conversations.filter((c) => c.id !== id) }));
+        setState((prev) => {
+          const removed = prev.followUps.filter((f) => f.conversationId === id);
+          removed.forEach((f) => void dbDelete('followUps', f.id));
+          return {
+            ...prev,
+            conversations: prev.conversations.filter((c) => c.id !== id),
+            followUps: prev.followUps.filter((f) => f.conversationId !== id),
+          };
+        });
         void dbDelete('conversations', id);
       },
       markConversationRead: (id) => {
@@ -1124,7 +1632,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
           const updated = { ...draft, inbox: classifyFor(draft, prev.senderRules) };
           persist('conversations', updated);
-          return { ...prev, conversations: prev.conversations.map((c) => (c.id === conversationId ? updated : c)) };
+          let followUps = prev.followUps;
+          if (message.direction === 'in') {
+            const closed = closeOpenFollowUps(prev.followUps, conversationId, message.at);
+            followUps = closed.followUps;
+            closed.changed.forEach((f) => persist('followUps', f));
+          }
+          return {
+            ...prev,
+            conversations: prev.conversations.map((c) => (c.id === conversationId ? updated : c)),
+            followUps,
+          };
         });
       },
       updateMessageStatus: (conversationId, messageId, status) => {
@@ -1133,7 +1651,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (!target) return prev;
           const updated = {
             ...target,
-            messages: target.messages.map((m) => (m.id === messageId ? { ...m, status } : m)),
+            messages: target.messages.map((m) => (m.id === messageId ? { ...m, status: mergeMessageStatus(m.status, status) } : m)),
           };
           persist('conversations', updated);
           return { ...prev, conversations: prev.conversations.map((c) => (c.id === conversationId ? updated : c)) };
@@ -1182,12 +1700,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         persist('campaigns', stamped);
       },
       removeCampaign: (id) => {
+        const current = stateRef.current;
+        const target = current.campaigns.find((c) => c.id === id);
+        // Only drafts can be removed. Approved campaigns keep their history.
+        if (!target || target.status !== 'draft') return;
+        const recipients = current.campaignRecipients.filter((r) => r.campaignId === id);
+        const attempts = current.sendAttempts.filter((a) => a.campaignId === id);
+        const events = current.archiveEvents.filter((e) => e.campaignId === id);
         setState((prev) => ({
           ...prev,
           campaigns: prev.campaigns.filter((c) => c.id !== id),
           campaignRecipients: prev.campaignRecipients.filter((r) => r.campaignId !== id),
+          sendAttempts: prev.sendAttempts.filter((a) => a.campaignId !== id),
+          archiveEvents: prev.archiveEvents.filter((e) => e.campaignId !== id),
         }));
-        void dbDelete('campaigns', id);
+        // Remove every linked row in one transaction so nothing reappears after reload.
+        void dbPutBatch([
+          { store: 'campaigns', deleteId: id },
+          ...recipients.map((r) => ({ store: 'campaignRecipients' as const, deleteId: r.id })),
+          ...attempts.map((a) => ({ store: 'sendAttempts' as const, deleteId: a.id })),
+          ...events.map((e) => ({ store: 'archiveEvents' as const, deleteId: e.id })),
+        ]);
       },
       saveOccasion: (occasion) => {
         setState((prev) => ({
@@ -1206,6 +1739,211 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (records.length === 0) return;
         setState((prev) => ({ ...prev, sends: [...records, ...prev.sends].slice(0, 500) }));
         records.forEach((r) => persist('sends', r));
+      },
+      saveFollowUp: (args) => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ یادآوری جدید ثبت نمی‌شود.' };
+        }
+        if (!args.text.trim()) return { ok: false, error: 'متن پیگیری را بنویسید.' };
+        const due = new Date(args.dueAt);
+        if (Number.isNaN(due.getTime())) return { ok: false, error: 'زمان یادآوری معتبر نیست.' };
+        const existing = findOpenFollowUp(current.followUps, args.conversationId);
+        const followUp = buildFollowUp({
+          existing,
+          conversationId: args.conversationId,
+          contactId: args.contactId,
+          phone: args.phone,
+          name: args.name,
+          text: args.text,
+          dueAt: due.toISOString(),
+        });
+        setState((prev) => ({
+          ...prev,
+          followUps: prev.followUps.some((f) => f.id === followUp.id)
+            ? prev.followUps.map((f) => (f.id === followUp.id ? followUp : f))
+            : [followUp, ...prev.followUps],
+        }));
+        persist('followUps', followUp);
+        return { ok: true, followUp };
+      },
+      completeFollowUp: (id) => {
+        const target = stateRef.current.followUps.find((f) => f.id === id);
+        if (!target) return { ok: false, error: 'پیگیری پیدا نشد.' };
+        if (target.status === 'done') return { ok: true };
+        const at = isoNow();
+        const updated: FollowUp = {
+          ...target,
+          status: 'done',
+          completedAt: at,
+          updatedAt: at,
+        };
+        setState((prev) => ({ ...prev, followUps: prev.followUps.map((f) => (f.id === id ? updated : f)) }));
+        persist('followUps', updated);
+        return { ok: true };
+      },
+      deleteFollowUp: (id) => {
+        const exists = stateRef.current.followUps.some((f) => f.id === id);
+        if (!exists) return { ok: false, error: 'پیگیری پیدا نشد.' };
+        setState((prev) => ({ ...prev, followUps: prev.followUps.filter((f) => f.id !== id) }));
+        void dbDelete('followUps', id);
+        return { ok: true };
+      },
+      sendFollowUp: async (id, simId) => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ ارسال پیگیری متوقف است.' };
+        }
+        const target = current.followUps.find((f) => f.id === id && f.status === 'open');
+        if (!target) return { ok: false, error: 'پیگیری باز پیدا نشد.' };
+        if (followUpBusyRef.current.has(id)) return { ok: false, error: 'این پیگیری در حال ارسال است.' };
+        followUpBusyRef.current.add(id);
+        const msgId = uid('msg');
+        try {
+          const result = await sendPersonalSms({
+            simId,
+            phone: target.phone,
+            body: target.text,
+            attemptId: msgId,
+            messageId: msgId,
+          });
+          if (!result.ok) return result;
+          const at = isoNow();
+          setState((prev) => {
+            const row = prev.followUps.find((f) => f.id === id);
+            if (!row) return prev;
+            const completed: FollowUp = {
+              ...row,
+              status: 'done',
+              lastSentAt: at,
+              completedAt: at,
+              updatedAt: at,
+            };
+            persist('followUps', completed);
+            let conversations = prev.conversations;
+            const conv = prev.conversations.find((c) => c.id === row.conversationId);
+            if (conv) {
+              const updatedConv: Conversation = {
+                ...conv,
+                messages: [
+                  ...conv.messages,
+                  {
+                    id: msgId,
+                    attemptId: msgId,
+                    direction: 'out',
+                    body: row.text,
+                    at,
+                    status: 'submitted',
+                    simId,
+                    campaignId: null,
+                  },
+                ],
+                updatedAt: at,
+              };
+              persist('conversations', updatedConv);
+              conversations = prev.conversations.map((c) => (c.id === conv.id ? updatedConv : c));
+            }
+            return {
+              ...prev,
+              followUps: prev.followUps.map((f) => (f.id === id ? completed : f)),
+              conversations,
+            };
+          });
+          return { ok: true };
+        } finally {
+          followUpBusyRef.current.delete(id);
+        }
+      },
+      createSendSchedule: (input) => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ زمان‌بندی جدید ثبت نمی‌شود.' };
+        }
+        const created = createSendScheduleLib(input);
+        if (!created) return { ok: false, error: 'اطلاعات زمان‌بندی کامل یا معتبر نیست.' };
+        const { schedule, job } = created;
+        if (job.status === 'missed') {
+          return { ok: false, error: 'زمان انتخاب‌شده گذشته است؛ یک زمان آینده انتخاب کنید.' };
+        }
+        if (current.sendJobs.some((j) => j.id === job.id)) {
+          return { ok: false, error: 'این نوبت قبلاً ثبت شده است.' };
+        }
+        const eligibility = evaluateJobEligibility({
+          phone: job.phone,
+          contactId: job.contactId,
+          contacts: current.contacts,
+          suppressions: current.suppression,
+          requireConsent: true,
+        });
+        if (!eligibility.ok) return { ok: false, error: eligibility.reason };
+        setState((prev) => ({
+          ...prev,
+          sendSchedules: [schedule, ...prev.sendSchedules],
+          sendJobs: [job, ...prev.sendJobs],
+        }));
+        persist('sendSchedules', schedule);
+        persist('sendJobs', job);
+        return { ok: true, schedule, job };
+      },
+      cancelSendSchedule: (id) => {
+        const current = stateRef.current;
+        const schedule = current.sendSchedules.find((s) => s.id === id);
+        if (!schedule) return { ok: false, error: 'زمان‌بندی پیدا نشد.' };
+        const now = new Date();
+        const updated = cancelSendScheduleLib(schedule, now);
+        const cancelledJobs = current.sendJobs
+          .filter((j) => j.sourceId === id && ['pending', 'queued', 'missed'].includes(j.status))
+          .map((j) => cancelSendJobLib(j, now))
+          .filter((j): j is SendJob => j !== null);
+        const cancelledMap = new Map(cancelledJobs.map((j) => [j.id, j]));
+        setState((prev) => ({
+          ...prev,
+          sendSchedules: prev.sendSchedules.map((s) => (s.id === id ? updated : s)),
+          sendJobs: prev.sendJobs.map((j) => cancelledMap.get(j.id) ?? j),
+        }));
+        persist('sendSchedules', updated);
+        cancelledJobs.forEach((j) => persist('sendJobs', j));
+        return { ok: true };
+      },
+      confirmMissedSendJob: (id) => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ نوبت ازدست‌رفته در صف قرار نمی‌گیرد.' };
+        }
+        const job = current.sendJobs.find((j) => j.id === id);
+        if (!job || job.status !== 'missed') {
+          return { ok: false, error: 'فقط نوبت ازدست‌رفته قابل تأیید و قرار گرفتن در صف است.' };
+        }
+        const updated = requeueSendJob(job, new Date());
+        quotaSkipRef.current.delete(job.id);
+        setState((prev) => ({ ...prev, sendJobs: prev.sendJobs.map((j) => (j.id === id ? updated : j)) }));
+        persist('sendJobs', updated);
+        return { ok: true };
+      },
+      retrySendJob: (id) => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ تلاش دوباره در صف قرار نمی‌گیرد.' };
+        }
+        const job = current.sendJobs.find((j) => j.id === id);
+        if (!job || !canManuallyRequeue(job)) {
+          return { ok: false, error: 'این نوبت قابل تلاش دوباره نیست.' };
+        }
+        const updated = requeueSendJob(job, new Date());
+        quotaSkipRef.current.delete(job.id);
+        setState((prev) => ({ ...prev, sendJobs: prev.sendJobs.map((j) => (j.id === id ? updated : j)) }));
+        persist('sendJobs', updated);
+        return { ok: true };
+      },
+      cancelSendJob: (id) => {
+        const current = stateRef.current;
+        const job = current.sendJobs.find((j) => j.id === id);
+        if (!job) return { ok: false, error: 'نوبت پیدا نشد.' };
+        const updated = cancelSendJobLib(job, new Date());
+        if (!updated) return { ok: false, error: 'این نوبت دیگر قابل لغو نیست.' };
+        setState((prev) => ({ ...prev, sendJobs: prev.sendJobs.map((j) => (j.id === id ? updated : j)) }));
+        persist('sendJobs', updated);
+        return { ok: true };
       },
       setCampaignQueue: (id, action) => {
         setState((prev) => {
@@ -1259,7 +1997,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             updated = {
               ...campaign,
               status: 'cancelled',
-              queueState: 'failed',
+              queueState: 'cancelled',
               updatedAt: now,
               events: [...campaign.events, { id: uid('ev'), at: now, type: 'cancelled', message: 'کمپین توسط کاربر لغو شد.' }],
             };
@@ -1283,6 +2021,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             campaignRecipients: recipients,
           };
         });
+        if (action === 'cancel' && stateRef.current.campaigns.some((c) => c.id === id)) {
+          notifyWebhook('campaign.cancelled', id, { campaignId: id, status: 'cancelled' });
+        }
       },
       retryRecipient: (recipientIdToRetry) => {
         const recipient = s.campaignRecipients.find((r) => r.id === recipientIdToRetry);
@@ -1408,37 +2149,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, count: 0, error: e instanceof Error ? e.message : 'خواندن سیم‌کارت‌ها ناموفق بود.' };
         }
       },
-      sendMessage: async ({ simId, phone, body }) => {
-        // Personal sends are serialized in call order, separately from campaign scheduling.
-        const run = async (): Promise<SendResult> => {
-          const current = stateRef.current;
-          const sim = current.sims.find((x) => x.id === simId) ?? null;
-          const subId = sim?.check.subscriptionId;
-          if (!sim || subId == null) {
-            return { ok: false, error: 'سیم‌کارت انتخاب‌شده شناسایی نشده است. از صفحه سیم‌کارت‌ها دستگاه را به‌روز کنید.' };
-          }
-          try {
-            await sendSms(subId, phone, body);
-            return { ok: true };
-          } catch (e) {
-            return { ok: false, error: e instanceof Error ? e.message : 'ارسال پیامک ناموفق بود.' };
-          }
-        };
-        const result = personalQueueRef.current.then(run, run);
-        personalQueueRef.current = result.catch(() => undefined);
-        return result;
-      },
+      sendMessage: async ({ simId, phone, body, attemptId, messageId }) =>
+        sendPersonalSms({ simId, phone, body, attemptId, messageId }),
       importIncoming: (list) => {
         if (list.length === 0) return 0;
         let added = 0;
         setState((prev) => {
           const conversations = [...prev.conversations];
           const rules = prev.senderRules;
+          const touchedConversationIds = new Set<string>();
           list.forEach((row) => {
-            const phone = normalizePhone(row.phoneNumber);
-            if (!phone || !row.body) return;
+            const sender = normalizeSenderAddress(row.phoneNumber);
+            if (!sender || !row.body) return;
+            const phone = sender.phone;
+            const senderDisplayName = sender.displayName;
+            const key = senderKey(phone);
             const at = new Date(row.date || Date.now()).toISOString();
-            const existingIndex = conversations.findIndex((c) => c.phone === phone);
+            const existingIndex = conversations.findIndex((c) => senderKey(c.phone) === key);
             const message = {
               id: uid('msg'),
               direction: 'in' as const,
@@ -1453,7 +2180,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               const base: Conversation = {
                 id: uid('cnv'),
                 phone,
-                name: contact ? `${contact.firstName} ${contact.lastName}`.trim() : phone,
+                name: contact ? `${contact.firstName} ${contact.lastName}`.trim() : senderDisplayName ?? phone,
+                senderDisplayName,
                 contactId: contact?.id ?? null,
                 category: 'uncategorized',
                 archived: false,
@@ -1467,6 +2195,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 inbox: classifyConversation(base, contact ? [contact] : [], rules),
               };
               conversations.unshift(conversation);
+              touchedConversationIds.add(conversation.id);
               added += 1;
               return;
             }
@@ -1474,6 +2203,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (conv.messages.some((m) => m.at === at && m.body === row.body)) return;
             const draft: Conversation = {
               ...conv,
+              senderDisplayName: conv.senderDisplayName ?? senderDisplayName,
               messages: [...conv.messages, message].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
               unread: conv.unread + 1,
               updatedAt: at,
@@ -1482,10 +2212,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ...draft,
               inbox: classifyConversation(draft, contact ? [contact] : [], rules),
             };
+            touchedConversationIds.add(conv.id);
             added += 1;
           });
+          let followUps = prev.followUps;
+          const changedFollowUps: FollowUp[] = [];
+          const arrivedAt = isoNow();
+          touchedConversationIds.forEach((conversationId) => {
+            const closed = closeOpenFollowUps(followUps, conversationId, arrivedAt);
+            followUps = closed.followUps;
+            changedFollowUps.push(...closed.changed);
+          });
+          changedFollowUps.forEach((f) => void dbPut('followUps', f));
           if (added > 0) void dbPutMany('conversations', conversations);
-          return { ...prev, conversations };
+          return { ...prev, conversations, followUps };
         });
         return added;
       },
@@ -1499,8 +2239,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       exportBackup: () =>
         JSON.stringify(
           {
-            app: 'MAKDAN',
-            version: 3,
+            app: 'YARMAK',
+            version: 6,
             exportedAt: isoNow(),
             data: {
               contacts: s.contacts,
@@ -1519,6 +2259,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               suppression: s.suppression,
               senderRules: s.senderRules,
               quotaLedger: s.quotaLedger,
+              sendJobs: s.sendJobs,
+              sendJobAttempts: s.sendJobAttempts,
+              sendSchedules: s.sendSchedules,
+              followUps: s.followUps,
             },
           },
           null,
@@ -1526,26 +2270,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ),
       importBackup: async (json) => {
         const parsed = JSON.parse(json) as { app?: string; data?: Partial<AppState> };
-        if ((parsed.app !== 'KANDOOK' && parsed.app !== 'MAKDAN') || !parsed.data) {
+        if (
+          (parsed.app !== 'KANDOOK' && parsed.app !== 'MAKDAN' && parsed.app !== 'YARMAK') ||
+          !parsed.data
+        ) {
           throw new Error('ساختار فایل پشتیبان معتبر نیست.');
         }
         const data = parsed.data;
         const contacts = (data.contacts ?? []).map(normalizeContact);
-        const senderRules = data.senderRules ?? [];
-        const conversations = (data.conversations ?? []).map((conv) => ({
-          ...conv,
-          inbox: conv.inbox && conv.inbox.signals?.length > 0 ? conv.inbox : classifyConversation(conv, contacts, senderRules),
-        }));
+        const rawConversations = data.conversations ?? [];
+        const senderRules = migrateSenderRules(rawConversations, data.senderRules ?? []).rules;
+        const conversations = migrateConversations(rawConversations, contacts, senderRules).conversations;
+        const settings: AppSettings = { ...makeDefaultSettings(), ...(data.settings ?? {}) };
+        const now = new Date();
+        const reconciledJobs = reconcileSendJobs({
+          jobs: data.sendJobs ?? [],
+          attempts: data.sendJobAttempts ?? [],
+          schedules: data.sendSchedules ?? [],
+          now,
+          canProcess: canProcessPlusQueue(settings, now),
+        });
+        const restoredAt = isoNow();
+        // Subscription ids and slots belong to the old device. Force a fresh device sync after restore.
+        const restoredSims: Sim[] = (data.sims ?? []).map((rawSim) => {
+          const sim = normalizeSim(rawSim);
+          return {
+            ...sim,
+            connection: 'inactive',
+            lastStatus: 'نیازمند شناسایی مجدد پس از بازیابی',
+            lastStatusAt: restoredAt,
+            check: { level: 'declared', detectedAt: null, deviceId: null, subscriptionId: null },
+          };
+        });
         const next: AppState = {
           contacts,
           groups: data.groups ?? [],
           conversations,
           campaigns: (data.campaigns ?? []).map(normalizeCampaign),
-          sims: (data.sims ?? []).map(normalizeSim),
+          sims: restoredSims,
           policies: RULES,
           occasions: data.occasions ?? [],
           sends: data.sends ?? [],
-          settings: data.settings ?? makeDefaultSettings(),
+          settings,
           audit: data.audit ?? [],
           campaignRecipients: data.campaignRecipients ?? [],
           sendAttempts: data.sendAttempts ?? [],
@@ -1553,14 +2319,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           suppression: data.suppression ?? [],
           senderRules,
           quotaLedger: data.quotaLedger ?? [],
+          sendJobs: reconciledJobs.jobs,
+          sendJobAttempts: reconciledJobs.attempts,
+          sendSchedules: data.sendSchedules ?? [],
+          followUps: data.followUps ?? [],
         };
         await replaceAll(next);
-        setState(next);
-      },
-      resetAll: async () => {
-        await wipeAll();
-        const next = makeInitial();
-        await dbPut('settings', next.settings);
         setState(next);
       },
       deleteAllData: async () => {
@@ -1571,7 +2335,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       reload: bootstrap,
     };
-  }, [state, ready, error, log, persist, writeSettings, bootstrap]);
+  }, [state, ready, error, log, persist, writeSettings, bootstrap, sendPersonalSms]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

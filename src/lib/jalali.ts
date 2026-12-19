@@ -102,6 +102,28 @@ export function dateToJalaali(date: Date): { jy: number; jm: number; jd: number 
   return d2j(g2d(date.getFullYear(), date.getMonth() + 1, date.getDate()));
 }
 
+/** Persian weekday names indexed by Date.getDay() (0 = Sunday). */
+export const JALALI_WEEKDAYS = [
+  'یکشنبه',
+  'دوشنبه',
+  'سه‌شنبه',
+  'چهارشنبه',
+  'پنجشنبه',
+  'جمعه',
+  'شنبه',
+];
+
+export function formatJalaliDateLong(date: Date): string {
+  const { jy, jm, jd } = dateToJalaali(date);
+  return `${JALALI_WEEKDAYS[date.getDay()]} ${formatJalaliParts(jy, jm, jd)}`;
+}
+
+export function formatClockTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return digitsFa(`${hh}:${mm}`);
+}
+
 /** Local calendar day as yyyy-mm-dd. */
 export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
