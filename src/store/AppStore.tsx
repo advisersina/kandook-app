@@ -26,7 +26,7 @@ import type {
   Sim,
   SuppressionEntry,
 } from '../lib/types';
-import { dbDelete, dbPut, dbPutBatch, dbPutMany, loadAll, replaceAll, wipeAll } from '../lib/db';
+import { DB_VERSION, dbDelete, dbPut, dbPutBatch, dbPutMany, loadAll, replaceAll, wipeAll, type DbBatchEntry } from '../lib/db';
 import { isoNow, normalizePhone, smsEstimate, uid } from '../lib/format';
 import { dayKey } from '../lib/jalali';
 import { isWithinSendWindow, OPERATOR_RULES as RULES } from '../lib/operatorRules';
@@ -52,6 +52,7 @@ import { mergeMessageStatus } from '../lib/messageStatus';
 import { makeWebhookEventId, type KeyWebhookEventType } from '../lib/webhookEvents';
 import { emitKeyWebhookEvent } from '../services/webhookEvents';
 import { buildOccasionPlan } from '../lib/occasions';
+import { mergeDuplicateContacts } from '../lib/contactMerge';
 import {
   archiveTypeForDelivery,
   attemptsTodayForCampaign,
@@ -134,6 +135,7 @@ interface AppContextValue extends AppState {
   saveGroup: (group: ContactGroup) => void;
   deleteGroup: (id: string) => void;
   importContacts: (list: Contact[]) => void;
+  mergeContacts: (primaryId: string, duplicateIds: string[]) => ActionResult;
   inboxOf: (conversation: Conversation) => InboxMeta;
   setConversationBucket: (id: string, bucket: InboxBucket) => void;
   setConversationsBucket: (ids: string[], bucket: InboxBucket) => void;
@@ -1452,6 +1454,74 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => ({ ...prev, contacts: [...normalized, ...prev.contacts] }));
         void dbPutMany('contacts', normalized);
       },
+      mergeContacts: (primaryId, duplicateIds) => {
+        const current = stateRef.current;
+        const primary = current.contacts.find((c) => c.id === primaryId);
+        const ids = [...new Set(duplicateIds)].filter((id) => id !== primaryId);
+        const duplicates = current.contacts.filter((c) => ids.includes(c.id));
+        if (!primary || duplicates.length === 0) {
+          return { ok: false, error: 'مخاطب برای ادغام پیدا نشد.' };
+        }
+        const phoneOf = (c: Contact) => normalizePhone(c.phone) ?? c.phone;
+        if (duplicates.some((c) => phoneOf(c) !== phoneOf(primary))) {
+          return { ok: false, error: 'فقط مخاطبان با شماره یکسان قابل ادغام‌اند.' };
+        }
+        const result = mergeDuplicateContacts({
+          primary,
+          duplicates,
+          conversations: current.conversations,
+          campaigns: current.campaigns,
+          occasions: current.occasions,
+          campaignRecipients: current.campaignRecipients,
+          archiveEvents: current.archiveEvents,
+          sendSchedules: current.sendSchedules,
+          sendJobs: current.sendJobs,
+          followUps: current.followUps,
+        });
+        setState((prev) => ({
+          ...prev,
+          contacts: prev.contacts
+            .filter((c) => !result.removedIds.includes(c.id))
+            .map((c) => (c.id === primaryId ? result.merged : c)),
+          conversations: result.conversations,
+          campaigns: result.campaigns,
+          occasions: result.occasions,
+          campaignRecipients: result.campaignRecipients,
+          archiveEvents: result.archiveEvents,
+          sendSchedules: result.sendSchedules,
+          sendJobs: result.sendJobs,
+          followUps: result.followUps,
+        }));
+        const entries: DbBatchEntry[] = [
+          { store: 'contacts', value: result.merged },
+          ...result.removedIds.map((id) => ({ store: 'contacts' as const, deleteId: id })),
+        ];
+        const addChanged = (
+          store: 'conversations' | 'campaigns' | 'occasions' | 'campaignRecipients' | 'archiveEvents' | 'sendSchedules' | 'sendJobs' | 'followUps',
+          before: unknown[],
+          after: unknown[],
+        ) => {
+          after.forEach((row, index) => {
+            if (row !== before[index]) entries.push({ store, value: row });
+          });
+        };
+        addChanged('conversations', current.conversations, result.conversations);
+        addChanged('campaigns', current.campaigns, result.campaigns);
+        addChanged('occasions', current.occasions, result.occasions);
+        addChanged('campaignRecipients', current.campaignRecipients, result.campaignRecipients);
+        addChanged('archiveEvents', current.archiveEvents, result.archiveEvents);
+        addChanged('sendSchedules', current.sendSchedules, result.sendSchedules);
+        addChanged('sendJobs', current.sendJobs, result.sendJobs);
+        addChanged('followUps', current.followUps, result.followUps);
+        void dbPutBatch(entries);
+        syncContactSuppression(result.merged);
+        log({
+          area: 'contacts',
+          action: 'ادغام مخاطب تکراری',
+          detail: `${duplicates.length} پرونده در «${result.merged.firstName} ${result.merged.lastName}» ادغام شد.`,
+        });
+        return { ok: true };
+      },
       setConversationBucket: (id, bucket) => {
         setState((prev) => {
           const target = prev.conversations.find((c) => c.id === id);
@@ -2240,7 +2310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         JSON.stringify(
           {
             app: 'YARMAK',
-            version: 6,
+            version: DB_VERSION,
             exportedAt: isoNow(),
             data: {
               contacts: s.contacts,

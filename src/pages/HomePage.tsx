@@ -36,6 +36,7 @@ import { buildAudience, evaluatePolicy, findPolicy } from '../lib/campaign';
 import { businessToolsEnabled, planOf, proToolsVisible } from '../lib/plan';
 import { canProcessPlusQueue } from '../lib/sendQueue';
 import { countDueFollowUps } from '../lib/followUps';
+import { upcomingOccasions } from '../lib/occasions';
 import { checkSmsPermissions, isNativeApp } from '../services/smsGateway';
 import { INBOX_BUCKET_LABELS } from '../lib/inboxClassifier';
 import type { Conversation, InboxBucket as Bucket, InboxMeta } from '../lib/types';
@@ -80,6 +81,7 @@ const QUICK = {
   importContacts: { to: '/contacts/import', label: 'ورود مخاطب', icon: Upload },
   newCampaign: { to: '/campaigns/new', label: 'کمپین جدید', icon: Send },
   groups: { to: '/contacts?tab=groups', label: 'گروه‌ها', icon: Users },
+  bulkImport: { to: '/contacts/bulk-import', label: 'ورود گروهی مخاطب', icon: Users },
   archive: { to: '/archive', label: 'بایگانی ناموفق', icon: Archive },
   occasions: { to: '/occasions', label: 'مناسبت‌ها', icon: CalendarClock },
   queue: { to: '/queue', label: 'صف ارسال', icon: CalendarClock },
@@ -96,7 +98,7 @@ const BASE_QUICK_ACTIONS: QuickAction[] = [
   QUICK.occasions,
 ];
 
-const ADVANCED_QUICK_ACTIONS: QuickAction[] = [QUICK.newCampaign, QUICK.archive];
+const ADVANCED_QUICK_ACTIONS: QuickAction[] = [QUICK.newCampaign, QUICK.bulkImport, QUICK.archive];
 
 function faNumber(value: number, max = 999): string {
   return value > max ? `${digitsFa(max)}+` : value.toLocaleString('fa-IR');
@@ -261,7 +263,7 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
 }
 
 export default function HomePage() {
-  const { contacts, conversations, campaigns, sims, syncSims, inboxOf, suppression, settings, followUps } = useApp();
+  const { contacts, conversations, campaigns, occasions, sims, syncSims, inboxOf, suppression, settings, followUps } = useApp();
   const { notify } = useToast();
   const now = new Date();
   const simpleMode = !businessToolsEnabled(settings, now);
@@ -269,6 +271,7 @@ export default function HomePage() {
   const proAccent = planOf(settings, now) === 'pro';
   const dueFollowUps = countDueFollowUps(followUps, canProcessPlusQueue(settings, now), now);
   const quickActions: QuickAction[] = [...BASE_QUICK_ACTIONS, ...(showProTools ? [QUICK.followUps, QUICK.myReport] : [])];
+  const upcoming = useMemo(() => upcomingOccasions({ occasions, contacts, days: 14 }), [occasions, contacts]);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -422,6 +425,61 @@ export default function HomePage() {
               <div className="flex min-h-[60px] items-center gap-2.5 rounded-card border border-line bg-card p-3.5 text-[14px] text-muted">
                 <CheckCircle2 size={20} className="shrink-0 text-evergreen" />
                 امروز کار فوری ندارید.
+              </div>
+            )}
+          </section>
+
+          <section className="mb-5" aria-label="مناسبت‌های نزدیک">
+            <SectionHeading
+              title="مناسبت‌های نزدیک"
+              action={
+                <Link
+                  to="/occasions"
+                  className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-evergreen-strong"
+                >
+                  همه مناسبت‌ها
+                  <ChevronLeft size={16} />
+                </Link>
+              }
+            />
+            {upcoming.length === 0 ? (
+              <div className="flex min-h-[60px] items-center gap-2.5 rounded-card border border-line bg-card p-3.5 text-[14px] text-muted">
+                <CalendarDays size={20} className="shrink-0 text-evergreen" />
+                در ۱۴ روز آینده مناسبت یا سررسیدی ندارید.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {upcoming.slice(0, 4).map((item) => (
+                  <Link
+                    key={`${item.occasionId}|${item.eventDate}`}
+                    to="/occasions"
+                    className="flex min-h-[68px] items-center gap-3 rounded-card border border-line bg-card p-3.5 shadow-card transition active:bg-warm"
+                  >
+                    <span
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-[12px] ${
+                        item.kind === 'due' ? 'bg-warning/15 text-warning' : 'bg-evergreen-soft text-evergreen'
+                      }`}
+                    >
+                      {item.kind === 'due' ? <CalendarClock size={20} /> : <CalendarDays size={20} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold leading-6 text-ink">
+                        {item.kind === 'due' ? `${item.title} • ${item.name}` : `تولد ${item.name}`}
+                      </p>
+                      <p className="mt-0.5 truncate text-[13px] leading-6 text-muted">
+                        {formatJalali(`${item.eventDate}T12:00:00`)} •{' '}
+                        {item.daysUntil === 0 ? 'امروز' : item.daysUntil === 1 ? 'فردا' : `${digitsFa(item.daysUntil)} روز دیگر`}
+                        {item.autoDisabled ? ' • ارسال خودکار خاموش' : ''}
+                      </p>
+                    </div>
+                    <ChevronLeft size={18} className="shrink-0 text-evergreen" />
+                  </Link>
+                ))}
+                {upcoming.length > 4 && (
+                  <p className="px-1 text-[13px] text-muted">
+                    {digitsFa(upcoming.length - 4)} مناسبت دیگر در ۱۴ روز آینده
+                  </p>
+                )}
               </div>
             )}
           </section>

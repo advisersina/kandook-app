@@ -23,7 +23,6 @@ import {
   Input,
   Modal,
   PageHeader,
-  TextArea,
   SearchInput,
   Select,
   useToast,
@@ -35,7 +34,7 @@ import { contactGroupIds } from '../lib/inboxClassifier';
 import type { Contact, ContactGroup } from '../lib/types';
 
 export default function ContactsPage() {
-  const { contacts, groups, deleteContacts, saveGroup, deleteGroup, importContacts, log } = useApp();
+  const { contacts, groups, deleteContacts, mergeContacts, saveGroup, deleteGroup } = useApp();
   const { notify } = useToast();
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
@@ -48,19 +47,24 @@ export default function ContactsPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [groupModal, setGroupModal] = useState(false);
   const [newGroup, setNewGroup] = useState({ name: '', description: '' });
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkText, setBulkText] = useState('');
-  const [bulkGroup, setBulkGroup] = useState('');
-  const [bulkConsent, setBulkConsent] = useState<'pending' | 'granted'>('pending');
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeSelections, setMergeSelections] = useState<Record<string, string>>({});
 
-  const duplicateIds = useMemo(() => {
-    const map = new Map<string, string[]>();
+  const duplicateGroups = useMemo(() => {
+    const map = new Map<string, Contact[]>();
     contacts.forEach((c) => {
       const key = normalizePhone(c.phone) ?? c.phone;
-      map.set(key, [...(map.get(key) ?? []), c.id]);
+      map.set(key, [...(map.get(key) ?? []), c]);
     });
-    return new Set([...map.values()].filter((ids) => ids.length > 1).flat());
+    return [...map.entries()]
+      .filter(([, members]) => members.length > 1)
+      .map(([phone, members]) => ({ phone, contacts: members }));
   }, [contacts]);
+
+  const duplicateIds = useMemo(
+    () => new Set(duplicateGroups.flatMap((group) => group.contacts.map((c) => c.id))),
+    [duplicateGroups],
+  );
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -108,46 +112,31 @@ export default function ContactsPage() {
     notify('فایل JSON روی دستگاه ذخیره شد.');
   };
 
-  const doBulkImport = () => {
-    const lines = bulkText.split(/[\n,;]+/).map((v) => v.trim()).filter(Boolean);
-    const seen = new Set<string>();
-    const created: Contact[] = [];
-    lines.forEach((raw) => {
-      const phone = normalizePhone(raw);
-      if (!phone) return;
-      if (seen.has(phone)) return;
-      seen.add(phone);
-      if (contacts.some((c) => (normalizePhone(c.phone) ?? c.phone) === phone)) return;
-      created.push({
-        id: uid('ct'),
-        firstName: 'مخاطب',
-        lastName: '',
-        phone,
-        city: '',
-        business: '',
-        groupId: bulkGroup || null,
-        groupIds: bulkGroup ? [bulkGroup] : [],
-        tags: [],
-        favorite: false,
-        customFields: [],
-        createdAt: isoNow(),
-        source: 'manual',
-        consent: bulkConsent,
-        consentDate: bulkConsent === 'granted' ? isoNow() : null,
-        unsubscribed: false,
-        unsubscribedAt: null,
-        notes: 'ورود گروهی',
-      });
+  const openMerge = () => {
+    const selections: Record<string, string> = {};
+    duplicateGroups.forEach((group) => {
+      const oldest = [...group.contacts].sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      )[0];
+      if (oldest) selections[group.phone] = oldest.id;
     });
-    if (created.length === 0) {
-      notify('شماره معتبر جدیدی پیدا نشد.', 'info');
+    setMergeSelections(selections);
+    setMergeOpen(true);
+  };
+
+  const mergeGroup = (phone: string) => {
+    const group = duplicateGroups.find((item) => item.phone === phone);
+    if (!group) return;
+    const primaryId = mergeSelections[phone] ?? group.contacts[0]?.id;
+    if (!primaryId) return;
+    const duplicateIdsInGroup = group.contacts.filter((c) => c.id !== primaryId).map((c) => c.id);
+    const result = mergeContacts(primaryId, duplicateIdsInGroup);
+    if (!result.ok) {
+      notify(result.error ?? 'ادغام ناموفق بود.', 'error');
       return;
     }
-    importContacts(created);
-    log({ area: 'contacts', action: 'ورود گروهی مخاطب', detail: `${created.length} مخاطب به‌صورت گروهی وارد شد.` });
-    notify(`${created.length.toLocaleString('fa-IR')} مخاطب اضافه شد.`);
-    setBulkText('');
-    setBulkOpen(false);
+    setSelected((prev) => prev.filter((id) => !duplicateIdsInGroup.includes(id)));
+    notify(`${duplicateIdsInGroup.length.toLocaleString('fa-IR')} پرونده تکراری ادغام شد.`);
   };
 
   return (
@@ -160,7 +149,6 @@ export default function ContactsPage() {
             <Link to="/contacts/import" className="hidden sm:block">
               <Button variant="outline" size="sm" icon={<FileSpreadsheet size={15} />}>ورود فایل</Button>
             </Link>
-            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>ورود گروهی</Button>
             <Link to="/contacts/new">
               <Button size="sm" icon={<UserPlus size={15} />}>مخاطب جدید</Button>
             </Link>
@@ -224,6 +212,14 @@ export default function ContactsPage() {
           >
             فقط شماره‌های تکراری ({duplicateIds.size.toLocaleString('fa-IR')})
           </button>
+          {duplicateIds.size > 0 && (
+            <button
+              onClick={openMerge}
+              className="rounded-full border border-evergreen/35 bg-evergreen-soft px-3 py-1 text-[13px] font-medium text-evergreen-strong hover:border-evergreen/60"
+            >
+              ادغام دستی تکراری‌ها
+            </button>
+          )}
           {(query || groupFilter !== 'all' || tagFilter !== 'all' || favoriteOnly || consentFilter !== 'all' || duplicatesOnly) && (
             <button
               onClick={() => {
@@ -327,34 +323,79 @@ export default function ContactsPage() {
       />
 
       <Modal
-        open={bulkOpen}
-        onClose={() => setBulkOpen(false)}
-        title="ورود گروهی مخاطب"
+        open={mergeOpen}
+        onClose={() => setMergeOpen(false)}
+        title="ادغام دستی مخاطبان تکراری"
         footer={
-          <Button className="w-full" onClick={doBulkImport} disabled={!bulkText.trim()}>
-            ورود گروهی
+          <Button variant="outline" className="w-full" onClick={() => setMergeOpen(false)}>
+            بستن
           </Button>
         }
       >
-        <div className="space-y-3">
-          <Field label="شماره‌ها" hint="هر شماره در یک خط یا با کاما.">
-            <TextArea value={bulkText} onChange={(e) => setBulkText(e.target.value)} rows={6} placeholder={'09120000101\n09120000102'} className="ltr text-left" />
-          </Field>
-          <Field label="گروه (اختیاری)">
-            <Select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)}>
-              <option value="">بدون گروه</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="وضعیت رضایت">
-            <Select value={bulkConsent} onChange={(e) => setBulkConsent(e.target.value as 'pending' | 'granted')}>
-              <option value="pending">بدون رضایت ثبت‌شده</option>
-              <option value="granted">رضایت داده</option>
-            </Select>
-          </Field>
-        </div>
+        <p className="mb-3 text-[13px] leading-6 text-muted">
+          برای هر شماره یک مخاطب را به‌عنوان پرونده اصلی انتخاب کنید. نام‌های خالی پر می‌شوند، گروه‌ها و برچسب‌ها یکی می‌شوند و اگر یکی از پرونده‌ها لغو عضویت یا خاموش‌بودن ارسال خودکار داشته باشد، آن وضعیت حفظ می‌شود. این کار قابل بازگشت نیست.
+        </p>
+        {duplicateGroups.length === 0 ? (
+          <p className="rounded-[14px] border border-line bg-warm/60 p-3 text-[14px] text-muted">
+            مخاطب تکراری وجود ندارد.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {duplicateGroups.map((group) => {
+              const primaryId = mergeSelections[group.phone] ?? group.contacts[0]?.id ?? '';
+              const primary = group.contacts.find((c) => c.id === primaryId) ?? group.contacts[0];
+              return (
+                <div key={group.phone} className="rounded-[15px] border border-line p-3">
+                  <p className="ltr mb-2 text-right text-[14px] font-semibold text-ink">{formatPhone(group.phone)}</p>
+                  <div className="space-y-2">
+                    {group.contacts.map((c) => {
+                      const checked = c.id === primaryId;
+                      return (
+                        <label
+                          key={c.id}
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-[12px] border p-2.5 transition ${
+                            checked ? 'border-forest bg-forest/[0.05]' : 'border-line-soft hover:bg-warm/60'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`merge-${group.phone}`}
+                            checked={checked}
+                            onChange={() => setMergeSelections((prev) => ({ ...prev, [group.phone]: c.id }))}
+                            className="mt-1 h-4 w-4 accent-evergreen"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[14px] font-medium text-ink">
+                              {c.firstName} {c.lastName}
+                              {checked && <span className="mr-2 text-[12px] font-normal text-evergreen">پرونده اصلی</span>}
+                            </span>
+                            <span className="mt-0.5 block text-[12px] leading-5 text-muted">
+                              {c.city || 'بدون شهر'} • {c.business || 'بدون کسب‌وکار'} • {CONSENT_LABELS[c.consent].label}
+                              {c.unsubscribed ? ' • لغو عضویت' : ''} • {formatJalali(c.createdAt)}
+                            </span>
+                            {(c.notes || (c.tags ?? []).length > 0) && (
+                              <span className="mt-0.5 block truncate text-[12px] text-muted">
+                                {(c.tags ?? []).map((tag) => `#${tag}`).join(' ')} {c.notes}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    size="sm"
+                    className="mt-2.5 w-full"
+                    disabled={!primary}
+                    onClick={() => mergeGroup(group.phone)}
+                  >
+                    ادغام در «{primary?.firstName} {primary?.lastName}»
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Modal>
 
       <Modal

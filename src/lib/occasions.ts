@@ -3,6 +3,7 @@ import type {
   Contact,
   DueKind,
   Occasion,
+  OccasionKind,
   OccasionSend,
   PolicyRule,
   Sim,
@@ -299,6 +300,69 @@ function rowOf(
     messageText: renderOccasionMessage(c.occasion, c.eventDate, discountCode, contact),
     autoDisabled: Boolean(contact?.occasionAutoOptOut),
   };
+}
+
+export interface UpcomingOccasion {
+  occasionId: string;
+  kind: OccasionKind;
+  contactId: string | null;
+  phone: string;
+  name: string;
+  title: string;
+  eventDate: string;
+  /** 0 means today. */
+  daysUntil: number;
+  autoDisabled: boolean;
+}
+
+/** Active occasions and due reminders that fall in the next `days` days (today included). */
+export function upcomingOccasions(args: {
+  occasions: Occasion[];
+  contacts: Contact[];
+  days?: number;
+  now?: Date;
+}): UpcomingOccasion[] {
+  const now = args.now ?? new Date();
+  const days = Math.max(0, args.days ?? 14);
+  const today = dayKey(now);
+  const lastDay = addDaysKey(today, days);
+  const currentJy = dateToJalaali(now).jy;
+  const contactById = new Map(args.contacts.map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  const out: UpcomingOccasion[] = [];
+
+  args.occasions
+    .filter((o) => o.active)
+    .forEach((o) => {
+      const years = o.kind === 'birthday' ? [currentJy, currentJy + 1] : [o.jalali.year ?? currentJy];
+      years.forEach((jy) => {
+        const occ = occurrence(o, jy);
+        if (!occ || occ.eventDate < today || occ.eventDate > lastDay) return;
+        const key = `${o.id}|${occ.eventDate}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const contact = o.contactId ? contactById.get(o.contactId) : undefined;
+        const fullName = contact ? `${contact.firstName} ${contact.lastName}`.trim() : '';
+        out.push({
+          occasionId: o.id,
+          kind: o.kind,
+          contactId: o.contactId ?? null,
+          phone: o.phone,
+          name: fullName || o.name,
+          title: o.kind === 'due' ? o.title || 'سررسید' : 'تولد',
+          eventDate: occ.eventDate,
+          daysUntil: Math.max(0, daysBetweenKeys(occ.eventDate, today)),
+          autoDisabled: Boolean(contact?.occasionAutoOptOut),
+        });
+      });
+    });
+
+  return out.sort(
+    (a, b) =>
+      a.eventDate.localeCompare(b.eventDate) ||
+      priorityOf(a.kind) - priorityOf(b.kind) ||
+      a.name.localeCompare(b.name, 'fa'),
+  );
 }
 
 export const STATUS_LABELS: Record<PlannedStatus, string> = {

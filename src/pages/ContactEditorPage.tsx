@@ -151,7 +151,7 @@ export default function ContactEditorPage() {
         {duplicate && (
           <div className="mt-3">
             <Callout tone="warning" title="شماره تکراری">
-              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. یارمک پرونده‌ها را خودکار ادغام نمی‌کند؛ برای جلوگیری از ارسال دوباره، پرونده تکراری نسازید.
+              این شماره برای «{duplicate.firstName} {duplicate.lastName}» ثبت شده است. یارمک پرونده‌ها را خودکار ادغام نمی‌کند؛ برای جلوگیری از ارسال دوباره، پرونده تکراری نسازید. برای ادغام دستی، از دکمه «ادغام دستی تکراری‌ها» در صفحه مخاطبان استفاده کنید.
               <Link to={`/contacts/${duplicate.id}`} className="mr-1 font-medium text-evergreen underline">مشاهده پرونده موجود</Link>
             </Callout>
           </div>

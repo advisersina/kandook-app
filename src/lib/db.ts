@@ -1,8 +1,8 @@
 import type { DbShape } from './types';
 
 const DB_NAME = 'kandook-local';
-/** v6 adds personal follow-ups. Existing stores are never dropped. */
-export const DB_VERSION = 6;
+/** v6 adds personal follow-ups. v7 reserves the next schema version for Yarmak Pro data. Existing stores are never dropped. */
+export const DB_VERSION = 7;
 export const STORES = [
   'contacts',
   'groups',

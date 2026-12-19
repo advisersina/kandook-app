@@ -14,6 +14,7 @@ import SendQueuePage from './pages/SendQueuePage';
 import ContactsPage from './pages/ContactsPage';
 import ContactEditorPage from './pages/ContactEditorPage';
 import ImportContactsPage from './pages/ImportContactsPage';
+import BulkImportContactsPage from './pages/BulkImportContactsPage';
 import CampaignsPage from './pages/CampaignsPage';
 import CampaignWizardPage from './pages/CampaignWizardPage';
 import CampaignDetailPage from './pages/CampaignDetailPage';
@@ -110,6 +111,7 @@ export default function App() {
         <Route path="contacts/new" element={<ContactEditorPage />} />
         <Route path="contacts/:id" element={<ContactEditorPage />} />
         <Route element={<BusinessOnly />}>
+          <Route path="contacts/bulk-import" element={<BulkImportContactsPage />} />
           <Route path="archive" element={<ArchivePage />} />
           <Route path="campaigns" element={<CampaignsPage />} />
           <Route path="campaigns/new" element={<CampaignWizardPage />} />

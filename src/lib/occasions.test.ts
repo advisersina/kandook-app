@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildOccasionPlan } from './occasions';
+import { buildOccasionPlan, upcomingOccasions } from './occasions';
+import { dateToJalaali } from './jalali';
 import { OPERATOR_RULES } from './operatorRules';
 import type { Contact, Occasion, OccasionSend, Sim } from './types';
 
@@ -92,5 +93,22 @@ describe('occasions', () => {
     };
     const plan1 = buildOccasionPlan({ occasions: [occasion], contacts: [contact], sends: [send], sim, policy, days: 14 });
     expect(plan1.rows.find((r) => r.key === first.key)).toBeUndefined();
+  });
+
+  it('lists upcoming occasions for the next 14 days and skips inactive or far ones', () => {
+    const now = new Date(2026, 5, 10, 12, 0, 0);
+    const j = dateToJalaali(now);
+    const todayBirthday: Occasion = { ...occasion, jalali: { year: null, month: j.jm, day: j.jd } };
+    const inactive: Occasion = { ...occasion, id: 'o2', active: false, jalali: { year: null, month: j.jm, day: j.jd } };
+    const far: Occasion = {
+      ...occasion,
+      id: 'o3',
+      jalali: { year: j.jy, month: ((j.jm + 6) % 12) + 1, day: 1 },
+      kind: 'due',
+      dueKind: 'installment',
+    };
+    const rows = upcomingOccasions({ occasions: [todayBirthday, inactive, far], contacts: [contact], now, days: 14 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ occasionId: 'o1', kind: 'birthday', daysUntil: 0, name: 'سارا احمدی' });
   });
 });
