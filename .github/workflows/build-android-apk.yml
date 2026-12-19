@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    tags: ['v*']
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -33,6 +37,16 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Read app version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")
+          test -n "$VERSION"
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=yarmak-${VERSION}.apk" >> "$GITHUB_OUTPUT"
+          echo "APK_NAME=yarmak-${VERSION}.apk" >> "$GITHUB_ENV"
 
       - name: Diagnose toolchain
         run: |
@@ -116,11 +130,31 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           echo "--- manifest badging ---"
           "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" || true
-          cp "$APK" android/app/build/outputs/apk/release/kandook-release.apk
+          cp "$APK" "android/app/build/outputs/apk/release/$APK_NAME"
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: kandook-release-apk
-          path: android/app/build/outputs/apk/release/kandook-release.apk
+          path: android/app/build/outputs/apk/release/${{ steps.version.outputs.apk_name }}
           if-no-files-found: error
+
+      - name: Publish signed APK to GitHub Release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+          ASSET: android/app/build/outputs/apk/release/${{ steps.version.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          NOTES="APK امضاشده یارمک ${TAG} برای نصب مستقیم روی گوشی اندروید."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "یارمک ${TAG}" --notes "$NOTES" --latest
+          fi
+          echo "Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"

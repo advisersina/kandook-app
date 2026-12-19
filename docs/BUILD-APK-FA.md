@@ -35,8 +35,61 @@ KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=... \
 
 ## GitHub Actions
 
-workflow با نام **Build Android APK** همین مراحل را اجرا می‌کند و artifact را با نام `kandook-release-apk`
-می‌سازد (نام فنی artifact برای سازگاری با workflow فعلی حفظ شده است). کلید امضا فقط در GitHub Secrets نگه داشته می‌شود.
+workflow با نام **Build Android APK** همین مراحل را اجرا می‌کند، امضای APK را بررسی می‌کند و فایل
+`yarmak-<version>.apk` را می‌سازد. روی push معمولی به `main` یا `master` فقط artifact با نام
+`kandook-release-apk` ساخته می‌شود. برای ساخت GitHub Release یکی از این دو کار را انجام دهید:
+
+- در تب Actions، workflow **Build Android APK** را با دکمه **Run workflow** اجرا کنید.
+- یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.1` و سپس `git push origin v2.0.0-beta.1`).
+
+در این حالت workflow تگ `v<version>` (یا تگ push‌شده) را در بخش Releases می‌سازد یا به‌روز می‌کند و
+فایل APK امضاشده را با نام `yarmak-<version>.apk` برای دانلود مستقیم روی گوشی قرار می‌دهد. اگر Release همان تگ از قبل
+وجود داشته باشد، فایل APK آن جایگزین می‌شود.
+
+### تنظیم Secretها
+
+در GitHub به مسیر **Settings → Secrets and variables → Actions → New repository secret** بروید و
+چهار Secret زیر را بسازید. مقدارها را فقط در GitHub وارد کنید و در فایل، commit یا گفت‌وگو قرار ندهید.
+
+| نام Secret | مقدار |
+|---|---|
+| `KEYSTORE_BASE64` | خروجی base64 از فایل `android/app/release.keystore` |
+| `KEYSTORE_PASSWORD` | رمز مخزن کلید (store password) |
+| `KEY_ALIAS` | نام مستعار کلید امضا (key alias) |
+| `KEY_PASSWORD` | رمز خود کلید امضا (key password) |
+
+برای ساختن مقدار `KEYSTORE_BASE64` از همان keystore پروژه، یکی از دستورهای زیر را اجرا کنید و
+خروجی یک‌خطی را کپی کنید:
+
+```bash
+# Linux
+tr -d '\n' < android/app/release.keystore | base64 -w0
+
+# macOS
+tr -d '\n' < android/app/release.keystore | base64
+```
+
+```powershell
+# Windows PowerShell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("android\app\release.keystore"))
+```
+
+اگر نام alias را به خاطر ندارید، با دستور زیر و رمز مخزن کلید آن را ببینید:
+
+```bash
+keytool -list -keystore android/app/release.keystore
+```
+
+نکته‌ها:
+
+- برای نسخه بعدی، `version` در `package.json` و `versionName` و `versionCode` در
+  `android/app/build.gradle` را بزرگ‌تر کنید و سپس workflow را اجرا کنید.
+- همین keystore و رمزها را برای نسخه‌های بعدی نگه دارید. امضای متفاوت باعث خطای
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` روی گوشی می‌شود.
+- اگر مرحله ساخت Release با خطای دسترسی (403) متوقف شد، در **Settings → Actions → General →
+  Workflow permissions** گزینه **Read and write permissions** را فعال کنید.
+- بعد از پایان workflow، لینک Release در خلاصه اجرا چاپ می‌شود. فایل APK را از همان صفحه Release
+  در گوشی دانلود و نصب کنید.
 
 ## نصب روی گوشی
 
