@@ -39,12 +39,15 @@ workflow با نام **Build Android APK** همین مراحل را اجرا م�
 `yarmak-<version>.apk` را می‌سازد. روی push معمولی به `main` یا `master` فقط artifact با نام
 `kandook-release-apk` ساخته می‌شود. برای ساخت GitHub Release یکی از این دو کار را انجام دهید:
 
-- در تب Actions، workflow **Build Android APK** را با دکمه **Run workflow** اجرا کنید.
+- در تب Actions، workflow **Build Android APK** را از شاخه `main` با دکمه **Run workflow** اجرا کنید.
 - یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.1` و سپس `git push origin v2.0.0-beta.1`).
 
-در این حالت workflow تگ `v<version>` (یا تگ push‌شده) را در بخش Releases می‌سازد یا به‌روز می‌کند و
-فایل APK امضاشده را با نام `yarmak-<version>.apk` برای دانلود مستقیم روی گوشی قرار می‌دهد. اگر Release همان تگ از قبل
-وجود داشته باشد، فایل APK آن جایگزین می‌شود.
+فقط اجرای دستی از شاخه `main` یا push تگ `v*` در GitHub Release منتشر می‌شود. تگ باید دقیقاً برابر
+`v<version>` با مقدار `version` در `package.json` باشد. workflow پیش از انتشار، بسته و نسخه داخل APK را هم
+بررسی می‌کند.
+
+در این حالت workflow Release را می‌سازد یا به‌روز می‌کند و فایل APK امضاشده را با نام `yarmak-<version>.apk`
+برای دانلود مستقیم روی گوشی قرار می‌دهد. اگر Release همان تگ از قبل وجود داشته باشد، فایل APK آن جایگزین می‌شود.
 
 ### تنظیم Secretها
 
@@ -59,14 +62,14 @@ workflow با نام **Build Android APK** همین مراحل را اجرا م�
 | `KEY_PASSWORD` | رمز خود کلید امضا (key password) |
 
 برای ساختن مقدار `KEYSTORE_BASE64` از همان keystore پروژه، یکی از دستورهای زیر را اجرا کنید و
-خروجی یک‌خطی را کپی کنید:
+خروجی را کامل کپی کنید:
 
 ```bash
 # Linux
-tr -d '\n' < android/app/release.keystore | base64 -w0
+base64 -w0 android/app/release.keystore
 
 # macOS
-tr -d '\n' < android/app/release.keystore | base64
+base64 -i android/app/release.keystore | tr -d '\n'
 ```
 
 ```powershell
@@ -82,8 +85,9 @@ keytool -list -keystore android/app/release.keystore
 
 نکته‌ها:
 
-- برای نسخه بعدی، `version` در `package.json` و `versionName` و `versionCode` در
-  `android/app/build.gradle` را بزرگ‌تر کنید و سپس workflow را اجرا کنید.
+- برای نسخه بعدی، `version` در `package.json` و همین مقدار را در `versionName` و همچنین `versionCode` را
+  در `android/app/build.gradle` بزرگ‌تر کنید و سپس workflow را از `main` اجرا کنید یا تگ `v<version>` را
+  push کنید.
 - همین keystore و رمزها را برای نسخه‌های بعدی نگه دارید. امضای متفاوت باعث خطای
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE` روی گوشی می‌شود.
 - اگر مرحله ساخت Release با خطای دسترسی (403) متوقف شد، در **Settings → Actions → General →

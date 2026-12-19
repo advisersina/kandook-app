@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node 24
         uses: actions/setup-node@v7
@@ -44,6 +46,10 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")
           test -n "$VERSION"
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version v${VERSION}" >&2
+            exit 1
+          fi
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
           echo "apk_name=yarmak-${VERSION}.apk" >> "$GITHUB_OUTPUT"
           echo "APK_NAME=yarmak-${VERSION}.apk" >> "$GITHUB_ENV"
@@ -70,22 +76,38 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
-          # API 37 has no "platforms;android-37" package. It ships as a minor
-          # version, "platforms;android-37.0". AGP 9.4 reads that folder for
-          # compileSdk = 37, so no symlink or rename is needed.
-          install() {
-            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "$@" \
-              || sudo "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "$@"
-          }
+          # "yes" exits first, so ignore its status and the broken pipe message.
+          ( yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 ) || true
 
-          # "yes" exits before sdkmanager reads every line. Ignore that status.
-          ( yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 ) \
-            || ( yes | sudo "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 ) \
-            || true
+          # API 37 ships as android-37.0, android-37.1, ...; there is no
+          # "platforms;android-37" package. Install the first one that exists.
+          PLATFORM=""
+          for pkg in "platforms;android-37.0" "platforms;android-37.1" "platforms;android-37.2"; do
+            if "$SDKMANAGER" --list 2>/dev/null | grep -qF "$pkg"; then
+              "$SDKMANAGER" "$pkg" > /dev/null
+              PLATFORM="${pkg#platforms;}"
+              break
+            fi
+          done
+          if [ -z "$PLATFORM" ]; then
+            echo "ERROR: no API 37 platform is available in the SDK repository."
+            exit 1
+          fi
 
-          install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
-          ls "$ANDROID_HOME/platforms"
-          echo "SDK ready"
+          # compileSdk 37 resolves through the platforms/android-37 folder.
+          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s "$ANDROID_HOME/platforms/$PLATFORM" "$ANDROID_HOME/platforms/android-37" 2>/dev/null \
+              || sudo ln -s "$ANDROID_HOME/platforms/$PLATFORM" "$ANDROID_HOME/platforms/android-37"
+          fi
+          ls -l "$ANDROID_HOME/platforms"
+
+          "$SDKMANAGER" "platform-tools" > /dev/null
+          if "$SDKMANAGER" --list 2>/dev/null | grep -qF "build-tools;37.0.0"; then
+            "$SDKMANAGER" "build-tools;37.0.0" > /dev/null
+          else
+            echo "build-tools;37.0.0 is not listed; Gradle will use its default."
+          fi
+          echo "SDK ready: platform $PLATFORM"
 
       - name: Decode keystore from secrets
         env:
@@ -115,7 +137,7 @@ jobs:
         run: ./gradlew assembleRelease --stacktrace
 
       # A green build is not proof that the APK is installable. Check the real
-      # file: it must exist, be zip aligned, and carry v1 + v2 + v3 signatures.
+      # file: it must exist, be zip aligned, and carry v2 + v3 signatures.
       - name: Verify signed APK
         run: |
           set -e
@@ -129,7 +151,10 @@ jobs:
           echo "--- apksigner verify ---"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           echo "--- manifest badging ---"
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" || true
+          BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
+          printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" || true
+          printf '%s\n' "$BADGING" | grep -q "package: name='ir.kandook.app'.*versionName='${VERSION}'" \
+            || { echo "APK package or version does not match package.json"; exit 1; }
           cp "$APK" "android/app/build/outputs/apk/release/$APK_NAME"
 
       - name: Upload signed APK artifact
@@ -140,7 +165,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish signed APK to GitHub Release
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.value }}
