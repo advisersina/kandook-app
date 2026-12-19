@@ -139,6 +139,8 @@ jobs:
       # A green build is not proof that the APK is installable. Check the real
       # file: it must exist, be zip aligned, and carry v2 + v3 signatures.
       - name: Verify signed APK
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -e
           APK=android/app/build/outputs/apk/release/app-release.apk
