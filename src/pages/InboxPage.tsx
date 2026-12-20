@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Inbox, MessageSquarePlus, Search, Settings2, Star, Undo2 } from 'lucide-react';
+import { Archive, Inbox, MessageSquarePlus, Plus, Search, Settings2, Star, Undo2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Card, Checkbox, EmptyState, Modal, PageHeader, SearchInput, SegmentedTabs, Select, useToast } from '../components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
 import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
-import { readDeviceInbox } from '../services/smsGateway';
-import { INBOX_BUCKET_LABELS, senderKey } from '../lib/inboxClassifier';
+import { INBOX_BUCKET_LABELS, normalizeSenderAddress, senderKey } from '../lib/inboxClassifier';
 import type { Conversation, InboxMeta, SenderRule } from '../lib/types';
 
 const TABS = [
@@ -41,7 +40,10 @@ export default function InboxPage() {
   const initialTab = searchParams.get('view') ?? 'all';
   const [tab, setTab] = useState(VALID_TABS.has(initialTab) ? initialTab : 'all');
   const [query, setQuery] = useState('');
-  const [syncing, setSyncing] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [manualSender, setManualSender] = useState('');
+  const [manualBody, setManualBody] = useState('');
+  const [manualError, setManualError] = useState('');
   const [advertisingKindFilter, setAdvertisingKindFilter] = useState<'all' | 'promotional' | 'service' | 'unknown'>('all');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -61,17 +63,31 @@ export default function InboxPage() {
     setSelectedIds(new Set());
   };
 
-  const syncInbox = async () => {
-    setSyncing(true);
-    try {
-      const messages = await readDeviceInbox(200);
-      const added = importIncoming(messages);
-      notify(added > 0 ? `${added.toLocaleString('fa-IR')} پیامک از گوشی اضافه شد.` : 'پیامک جدیدی پیدا نشد.', added > 0 ? 'success' : 'info');
-    } catch (e) {
-      notify(e instanceof Error ? e.message : 'خواندن پیامک‌های گوشی ناموفق بود.', 'error');
-    } finally {
-      setSyncing(false);
+  const openAddMessage = () => {
+    setManualSender('');
+    setManualBody('');
+    setManualError('');
+    setAddOpen(true);
+  };
+
+  const addManualMessage = () => {
+    const sender = normalizeSenderAddress(manualSender);
+    const body = manualBody.trim();
+    if (!manualSender.trim()) {
+      setManualError('شماره یا نام فرستنده را وارد کنید.');
+      return;
     }
+    if (!sender) {
+      setManualError('فرستنده معتبر نیست. شماره موبایل، کد کوتاه یا نام فرستنده را وارد کنید.');
+      return;
+    }
+    if (!body) {
+      setManualError('متن پیام را وارد کنید.');
+      return;
+    }
+    importIncoming([{ phoneNumber: manualSender.trim(), body, date: Date.now() }]);
+    notify('پیام به صندوق اضافه شد.', 'success');
+    setAddOpen(false);
   };
 
   const metaMap = useMemo(() => {
@@ -200,8 +216,8 @@ export default function InboxPage() {
         subtitle={`${INBOX_BUCKET_LABELS.personal}، ${INBOX_BUCKET_LABELS.organizational} و ${INBOX_BUCKET_LABELS.advertising} • ${totalUnread.toLocaleString('fa-IR')} خوانده‌نشده`}
         actions={
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" icon={<Inbox size={15} />} loading={syncing} onClick={() => void syncInbox()}>
-                پیامک‌های گوشی
+            <Button size="sm" variant="outline" icon={<Plus size={15} />} onClick={openAddMessage}>
+                افزودن پیام
               </Button>
             <Button size="sm" variant="outline" icon={<Settings2 size={15} />} onClick={() => setRulesOpen(true)}>
               قواعد فرستنده
@@ -279,7 +295,7 @@ export default function InboxPage() {
               description={
                 query
                   ? 'عبارت جستجو یا فیلتر را تغییر دهید.'
-                  : 'برای دیدن پیام‌های واقعی گوشی، از دکمه «پیامک‌های گوشی» در نسخه اندروید استفاده کنید یا پیام تازه بنویسید.'
+                  : 'پیام دریافتی را با دکمه «افزودن پیام» وارد کنید یا پیام تازه بنویسید.'
               }
               action={<Link to="/inbox/new"><Button size="sm" icon={<MessageSquarePlus size={15} />}>نوشتن پیام</Button></Link>}
             />
@@ -338,6 +354,48 @@ export default function InboxPage() {
                 );
               })}
             </div>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="افزودن پیام به صندوق"
+        footer={
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => setAddOpen(false)}>
+              انصراف
+            </Button>
+            <Button className="flex-1" onClick={addManualMessage}>
+              افزودن پیام
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="rounded-[14px] border border-line bg-warm/50 px-3 py-2.5 text-[13px] leading-6 text-muted">
+            به دلیل محدودیت امنیتی گوگل، یارمک صندوق پیامک گوشی را مستقیم نمی‌خواند. متن پیامک دریافتی را از برنامه پیام‌رسان کپی کنید و اینجا وارد کنید. پیام فقط روی همین دستگاه ذخیره می‌شود.
+          </p>
+          <Field label="فرستنده" required hint="شماره موبایل، کد کوتاه یا نام فرستنده">
+            <Input
+              value={manualSender}
+              onChange={(e) => setManualSender(e.target.value)}
+              placeholder="مثلاً 09121234567 یا بانک ملت"
+            />
+          </Field>
+          <Field label="متن پیام" required>
+            <TextArea
+              value={manualBody}
+              onChange={(e) => setManualBody(e.target.value)}
+              rows={4}
+              placeholder="متن پیامک را اینجا بچسبانید…"
+            />
+          </Field>
+          {manualError && (
+            <p className="text-[13px] leading-6 text-error" role="alert">
+              {manualError}
+            </p>
           )}
         </div>
       </Modal>

@@ -1,6 +1,6 @@
 # ساخت و نصب APK یارمک (اندروید)
 
-نسخه فعلی: `2.0.0-beta.1` — `versionCode` ۶ — `applicationId` همچنان `ir.kandook.app`.
+نسخه فعلی: `2.0.0-beta.2` — `versionCode` ۷ — `applicationId` همچنان `ir.kandook.app`.
 `versionCode` باید از نسخه نصب‌شده روی گوشی بزرگ‌تر باشد تا به‌روزرسانی مستقیم ممکن بماند.
 
 ## پیش‌نیازها
@@ -19,6 +19,8 @@ JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDe
 ```
 
 خروجی: `android/app/build/outputs/apk/debug/app-debug.apk`. این APK با کلید دیباگ امضا می‌شود و برای تست است.
+
+نسخه `2.0.0-beta.2` و بعد از آن مجوز `READ_SMS` یا `RECEIVE_SMS` ندارد. مرحله بررسی APK در workflow وجود این مجوزها را رد می‌کند. برای اضافه کردن پیام دریافتی، متن آن را از برنامه پیام‌رسان کپی کنید و در صندوق از دکمه «افزودن پیام» استفاده کنید.
 
 ## ساخت release
 
@@ -40,7 +42,7 @@ workflow با نام **Build Android APK** همین مراحل را اجرا م�
 `kandook-release-apk` ساخته می‌شود. برای ساخت GitHub Release یکی از این دو کار را انجام دهید:
 
 - در تب Actions، workflow **Build Android APK** را از شاخه `main` با دکمه **Run workflow** اجرا کنید.
-- یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.1` و سپس `git push origin v2.0.0-beta.1`).
+- یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.2` و سپس `git push origin v2.0.0-beta.2`).
 
 فقط اجرای دستی از شاخه `main` یا push تگ `v*` در GitHub Release منتشر می‌شود. تگ باید دقیقاً برابر
 `v<version>` با مقدار `version` در `package.json` باشد. workflow پیش از انتشار، بسته و نسخه داخل APK را هم
@@ -102,7 +104,7 @@ keytool -list -keystore android/app/release.keystore
    `INSTALL_FAILED_UPDATE_INCOMPATIBLE` می‌گیرید.
 3. «نصب از منابع ناشناس» را برای فایل‌منیجر یا مرورگر فعال کنید.
 4. روی فایل APK بزنید و نصب را تأیید کنید.
-5. مجوزهای `SEND_SMS`، `READ_PHONE_STATE` و در صورت نیاز `READ_SMS` را بررسی کنید.
+5. مجوزهای `SEND_SMS` و `READ_PHONE_STATE` را بررسی کنید. نسخه `2.0.0-beta.2` و بعد از آن مجوز `READ_SMS` ندارد.
 
 ## بررسی پس از نصب
 
@@ -117,6 +119,7 @@ keytool -list -keystore android/app/release.keystore
 
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: امضای APK با نسخه نصب‌شده فرق دارد؛ نسخه قبلی را حذف کنید.
 - `INSTALL_FAILED_VERSION_DOWNGRADE`: نسخه نصب‌شده جدیدتر است؛ نسخه قدیمی را حذف کنید.
+- پیام Play Protect با مضمون «app may be harmful»: نسخه `2.0.0-beta.1` مجوز `READ_SMS` داشت و Google Play Protect اپ‌های نصب مستقیم با مجوز `READ_SMS` یا `RECEIVE_SMS` را به‌صورت خودکار مسدود می‌کند. نسخه `2.0.0-beta.2` و بعد از آن این مجوز را ندارد. اگر پیام «Play Protect hasn't seen this app before» دیدید، این بررسی عمومی اپ ناشناخته است و با گزینه Scan app ادامه دهید.
 - ارسال از سیم‌کارت دوم در اندروید ۸ تا ۱۱: پشتیبانی نمی‌شود و یارمک سیم‌کارت را جایگزین نمی‌کند.
 - نبود گزارش تحویل: به پشتیبانی اپراتور و گوشی وابسته است.
 

@@ -8,8 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
-import android.net.Uri;
 import android.os.Build;
 import android.telephony.SmsManager;
 import android.telephony.SubscriptionInfo;
@@ -32,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @CapacitorPlugin(
     name = "SmsSender",
     permissions = {
-        @Permission(strings = {Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS}, alias = "sms"),
+        @Permission(strings = {Manifest.permission.SEND_SMS}, alias = "sms"),
         @Permission(strings = {Manifest.permission.READ_PHONE_STATE}, alias = "phone")
     }
 )
@@ -174,39 +172,6 @@ public class SmsSenderPlugin extends Plugin {
         }
         JSObject ret = new JSObject();
         ret.put("sims", arr);
-        call.resolve(ret);
-    }
-
-    @PluginMethod
-    public void listInbox(PluginCall call) {
-        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
-            call.reject("permission_denied_read_sms");
-            return;
-        }
-        int requested = call.getInt("limit", 100);
-        int limit = Math.max(1, Math.min(requested, 500));
-        JSArray arr = new JSArray();
-        Cursor cursor = null;
-        try {
-            cursor = getContext().getContentResolver().query(
-                Uri.parse("content://sms/inbox"),
-                new String[]{"address", "body", "date"},
-                null, null, "date DESC");
-            while (cursor != null && cursor.moveToNext() && arr.length() < limit) {
-                JSObject o = new JSObject();
-                o.put("phoneNumber", cursor.getString(0) != null ? cursor.getString(0) : "");
-                o.put("body", cursor.getString(1) != null ? cursor.getString(1) : "");
-                o.put("date", cursor.getLong(2));
-                arr.put(o);
-            }
-        } catch (Exception e) {
-            call.reject("read_inbox_failed: " + e.getMessage());
-            return;
-        } finally {
-            if (cursor != null) cursor.close();
-        }
-        JSObject ret = new JSObject();
-        ret.put("messages", arr);
         call.resolve(ret);
     }
 

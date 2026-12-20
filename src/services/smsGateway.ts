@@ -1,9 +1,9 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 /**
- * پل بومی ارسال و خواندن پیامک.
+ * پل بومی ارسال پیامک.
  * ارسال با SmsManager و اشتراک انتخاب‌شده انجام می‌شود.
- * هیچ سروری در میان نیست.
+ * مجوز READ_SMS درخواست نمی‌شود؛ Google Play Protect اپ‌های نصب مستقیم با این مجوز را مسدود می‌کند.
  */
 
 export interface DeviceSim {
@@ -56,7 +56,6 @@ interface SmsSenderPlugin {
     recipientId?: string;
     campaignId?: string;
   }): Promise<{ submitted: boolean; partCount?: number }>;
-  listInbox(options: { limit: number }): Promise<{ messages: DeviceSms[] }>;
   requestPermissions(): Promise<{ sms?: string; phone?: string }>;
   checkPermissions(): Promise<{ sms?: string; phone?: string }>;
   addListener(
@@ -147,29 +146,6 @@ export async function getDeviceSims(): Promise<DeviceSim[]> {
   const res = await SmsSender.getSimCards();
   return res.sims ?? [];
 }
-
-export async function readDeviceInbox(limit = 100): Promise<DeviceSms[]> {
-  if (!isNativeApp()) {
-    // در نسخه وب (برای تست) داده نمونه برمی‌گرداند.
-    return sampleDeviceSms.slice(0, limit);
-  }
-  const granted = await requestSmsPermissions();
-  if (!granted) return [];
-  const res = await SmsSender.listInbox({ limit });
-  return res.messages ?? [];
-}
-
-const now = Date.now();
-const sampleDeviceSms: DeviceSms[] = [
-  { phoneNumber: '09121234567', body: 'کد تأیید شما: 123456', date: now - 1000 * 60 * 5 },
-  { phoneNumber: '09351234567', body: 'سلام، قرار فردا ساعت ۱۰ یادت نره.', date: now - 1000 * 60 * 30 },
-  { phoneNumber: '10004567', body: 'پیام شما با موفقیت ارسال شد.', date: now - 1000 * 60 * 60 },
-  { phoneNumber: '300077', body: 'تخفیف ویژه ۵۰٪ تا پایان هفته! لغو11', date: now - 1000 * 60 * 90 },
-  { phoneNumber: 'بانک ملت', body: 'موجودی حساب شما: 1,234,567 ریال', date: now - 1000 * 60 * 120 },
-  { phoneNumber: '02188776655', body: 'اطلاعیه: تغییر ساعات کاری شعبه.', date: now - 1000 * 60 * 180 },
-  { phoneNumber: '5000123', body: 'کد پیگیری سفارش شما: 987654', date: now - 1000 * 60 * 240 },
-  { phoneNumber: '09901234567', body: 'تبلیغات: خرید آنلاین با تخفیف. لغو11', date: now - 1000 * 60 * 300 },
-];
 
 export async function sendSms(
   subscriptionId: number,

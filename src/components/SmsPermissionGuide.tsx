@@ -58,7 +58,7 @@ export function SmsPermissionGuide({ open, onClose }: { open: boolean; onClose: 
           <ShieldCheck size={19} />
         </span>
         <p className="text-[14px] leading-6 text-muted">
-          برای خواندن، مدیریت و ارسال پیامک با سیم‌کارت گوشی، برنامه به اجازه پیامک و تلفن نیاز دارد.
+          برای ارسال پیامک با سیم‌کارت گوشی و شناسایی سیم‌کارت‌ها، برنامه به اجازه ارسال پیامک و وضعیت تلفن نیاز دارد.
         </p>
       </div>
 
@@ -76,7 +76,7 @@ export function SmsPermissionGuide({ open, onClose }: { open: boolean; onClose: 
       <div className="mt-4 flex items-start gap-2 rounded-[16px] border border-evergreen/25 bg-evergreen-soft px-3 py-2.5">
         <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-evergreen" />
         <p className="text-[13px] leading-6 text-evergreen-strong">
-          داده‌های شما روی همین دستگاه می‌ماند و به جایی فرستاده نمی‌شود. در مرورگر وب، ارسال و خواندن پیامک گوشی انجام نمی‌شود.
+          داده‌های شما روی همین دستگاه می‌ماند و به جایی فرستاده نمی‌شود. در مرورگر وب، ارسال واقعی پیامک انجام نمی‌شود.
         </p>
       </div>
     </Modal>

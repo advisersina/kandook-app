@@ -155,6 +155,13 @@ jobs:
           echo "--- manifest badging ---"
           BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
           printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" || true
+          # Google Play Protect blocks direct-download apps that declare READ_SMS or RECEIVE_SMS.
+          for forbidden in READ_SMS RECEIVE_SMS; do
+            if printf '%s\n' "$BADGING" | grep -q "uses-permission: name='android.permission.$forbidden'"; then
+              echo "APK must not request $forbidden; Google Play Protect blocks sideloaded apps that declare it."
+              exit 1
+            fi
+          done
           printf '%s\n' "$BADGING" | grep -q "package: name='ir.kandook.app'.*versionName='${VERSION}'" \
             || { echo "APK package or version does not match package.json"; exit 1; }
           cp "$APK" "android/app/build/outputs/apk/release/$APK_NAME"
