@@ -38,6 +38,7 @@ import { BUSINESS_TRIAL_LIMITS, PLAN_LABELS, planOf } from '../lib/plan';
 import { plusEntitlement } from '../lib/sendQueue';
 import { checkForUpdate, DEFAULT_UPDATE_URL, INSTALLED_VERSION } from '../services/updateService';
 import { DB_VERSION } from '../lib/db';
+import { validateBackup } from '../lib/backup';
 import { TONE_STYLE, type SectionTone } from '../components/tones';
 import type { RemoteVersion } from '../services/updateService';
 
@@ -222,32 +223,31 @@ interface RestoreCandidate {
   source: string;
   summary: string;
   sims: number;
+  lockNote: string;
 }
 
 function summarizeBackup(json: string): Omit<RestoreCandidate, 'json' | 'source'> {
-  const parsed = JSON.parse(json) as {
-    app?: string;
-    exportedAt?: string;
-    data?: Record<string, unknown>;
-  };
-  if ((parsed.app !== 'KANDOOK' && parsed.app !== 'MAKDAN' && parsed.app !== 'YARMAK') || !parsed.data) {
-    throw new Error('ساختار فایل پشتیبان معتبر نیست.');
-  }
-  const data = parsed.data as {
+  const backup = validateBackup(json);
+  const data = backup.data as {
     contacts?: unknown;
     conversations?: unknown;
     campaigns?: unknown;
     sims?: unknown;
   };
   const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
-  const exported = parsed.exportedAt ? new Date(parsed.exportedAt) : null;
+  const exported = backup.exportedAt ? new Date(backup.exportedAt) : null;
   const when = exported && !Number.isNaN(exported.getTime()) ? ` • ساخته‌شده در ${exported.toLocaleString('fa-IR')}` : '';
   const parts = [
     `${count(data.contacts).toLocaleString('fa-IR')} مخاطب`,
     `${count(data.conversations).toLocaleString('fa-IR')} گفتگو`,
     `${count(data.campaigns).toLocaleString('fa-IR')} کمپین`,
   ];
-  return { summary: `${parts.join(' • ')}${when}`, sims: count(data.sims) };
+  const lockNote = backup.hasLockInFile ? 'قفل داخل این فایل اعمال نمی‌شود؛ قفل فعلی برنامه حفظ می‌شود.' : '';
+  return {
+    summary: `نسخه ${digitsFa(backup.version)} • ${parts.join(' • ')}${when}`,
+    sims: count(data.sims),
+    lockNote,
+  };
 }
 
 export default function SettingsPage() {
@@ -778,6 +778,11 @@ export default function SettingsPage() {
             <p className="rounded-[14px] border border-error/25 bg-error/[0.04] p-3 text-error">
               با تأیید، همه داده‌های فعلی این دستگاه (مخاطبان، گفتگوها، کمپین‌ها و تنظیمات) با محتوای این فایل جایگزین می‌شود. این کار قابل بازگشت نیست.
             </p>
+            {pendingRestore.lockNote && (
+              <p className="rounded-[14px] border border-warning/25 bg-warning/[0.07] p-3 text-ink">
+                {pendingRestore.lockNote}
+              </p>
+            )}
             {pendingRestore.sims > 0 && (
               <p className="text-[14px] leading-6 text-muted">
                 شناسه سیم‌کارت‌های داخل فایل مربوط به گوشی قبلی است. بعد از بازیابی، از صفحه مدیریت سیم‌کارت دکمه «به‌روزرسانی از گوشی» را بزنید.

@@ -79,6 +79,7 @@ import {
   senderRuleId,
 } from '../lib/inboxClassifier';
 import { migrateConversations, migrateSenderRules } from '../lib/inboxMigration';
+import { mergeRestoredSettings, normalizeContact, validateBackup } from '../lib/backup';
 import {
   getDeviceSims,
   isNativeApp,
@@ -240,17 +241,6 @@ const makeInitial = (): AppState => ({
   sendSchedules: [],
   followUps: [],
 });
-
-function normalizeContact(c: Contact): Contact {
-  const groupIds = [...new Set([...(c.groupId ? [c.groupId] : []), ...(c.groupIds ?? [])])];
-  return {
-    ...c,
-    groupIds,
-    tags: [...new Set((c.tags ?? []).map((t) => t.trim()).filter(Boolean))],
-    favorite: Boolean(c.favorite),
-    customFields: c.customFields ?? [],
-  };
-}
 
 function normalizeCampaign(c: Campaign): Campaign {
   return {
@@ -2339,19 +2329,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           2,
         ),
       importBackup: async (json) => {
-        const parsed = JSON.parse(json) as { app?: string; data?: Partial<AppState> };
-        if (
-          (parsed.app !== 'KANDOOK' && parsed.app !== 'MAKDAN' && parsed.app !== 'YARMAK') ||
-          !parsed.data
-        ) {
-          throw new Error('ساختار فایل پشتیبان معتبر نیست.');
-        }
-        const data = parsed.data;
-        const contacts = (data.contacts ?? []).map(normalizeContact);
+        // Validate the whole file first so a bad backup never touches the current data.
+        const backup = validateBackup(json);
+        const data = backup.data as Partial<DbShape>;
+        const contacts = (data.contacts ?? []).map((contact) => normalizeContact(contact));
         const rawConversations = data.conversations ?? [];
         const senderRules = migrateSenderRules(rawConversations, data.senderRules ?? []).rules;
         const conversations = migrateConversations(rawConversations, contacts, senderRules).conversations;
-        const settings: AppSettings = { ...makeDefaultSettings(), ...(data.settings ?? {}) };
+        // A backup file cannot remove or replace the lock that is set on this device.
+        const settings: AppSettings = mergeRestoredSettings(makeDefaultSettings(), backup.settings, {
+          appLockEnabled: s.settings.appLockEnabled,
+          appLockPinHash: s.settings.appLockPinHash,
+          appLockSalt: s.settings.appLockSalt,
+        });
         const now = new Date();
         const reconciledJobs = reconcileSendJobs({
           jobs: data.sendJobs ?? [],
