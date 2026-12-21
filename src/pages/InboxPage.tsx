@@ -250,19 +250,22 @@ export default function InboxPage() {
         icon={<Inbox size={22} />}
         subtitle={`${INBOX_BUCKET_LABELS.personal}، ${INBOX_BUCKET_LABELS.organizational} و ${INBOX_BUCKET_LABELS.advertising} • ${totalUnread.toLocaleString('fa-IR')} خوانده‌نشده`}
         actions={
-          <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" icon={<Plus size={15} />} onClick={openAddMessage}>
-                افزودن پیام
-              </Button>
-            <Button size="sm" variant="outline" icon={<Settings2 size={15} />} onClick={() => setRulesOpen(true)}>
-              قواعد فرستنده
+          <Link to="/inbox/new" className="w-full sm:w-auto">
+            <Button size="sm" icon={<MessageSquarePlus size={16} />} className="w-full whitespace-nowrap sm:w-auto">
+              نوشتن
             </Button>
-            <Link to="/inbox/new">
-              <Button size="sm" icon={<MessageSquarePlus size={16} />}>نوشتن</Button>
-            </Link>
-          </div>
+          </Link>
         }
       />
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" icon={<Plus size={15} />} onClick={openAddMessage} className="grow whitespace-nowrap">
+          افزودن پیام
+        </Button>
+        <Button size="sm" variant="outline" icon={<Settings2 size={15} />} onClick={() => setRulesOpen(true)} className="grow whitespace-nowrap">
+          قواعد فرستنده
+        </Button>
+      </div>
 
       <div className="space-y-3">
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، دسته یا متن پیام…" />

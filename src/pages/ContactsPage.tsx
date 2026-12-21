@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ChevronDown,
   Download,
   FileSpreadsheet,
   FolderPlus,
@@ -49,6 +50,16 @@ export default function ContactsPage() {
   const [newGroup, setNewGroup] = useState({ name: '', description: '' });
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSelections, setMergeSelections] = useState<Record<string, string>>({});
+  const [exportOpen, setExportOpen] = useState(false);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [exportOpen]);
 
   const duplicateGroups = useMemo(() => {
     const map = new Map<string, Contact[]>();
@@ -241,22 +252,74 @@ export default function ContactsPage() {
         </div>
       </Card>
 
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <Checkbox
           checked={list.length > 0 && selected.length === list.length}
           onChange={(v) => setSelected(v ? list.map((c) => c.id) : [])}
           label="انتخاب همه نتایج"
         />
-        <div className="flex items-center gap-1">
-          <button onClick={exportCsv} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-contacts hover:bg-contacts-soft">
-            <Download size={13} /> CSV
-          </button>
-          <button onClick={() => void exportXlsx()} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-contacts hover:bg-contacts-soft">
-            <Download size={13} /> Excel
-          </button>
-          <button onClick={exportJson} className="flex items-center gap-1 rounded-[12px] px-2 py-1 text-[13px] text-contacts hover:bg-contacts-soft">
-            <Download size={13} /> JSON
-          </button>
+        <div className="relative">
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<Download size={14} />}
+            aria-haspopup="menu"
+            aria-expanded={exportOpen}
+            onClick={() => setExportOpen((v) => !v)}
+            className="whitespace-nowrap"
+          >
+            خروجی
+            <ChevronDown size={14} className={`transition ${exportOpen ? 'rotate-180' : ''}`} />
+          </Button>
+          {exportOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="بستن منو"
+                tabIndex={-1}
+                className="fixed inset-0 z-20 cursor-default"
+                onClick={() => setExportOpen(false)}
+              />
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-30 mt-1 w-44 rounded-[16px] border border-line bg-card p-1.5 shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-ink transition hover:bg-contacts-soft/60"
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportCsv();
+                  }}
+                >
+                  <Download size={15} className="shrink-0" /> CSV
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-ink transition hover:bg-contacts-soft/60"
+                  onClick={() => {
+                    setExportOpen(false);
+                    void exportXlsx();
+                  }}
+                >
+                  <Download size={15} className="shrink-0" /> Excel
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-ink transition hover:bg-contacts-soft/60"
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportJson();
+                  }}
+                >
+                  <Download size={15} className="shrink-0" /> JSON
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

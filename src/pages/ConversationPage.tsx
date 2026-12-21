@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Flag,
+  MoreVertical,
   Send,
   Star,
   Trash2,
@@ -72,6 +73,7 @@ export default function ConversationPage() {
   const [text, setText] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [undoMove, setUndoMove] = useState<{ previousInbox: InboxMeta; previousRule: SenderRule | null; senderKey: string } | null>(null);
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [followUpText, setFollowUpText] = useState('');
@@ -111,6 +113,15 @@ export default function ConversationPage() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [conversation?.messages.length]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActionsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [actionsOpen]);
 
   useEffect(() => {
     if (conversation) {
@@ -251,17 +262,12 @@ export default function ConversationPage() {
 
   return (
     <div className="animate-fade">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <Link to="/inbox" className="inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
-          <ArrowRight size={17} /> صندوق
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Link to="/inbox" className="inline-flex h-11 min-w-0 max-w-full items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
+          <ArrowRight size={17} className="shrink-0" />
+          <span className="min-w-0 truncate">صندوق</span>
         </Link>
-        <div className="flex items-center gap-1">
-          <IconButton
-            label={openFollowUp ? 'پیگیری باز این گفتگو' : 'ثبت پیگیری شخصی'}
-            onClick={openFollowUpModal}
-          >
-            <Flag size={18} className={openFollowUp ? 'fill-warning text-warning' : ''} />
-          </IconButton>
+        <div className="flex shrink-0 items-center gap-1">
           <IconButton
             label={inbox.priority ? 'حذف از پیام‌های مهم' : 'افزودن به پیام‌های مهم'}
             onClick={() => {
@@ -274,18 +280,69 @@ export default function ConversationPage() {
           <IconButton label="اطلاعات گفتگو" onClick={() => setDetailsOpen(true)}>
             <UserRound size={18} />
           </IconButton>
-          <IconButton
-            label={conversation.archived ? 'خروج از بایگانی' : 'بایگانی گفتگو'}
-            onClick={() => {
-              archiveConversation(conversation.id, !conversation.archived);
-              notify(conversation.archived ? 'گفتگو از بایگانی خارج شد.' : 'گفتگو بایگانی شد.');
-            }}
-          >
-            {conversation.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />}
-          </IconButton>
-          <IconButton label="حذف گفتگو" onClick={() => setConfirmDelete(true)}>
-            <Trash2 size={18} />
-          </IconButton>
+          <div className="relative">
+            <IconButton
+              label="کارهای بیشتر گفتگو"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((v) => !v)}
+            >
+              <MoreVertical size={18} />
+            </IconButton>
+            {actionsOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label="بستن منو"
+                  tabIndex={-1}
+                  className="fixed inset-0 z-20 cursor-default"
+                  onClick={() => setActionsOpen(false)}
+                />
+                <div
+                  role="menu"
+                  className="absolute left-0 top-full z-30 mt-1 w-56 rounded-[16px] border border-line bg-card p-1.5 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-ink transition hover:bg-warm"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      openFollowUpModal();
+                    }}
+                  >
+                    <Flag size={16} className={`shrink-0 ${openFollowUp ? 'fill-warning text-warning' : ''}`} />
+                    {openFollowUp ? 'پیگیری باز این گفتگو' : 'ثبت پیگیری شخصی'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-ink transition hover:bg-warm"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      archiveConversation(conversation.id, !conversation.archived);
+                      notify(conversation.archived ? 'گفتگو از بایگانی خارج شد.' : 'گفتگو بایگانی شد.');
+                    }}
+                  >
+                    {conversation.archived ? <ArchiveRestore size={16} className="shrink-0" /> : <Archive size={16} className="shrink-0" />}
+                    {conversation.archived ? 'خروج از بایگانی' : 'بایگانی گفتگو'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2 text-right text-[14px] text-error transition hover:bg-error/[0.06]"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      setConfirmDelete(true);
+                    }}
+                  >
+                    <Trash2 size={16} className="shrink-0" />
+                    حذف گفتگو
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

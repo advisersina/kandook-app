@@ -31,16 +31,26 @@ export default function SimManagerPage() {
         title="مدیریت سیم‌کارت"
         subtitle="سیم‌کارت‌های دستگاه، خط پیش‌فرض و سهم روزانه بخش‌های پیامک"
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" variant="outline" icon={<RefreshCw size={15} />} loading={syncing} onClick={() => void sync()}>
-              به‌روزرسانی از گوشی
-            </Button>
-            <Link to="/compliance">
-              <Button size="sm" variant="outline" icon={<ShieldCheck size={15} />}>قواعد اپراتور</Button>
-            </Link>
-          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<RefreshCw size={15} />}
+            loading={syncing}
+            onClick={() => void sync()}
+            className="w-full whitespace-nowrap sm:w-auto"
+          >
+            به‌روزرسانی از گوشی
+          </Button>
         }
       />
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Link to="/compliance" className="grow sm:grow-0">
+          <Button size="sm" variant="outline" icon={<ShieldCheck size={15} />} className="w-full whitespace-nowrap">
+            قواعد اپراتور
+          </Button>
+        </Link>
+      </div>
 
       <Callout tone="info" title="سیم‌کارت‌ها از دستگاه خوانده می‌شوند">
         یارمک اسلات و شناسه اشتراک هر سیم‌کارت را از گوشی می‌خواند و پیام را با همان خط می‌فرستد. اپراتور و نوع خط را
