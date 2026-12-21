@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarClock, CheckCircle2, Repeat, Send } from 'lucide-react';
 import { useApp } from '../store/AppStore';
+import { ContactPicker } from './ContactPicker';
 import { Badge, Button, Callout, Checkbox, Field, Input, PreviewRow, Select, TextArea, useToast } from './ui';
 import { JalaliDateFields, dateToJalaliValue, jalaliValueToDate, type JalaliValue } from './JalaliDateFields';
 import {
@@ -131,22 +132,15 @@ export function ScheduleJobForm({
       )}
 
       <Field label="مخاطب" hint="می‌توانید از دفترچه انتخاب کنید یا شماره را دستی بنویسید.">
-        <Select
-          value={contact?.id ?? ''}
-          onChange={(e) => {
-            const id = e.target.value;
-            setContactId(id);
-            const picked = contacts.find((c) => c.id === id);
+        <ContactPicker
+          contacts={contacts}
+          selectedId={contact?.id ?? null}
+          onSelect={(picked) => {
+            setContactId(picked?.id ?? '');
             if (picked) setPhone(picked.phone);
           }}
-        >
-          <option value="">شماره دستی / بدون مخاطب</option>
-          {contacts.map((c) => (
-            <option key={c.id} value={c.id}>
-              {`${c.firstName} ${c.lastName}`.trim()} — {c.phone}
-            </option>
-          ))}
-        </Select>
+          clearLabel="شماره دستی / بدون مخاطب"
+        />
       </Field>
 
       <Field

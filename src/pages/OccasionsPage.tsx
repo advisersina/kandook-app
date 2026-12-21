@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarHeart, CalendarClock, ListChecks, Plus, Send, Ticket, Trash2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
+import { ContactPicker } from '../components/ContactPicker';
 import {
   Badge,
   Button,
@@ -370,14 +371,12 @@ export default function OccasionsPage() {
           </div>
 
           <Field label="مخاطب" required htmlFor="occ-contact">
-            <Select id="occ-contact" value={contactId} onChange={(e) => setContactId(e.target.value)}>
-              <option value="">انتخاب از دفترچه تلفن…</option>
-              {contacts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.firstName} {c.lastName} — {c.phone}
-                </option>
-              ))}
-            </Select>
+            <ContactPicker
+              id="occ-contact"
+              contacts={contacts}
+              selectedId={contactId || null}
+              onSelect={(picked) => setContactId(picked?.id ?? '')}
+            />
           </Field>
 
           {kind === 'due' && (
