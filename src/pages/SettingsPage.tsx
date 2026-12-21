@@ -36,7 +36,8 @@ import { SmsPermissionGuide } from '../components/SmsPermissionGuide';
 import { hashPin, isValidPin, makeSalt, normalizePin, verifyPin } from '../lib/appLock';
 import { BUSINESS_TRIAL_LIMITS, PLAN_LABELS, planOf } from '../lib/plan';
 import { plusEntitlement } from '../lib/sendQueue';
-import { checkForUpdate, DEFAULT_UPDATE_URL } from '../services/updateService';
+import { checkForUpdate, DEFAULT_UPDATE_URL, INSTALLED_VERSION } from '../services/updateService';
+import { DB_VERSION } from '../lib/db';
 import { TONE_STYLE, type SectionTone } from '../components/tones';
 import type { RemoteVersion } from '../services/updateService';
 
@@ -668,7 +669,7 @@ export default function SettingsPage() {
 
           <Card className="p-4 sm:p-5">
             <button type="button" onClick={revealInternalMode} className="w-full text-right">
-              <h2 className="text-[16px] font-semibold">یارمک · نسخه ۲.۰.۰-beta.1</h2>
+              <h2 className="text-[16px] font-semibold">یارمک · نسخه {INSTALLED_VERSION}</h2>
               <p className="mt-1 text-[14px] leading-7 text-muted">ساخته‌شده برای پیامک‌های شخصی و کاری، روی همین دستگاه.</p>
             </button>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -689,7 +690,7 @@ export default function SettingsPage() {
             </button>
             {techOpen && (
               <div className="space-y-2 border-t border-line-soft px-4 py-4 text-[14px] leading-7 text-muted sm:px-5">
-                <p>ذخیره‌سازی داده‌ها: پایگاه داده محلی IndexedDB نسخه ۷ با مهاجرت غیرمخرب. مهاجرت به SQLite در نقشه راه است.</p>
+                <p>ذخیره‌سازی داده‌ها: پایگاه داده محلی IndexedDB نسخه {digitsFa(DB_VERSION)} با مهاجرت غیرمخرب. مهاجرت به SQLite در نقشه راه است.</p>
                 <p>ارسال در اندروید با SmsManager و SubscriptionManager دستگاه انجام می‌شود. مرورگر وب پیامک نمی‌فرستد و برای بارگذاری اولیه به شبکه نیاز دارد.</p>
                 <p>یارمک برای سازگاری با بررسی امنیتی گوگل، مجوز خواندن صندوق پیامک (READ_SMS) را درخواست نمی‌کند. پیام دریافتی را می‌توانید از برنامه پیام‌رسان کپی و با دکمه «افزودن پیام» در صندوق وارد کنید.</p>
                 <p>پشتیبان رمزی با AES-GCM و PBKDF2 محافظت می‌شود و بدون سرور، حساب کاربری یا ابزار تحلیلگر کار می‌کند.</p>
