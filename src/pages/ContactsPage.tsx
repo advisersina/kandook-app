@@ -527,9 +527,14 @@ export default function ContactsPage() {
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          deleteContacts(selected);
-          notify(`${selected.length.toLocaleString('fa-IR')} مخاطب حذف شد.`);
+        onConfirm={async () => {
+          const count = selected.length;
+          const result = await deleteContacts(selected);
+          if (!result.ok) {
+            notify(result.error ?? 'حذف مخاطبان ناموفق بود.', 'error');
+            return;
+          }
+          notify(`${count.toLocaleString('fa-IR')} مخاطب حذف شد.`);
           setSelected([]);
         }}
         title="حذف مخاطبان"

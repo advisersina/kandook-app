@@ -438,8 +438,12 @@ export default function CampaignDetailPage() {
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          removeCampaign(campaign.id);
+        onConfirm={async () => {
+          const result = await removeCampaign(campaign.id);
+          if (!result.ok) {
+            notify(result.error ?? 'حذف کمپین ناموفق بود.', 'error');
+            return;
+          }
           notify('پیش‌نویس حذف شد.');
           navigate('/campaigns');
         }}

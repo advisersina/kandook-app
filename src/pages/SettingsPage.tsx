@@ -743,8 +743,15 @@ export default function SettingsPage() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={async () => {
-          await deleteAllData();
-          notify('همه داده‌های محلی حذف شد.', 'info');
+          try {
+            await deleteAllData();
+            notify('همه داده‌های محلی حذف شد.', 'info');
+          } catch (e) {
+            notify(
+              `حذف داده‌ها ناموفق بود. ${e instanceof Error && e.message ? e.message : 'لطفاً دوباره تلاش کنید.'}`,
+              'error',
+            );
+          }
         }}
         title="پاک‌کردن همه داده‌ها"
         description="مخاطبان، شماره‌ها، گفتگوها، کمپین‌ها و قواعد ثبت‌شده از این دستگاه حذف می‌شوند. پیش از ادامه، پشتیبان بگیرید."

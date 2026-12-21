@@ -80,6 +80,7 @@ import {
 } from '../lib/inboxClassifier';
 import { migrateConversations, migrateSenderRules } from '../lib/inboxMigration';
 import { mergeRestoredSettings, normalizeContact, validateBackup } from '../lib/backup';
+import { createWriteQueue } from '../lib/writeQueue';
 import {
   isSettingsSyncMessage,
   mergeSettingsPatch,
@@ -138,8 +139,8 @@ interface ActionResult {
 interface AppContextValue extends AppState {
   ready: boolean;
   error: string | null;
-  saveContact: (contact: Contact) => void;
-  deleteContacts: (ids: string[]) => void;
+  saveContact: (contact: Contact) => Promise<ActionResult>;
+  deleteContacts: (ids: string[]) => Promise<ActionResult>;
   saveGroup: (group: ContactGroup) => void;
   deleteGroup: (id: string) => void;
   importContacts: (list: Contact[]) => void;
@@ -173,8 +174,8 @@ interface AppContextValue extends AppState {
   confirmMissedSendJob: (id: string) => ActionResult;
   retrySendJob: (id: string) => ActionResult;
   cancelSendJob: (id: string) => ActionResult;
-  saveCampaign: (campaign: Campaign) => void;
-  removeCampaign: (id: string) => void;
+  saveCampaign: (campaign: Campaign) => Promise<ActionResult>;
+  removeCampaign: (id: string) => Promise<ActionResult>;
   saveOccasion: (occasion: Occasion) => void;
   deleteOccasion: (id: string) => void;
   recordOccasionSends: (records: OccasionSend[]) => void;
@@ -306,12 +307,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const autoOccasionBusyRef = useRef(false);
   const personalQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const tabIdRef = useRef(uid('tab'));
-  const settingsQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const writeQueueRef = useRef(createWriteQueue());
   const settingsChannelRef = useRef<BroadcastChannel | null>(null);
 
-  const persist = useCallback(<T extends { id: string }>(store: keyof DbShape, value: T) => {
-    void dbPut(store as never, value);
+  const enqueueWrite = useCallback(<T,>(task: () => Promise<T> | T): Promise<T> => {
+    return writeQueueRef.current.enqueue(task);
   }, []);
+
+  // Non-sensitive writes run through the same queue, but their errors never stop the app.
+  const persist = useCallback(
+    <T extends { id: string }>(store: keyof DbShape, value: T) => {
+      void enqueueWrite(() => dbPut(store as never, value)).catch(() => undefined);
+    },
+    [enqueueWrite],
+  );
 
   const notifySettingsChanged = useCallback(() => {
     const message = { type: SETTINGS_SYNC_MESSAGE, source: tabIdRef.current, at: Date.now() };
@@ -330,19 +339,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const writeSettingsPatch = useCallback(
     (patch: Partial<AppSettings>) => {
-      const run = async () => {
+      return enqueueWrite(async () => {
         await dbUpdate<AppSettings>('settings', 'app', (stored) =>
           mergeSettingsPatch(stored ?? makeDefaultSettings(), patch),
         );
         // Keep only this window's fields on top of whatever state is current here.
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
         notifySettingsChanged();
-      };
-      const result = settingsQueueRef.current.then(run, run);
-      settingsQueueRef.current = result.catch(() => undefined);
-      return result;
+      });
     },
-    [notifySettingsChanged],
+    [enqueueWrite, notifySettingsChanged],
   );
 
   const log = useCallback((entry: Omit<AuditEntry, 'id' | 'at'>) => {
@@ -1467,8 +1473,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       error,
       log,
       inboxOf,
-      saveContact: (rawContact) => {
+      saveContact: async (rawContact) => {
         const contact = normalizeContact(rawContact);
+        const before = stateRef.current.contacts.find((c) => c.id === contact.id) ?? null;
         setState((prev) => {
           const exists = prev.contacts.some((c) => c.id === contact.id);
           return {
@@ -1476,12 +1483,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             contacts: exists ? prev.contacts.map((c) => (c.id === contact.id ? contact : c)) : [contact, ...prev.contacts],
           };
         });
-        persist('contacts', contact);
+        try {
+          await enqueueWrite(() => dbPut('contacts', contact));
+        } catch (e) {
+          setState((prev) => ({
+            ...prev,
+            contacts: before
+              ? prev.contacts.map((c) => (c.id === contact.id ? before : c))
+              : prev.contacts.filter((c) => c.id !== contact.id),
+          }));
+          return {
+            ok: false,
+            error: `ذخیره مخاطب ناموفق بود. ${e instanceof Error && e.message ? e.message : 'لطفاً دوباره تلاش کنید.'}`,
+          };
+        }
         syncContactSuppression(contact);
+        return { ok: true };
       },
-      deleteContacts: (ids) => {
-        setState((prev) => ({ ...prev, contacts: prev.contacts.filter((c) => !ids.includes(c.id)) }));
-        ids.forEach((id) => void dbDelete('contacts', id));
+      deleteContacts: async (ids) => {
+        const unique = [...new Set(ids)];
+        if (unique.length === 0) return { ok: true };
+        const before = stateRef.current.contacts.filter((c) => unique.includes(c.id));
+        setState((prev) => ({ ...prev, contacts: prev.contacts.filter((c) => !unique.includes(c.id)) }));
+        try {
+          await enqueueWrite(() =>
+            dbPutBatch(unique.map((id) => ({ store: 'contacts' as const, deleteId: id }))),
+          );
+        } catch (e) {
+          setState((prev) => ({ ...prev, contacts: [...before, ...prev.contacts] }));
+          return {
+            ok: false,
+            error: `حذف مخاطبان ناموفق بود. ${e instanceof Error && e.message ? e.message : 'لطفاً دوباره تلاش کنید.'}`,
+          };
+        }
+        return { ok: true };
       },
       saveGroup: (group) => {
         setState((prev) => ({
@@ -1821,9 +1856,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         persist('conversations', conversation);
         return conversation;
       },
-      saveCampaign: (rawCampaign) => {
+      saveCampaign: async (rawCampaign) => {
         const campaign = normalizeCampaign(rawCampaign);
         const stamped = { ...campaign, updatedAt: isoNow() };
+        const before = stateRef.current.campaigns.find((c) => c.id === stamped.id) ?? null;
         setState((prev) => {
           const exists = prev.campaigns.some((c) => c.id === stamped.id);
           return {
@@ -1831,16 +1867,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             campaigns: exists ? prev.campaigns.map((c) => (c.id === stamped.id ? stamped : c)) : [stamped, ...prev.campaigns],
           };
         });
-        persist('campaigns', stamped);
+        try {
+          await enqueueWrite(() => dbPut('campaigns', stamped));
+        } catch (e) {
+          setState((prev) => ({
+            ...prev,
+            campaigns: before
+              ? prev.campaigns.map((c) => (c.id === stamped.id ? before : c))
+              : prev.campaigns.filter((c) => c.id !== stamped.id),
+          }));
+          return {
+            ok: false,
+            error: `ثبت کمپین ناموفق بود. ${e instanceof Error && e.message ? e.message : 'لطفاً دوباره تلاش کنید.'}`,
+          };
+        }
+        return { ok: true };
       },
-      removeCampaign: (id) => {
+      removeCampaign: async (id) => {
         const current = stateRef.current;
         const target = current.campaigns.find((c) => c.id === id);
         // Only drafts can be removed. Approved campaigns keep their history.
-        if (!target || target.status !== 'draft') return;
+        if (!target || target.status !== 'draft') return { ok: false, error: 'فقط پیش‌نویس کمپین قابل حذف است.' };
         const recipients = current.campaignRecipients.filter((r) => r.campaignId === id);
         const attempts = current.sendAttempts.filter((a) => a.campaignId === id);
         const events = current.archiveEvents.filter((e) => e.campaignId === id);
+        const previous = {
+          campaigns: current.campaigns,
+          campaignRecipients: current.campaignRecipients,
+          sendAttempts: current.sendAttempts,
+          archiveEvents: current.archiveEvents,
+        };
         setState((prev) => ({
           ...prev,
           campaigns: prev.campaigns.filter((c) => c.id !== id),
@@ -1848,13 +1904,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           sendAttempts: prev.sendAttempts.filter((a) => a.campaignId !== id),
           archiveEvents: prev.archiveEvents.filter((e) => e.campaignId !== id),
         }));
-        // Remove every linked row in one transaction so nothing reappears after reload.
-        void dbPutBatch([
-          { store: 'campaigns', deleteId: id },
-          ...recipients.map((r) => ({ store: 'campaignRecipients' as const, deleteId: r.id })),
-          ...attempts.map((a) => ({ store: 'sendAttempts' as const, deleteId: a.id })),
-          ...events.map((e) => ({ store: 'archiveEvents' as const, deleteId: e.id })),
-        ]);
+        try {
+          // Remove every linked row in one transaction so nothing reappears after reload.
+          await enqueueWrite(() =>
+            dbPutBatch([
+              { store: 'campaigns', deleteId: id },
+              ...recipients.map((r) => ({ store: 'campaignRecipients' as const, deleteId: r.id })),
+              ...attempts.map((a) => ({ store: 'sendAttempts' as const, deleteId: a.id })),
+              ...events.map((e) => ({ store: 'archiveEvents' as const, deleteId: e.id })),
+            ]),
+          );
+        } catch (e) {
+          setState((prev) => ({ ...prev, ...previous }));
+          return {
+            ok: false,
+            error: `حذف کمپین ناموفق بود. ${e instanceof Error && e.message ? e.message : 'لطفاً دوباره تلاش کنید.'}`,
+          };
+        }
+        return { ok: true };
       },
       saveOccasion: (occasion) => {
         setState((prev) => ({
@@ -2253,7 +2320,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           });
           return { ...prev, settings: { ...prev.settings, defaultSimId: id }, sims: nextSims };
         });
-        void writeSettingsPatch({ defaultSimId: id });
+        void writeSettingsPatch({ defaultSimId: id }).catch(() => undefined);
       },
       updateSim: (sim) => {
         setState((prev) => ({ ...prev, sims: prev.sims.map((x) => (x.id === sim.id ? sim : x)) }));
@@ -2364,7 +2431,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       updateSettings: (patch) => {
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
-        void writeSettingsPatch(patch);
+        void writeSettingsPatch(patch).catch(() => undefined);
       },
       exportBackup: () =>
         JSON.stringify(
@@ -2454,20 +2521,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           sendSchedules: data.sendSchedules ?? [],
           followUps: data.followUps ?? [],
         };
-        await replaceAll(next);
+        await enqueueWrite(() => replaceAll(next));
         setState(next);
         notifySettingsChanged();
       },
       deleteAllData: async () => {
-        await wipeAll();
         const next = makeInitial();
-        await dbPut('settings', next.settings);
+        await enqueueWrite(async () => {
+          await wipeAll();
+          await dbPut('settings', next.settings);
+        });
         setState(next);
         notifySettingsChanged();
       },
       reload: bootstrap,
     };
-  }, [state, ready, error, log, persist, writeSettingsPatch, notifySettingsChanged, bootstrap, sendPersonalSms]);
+  }, [state, ready, error, log, persist, writeSettingsPatch, enqueueWrite, notifySettingsChanged, bootstrap, sendPersonalSms]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

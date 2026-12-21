@@ -84,7 +84,7 @@ export default function CampaignWizardPage() {
       const json = JSON.stringify(draft);
       if (json === lastSaved.current) return;
       lastSaved.current = json;
-      saveCampaign(draft);
+      void saveCampaign(draft).catch(() => undefined);
     }, 700);
     return () => window.clearTimeout(t);
   }, [draft, saveCampaign]);
@@ -149,7 +149,7 @@ export default function CampaignWizardPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const approve = (confirmed: boolean) => {
+  const approve = async (confirmed: boolean) => {
     if (!confirmed) {
       setError('تأیید نهایی را فعال کنید.');
       return;
@@ -183,7 +183,13 @@ export default function CampaignWizardPage() {
           : []),
       ],
     };
-    saveCampaign(approved);
+    const saved = await saveCampaign(approved);
+    if (!saved.ok) {
+      const message = saved.error ?? 'ثبت کمپین ناموفق بود.';
+      setError(message);
+      notify(message, 'error');
+      return;
+    }
     log({ area: 'campaign', action: 'تأیید نهایی کمپین', detail: `کمپین «${approved.title}» برای ${analysis.eligible.length} مخاطب تأیید شد.` });
     notify('کمپین تأیید و در صف ارسال ثبت شد.');
     navigate(`/campaigns/${approved.id}`);

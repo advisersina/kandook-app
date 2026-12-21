@@ -87,7 +87,7 @@ export default function ContactEditorPage() {
     update({ groupIds: next, groupId: next[0] ?? null });
   };
 
-  const save = () => {
+  const save = async () => {
     const next: Record<string, string> = {};
     if (!form.firstName.trim()) next.firstName = 'نام را وارد کنید.';
     if (!form.phone.trim()) next.phone = 'شماره موبایل لازم است.';
@@ -112,7 +112,11 @@ export default function ContactEditorPage() {
       consentDate: form.consent === 'granted' ? form.consentDate ?? isoNow() : null,
       unsubscribedAt: form.unsubscribed ? form.unsubscribedAt ?? isoNow() : null,
     };
-    saveContact(contact);
+    const saved = await saveContact(contact);
+    if (!saved.ok) {
+      notify(saved.error ?? 'ذخیره مخاطب ناموفق بود.', 'error');
+      return;
+    }
     log({
       area: 'contacts',
       action: existing ? 'ویرایش مخاطب' : 'افزودن مخاطب',
@@ -310,7 +314,7 @@ export default function ContactEditorPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save}>{existing ? 'ذخیره تغییرات' : 'ذخیره مخاطب'}</Button>
+          <Button onClick={() => void save()}>{existing ? 'ذخیره تغییرات' : 'ذخیره مخاطب'}</Button>
           <Button variant="outline" onClick={() => navigate('/contacts')}>انصراف</Button>
           {existing && (
             <Button variant="ghost" className="mr-auto !text-error" icon={<Trash2 size={15} />} onClick={() => setConfirmDelete(true)}>
@@ -350,8 +354,12 @@ export default function ContactEditorPage() {
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          deleteContacts([form.id]);
+        onConfirm={async () => {
+          const result = await deleteContacts([form.id]);
+          if (!result.ok) {
+            notify(result.error ?? 'حذف مخاطب ناموفق بود.', 'error');
+            return;
+          }
           notify('مخاطب حذف شد.');
           navigate('/contacts');
         }}
