@@ -26,8 +26,10 @@ import {
   Callout,
   Card,
   ConfirmDialog,
+  DateTile,
   EmptyState,
   Progress,
+  SectionPattern,
   useToast,
 } from '../components/ui';
 import { CampaignStatusBadge, PolicyStatusBadge } from '../components/status';
@@ -101,6 +103,8 @@ export default function CampaignDetailPage() {
     return (
       <Card>
         <EmptyState
+          tone="campaigns"
+          icon={<Send size={22} />}
           title="کمپین پیدا نشد"
           description="این کمپین حذف شده یا نشانی آن درست نیست."
           action={<Button onClick={() => navigate('/campaigns')}>بازگشت به کمپین‌ها</Button>}
@@ -146,48 +150,59 @@ export default function CampaignDetailPage() {
         <ArrowRight size={17} /> کمپین‌ها
       </Link>
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[20px] font-bold leading-8">{campaign.title || 'بدون عنوان'}</h1>
-          <p className="mt-1 text-[14px] leading-6 text-muted">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
+      <div className="relative mb-5 overflow-hidden rounded-[24px] border border-campaigns/25 bg-campaigns-soft px-4 py-4 sm:px-5 sm:py-5">
+        <SectionPattern className="pointer-events-none absolute -left-10 -top-12 h-44 w-44 text-campaigns opacity-[0.08]" />
+        <div className="relative flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-campaigns text-white shadow-sm" aria-hidden>
+              <Send size={22} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[24px]">{campaign.title || 'بدون عنوان'}</h1>
+              <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <DateTile date={campaign.schedule.startDate} tone="campaigns" size="sm" />
+            <CampaignStatusBadge status={campaign.status} />
+          </div>
         </div>
-        <CampaignStatusBadge status={campaign.status} />
-      </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {canEdit && (
-          <Link to={`/campaigns/${campaign.id}/edit`}>
-            <Button size="sm" variant="outline" icon={<Pencil size={14} />}>ویرایش مراحل</Button>
-          </Link>
-        )}
-        {canStart && (
-          <Button size="sm" icon={<Play size={14} />} onClick={startCampaign}>
-            {campaign.status === 'paused' ? 'ادامه اجرا' : 'شروع اجرا'}
-          </Button>
-        )}
-        {canPause && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<Pause size={14} />}
-            onClick={() => {
-              setCampaignQueue(campaign.id, 'pause');
-              notify('اجرا متوقف شد.', 'info');
-            }}
-          >
-            توقف موقت
-          </Button>
-        )}
-        {canCancel && (
-          <Button size="sm" variant="ghost" className="!text-error" icon={<XCircle size={14} />} onClick={() => setConfirmCancel(true)}>
-            لغو کمپین
-          </Button>
-        )}
-        {campaign.status === 'draft' && (
-          <Button size="sm" variant="ghost" className="!text-error" icon={<Trash2 size={14} />} onClick={() => setConfirmDelete(true)}>
-            حذف پیش‌نویس
-          </Button>
-        )}
+        <div className="relative mt-4 flex flex-wrap gap-1.5">
+          {canEdit && (
+            <Link to={`/campaigns/${campaign.id}/edit`}>
+              <Button size="sm" variant="outline" icon={<Pencil size={14} />}>ویرایش مراحل</Button>
+            </Link>
+          )}
+          {canStart && (
+            <Button size="sm" icon={<Play size={14} />} onClick={startCampaign}>
+              {campaign.status === 'paused' ? 'ادامه اجرا' : 'شروع اجرا'}
+            </Button>
+          )}
+          {canPause && (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Pause size={14} />}
+              onClick={() => {
+                setCampaignQueue(campaign.id, 'pause');
+                notify('اجرا متوقف شد.', 'info');
+              }}
+            >
+              توقف موقت
+            </Button>
+          )}
+          {canCancel && (
+            <Button size="sm" variant="ghost" className="!text-error" icon={<XCircle size={14} />} onClick={() => setConfirmCancel(true)}>
+              لغو کمپین
+            </Button>
+          )}
+          {campaign.status === 'draft' && (
+            <Button size="sm" variant="ghost" className="!text-error" icon={<Trash2 size={14} />} onClick={() => setConfirmDelete(true)}>
+              حذف پیش‌نویس
+            </Button>
+          )}
+        </div>
       </div>
 
       {!native && (
@@ -200,11 +215,14 @@ export default function CampaignDetailPage() {
 
       {/* queue */}
       {campaign.approvedAt && (
-        <Card className="mt-4 p-4">
+        <Card className="relative mt-4 overflow-hidden p-4">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Send size={16} className="text-evergreen" />
-              <p className="text-[14px] font-semibold">صف ارسال</p>
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-campaigns-soft text-campaigns" aria-hidden>
+                <Send size={16} />
+              </span>
+              <p className="text-[15px] font-semibold">صف ارسال</p>
             </div>
             <Badge tone={campaign.queueState === 'running' ? 'info' : campaign.queueState === 'paused' ? 'warning' : campaign.queueState === 'completed' ? 'success' : campaign.queueState === 'failed' || campaign.queueState === 'cancelled' ? 'error' : 'neutral'}>
               {QUEUE_LABELS[campaign.queueState]}
@@ -215,7 +233,7 @@ export default function CampaignDetailPage() {
               <span>پیشرفت صف ماندگار</span>
               <span className="ltr">{digitsFa(progress)}%</span>
             </div>
-            <Progress value={progress} tone={campaign.status === 'completed' ? 'success' : 'forest'} />
+            <Progress value={progress} tone={campaign.status === 'completed' ? 'success' : 'campaigns'} />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-1.5 text-center sm:grid-cols-4">
             {[
@@ -228,7 +246,7 @@ export default function CampaignDetailPage() {
               { label: DELIVERY_LABELS.PARTIAL_DELIVERY, value: summary.partial, tone: 'text-warning' },
               { label: 'در انتظار تحویل', value: summary.deliveryPending, tone: 'text-muted' },
             ].map((s) => (
-              <div key={s.label} className="rounded-[12px] bg-warm/70 px-1 py-2">
+              <div key={s.label} className="rounded-[12px] bg-campaigns-soft/50 px-1 py-2">
                 <p className={`ltr text-[15px] font-semibold ${s.tone}`}>{digitsFa(s.value)}</p>
                 <p className="mt-0.5 text-[12px] leading-4 text-muted">{s.label}</p>
               </div>
@@ -239,7 +257,7 @@ export default function CampaignDetailPage() {
               «ارسال‌شده» یعنی درخواست ارسال پذیرفته شده و با «تحویل تأییدشده» یکسان نیست. هر تلاش و هر بخش پیامک جداگانه ثبت می‌شود.
             </p>
             {(summary.failed + summary.undeliverable + summary.partial + summary.unknown + summary.deliveryUnknown) > 0 && (
-              <Link to={`/archive?campaign=${campaign.id}`} className="text-[13px] font-medium text-evergreen underline">
+              <Link to={`/archive?campaign=${campaign.id}`} className="text-[13px] font-medium text-tools underline">
                 بایگانی نتایج ناموفق ({digitsFa(campaignArchiveCount)})
               </Link>
             )}
@@ -260,8 +278,14 @@ export default function CampaignDetailPage() {
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <Card className="p-4">
-          <p className="mb-2 text-[14px] font-semibold">مشخصات کمپین</p>
+        <Card className="relative overflow-hidden p-4">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
+          <div className="mb-2.5 flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-campaigns-soft text-campaigns" aria-hidden>
+              <CalendarClock size={16} />
+            </span>
+            <p className="text-[15px] font-semibold">مشخصات کمپین</p>
+          </div>
           <div className="space-y-2 text-[14px]">
             <Info icon={<Smartphone size={14} />} label="سیم‌کارت" value={sim ? `سیم ${digitsFa(sim.slot)} — ${sim.operator} ${sim.lineType}` : 'انتخاب نشده'} />
             <Info icon={<CalendarClock size={14} />} label="شروع" value={formatJalali(start.toISOString(), true)} />
@@ -274,8 +298,14 @@ export default function CampaignDetailPage() {
           {campaign.notes && <p className="mt-3 rounded-[12px] bg-warm px-2.5 py-2 text-[13px] leading-6 text-muted">{campaign.notes}</p>}
         </Card>
 
-        <Card className="p-4">
-          <p className="mb-2 text-[14px] font-semibold">پیش‌نمایش متن</p>
+        <Card className="relative overflow-hidden p-4">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
+          <div className="mb-2.5 flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-campaigns-soft text-campaigns" aria-hidden>
+              <Send size={16} />
+            </span>
+            <p className="text-[15px] font-semibold">پیش‌نمایش متن</p>
+          </div>
           <div className="rounded-[13px] bg-forest px-3 py-2.5 text-[14px] leading-7 text-white">
             <p className="whitespace-pre-wrap break-words">
               {campaign.messageText
@@ -291,11 +321,11 @@ export default function CampaignDetailPage() {
           <p className="mt-2 text-[12px] leading-5 text-muted">نمونه با متغیرهای شخصی‌سازی پر شده است. پیش‌نمایش تخمینی است.</p>
 
           <div className="mt-3 grid grid-cols-2 gap-1.5 text-[13px]">
-            <div className="rounded-[12px] border border-line p-2">
+            <div className="rounded-[12px] border border-campaigns/20 bg-campaigns-soft/40 p-2">
               <span className="text-muted">تکراری</span>
               <p className="ltr font-semibold">{digitsFa(analysis.duplicates.length)}</p>
             </div>
-            <div className="rounded-[12px] border border-line p-2">
+            <div className="rounded-[12px] border border-campaigns/20 bg-campaigns-soft/40 p-2">
               <span className="text-muted">لغو عضویت / عدم ارسال</span>
               <p className="ltr font-semibold">{digitsFa(analysis.unsubscribed.length + analysis.suppressed.length)}</p>
             </div>
@@ -353,14 +383,15 @@ export default function CampaignDetailPage() {
       )}
 
       {/* steps */}
-      <Card className="mt-3 p-4">
-        <p className="mb-2 text-[14px] font-semibold">مراحل کمپین</p>
+      <Card className="relative mt-3 overflow-hidden p-4">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
+        <p className="mb-2 text-[15px] font-semibold">مراحل کمپین</p>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {CAMPAIGN_STEPS.map((s, i) => {
             const done = i + 1 < campaign.step;
             const current = i + 1 === campaign.step;
             return (
-              <div key={s} className={`flex items-center gap-1.5 rounded-[12px] px-2 py-1.5 text-[13px] ${current ? 'bg-forest/[0.06] text-forest' : done ? 'text-success' : 'text-muted'}`}>
+              <div key={s} className={`flex items-center gap-1.5 rounded-[12px] px-2 py-1.5 text-[13px] ${current ? 'bg-campaigns-soft font-medium text-campaigns' : done ? 'text-success' : 'text-muted'}`}>
                 {done ? <CheckCircle2 size={12} /> : current ? <Clock size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-line-strong" />}
                 <span className="truncate">{digitsFa(i + 1)}. {s}</span>
               </div>
@@ -370,15 +401,16 @@ export default function CampaignDetailPage() {
       </Card>
 
       {/* events */}
-      <Card className="mt-3 p-4">
+      <Card className="relative mt-3 overflow-hidden p-4">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-[14px] font-semibold">تاریخچه قابل حسابرسی</p>
+          <p className="text-[15px] font-semibold">تاریخچه قابل حسابرسی</p>
           <Badge tone="neutral">{digitsFa(campaign.events.length)} رویداد</Badge>
         </div>
         <ol className="relative space-y-2.5 border-r border-line pr-3">
           {[...campaign.events].reverse().slice(0, 60).map((ev) => (
             <li key={ev.id} className="relative">
-              <span className="absolute -right-[17px] top-1.5 h-2 w-2 rounded-full bg-evergreen/60" />
+              <span className="absolute -right-[17px] top-1.5 h-2 w-2 rounded-full bg-campaigns/70" />
               <p className="text-[14px]">{ev.message}</p>
               <p className="ltr text-right text-[12px] text-muted">{formatJalali(ev.at, true)}</p>
             </li>

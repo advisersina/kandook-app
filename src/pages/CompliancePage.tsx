@@ -1,8 +1,7 @@
-import { Lock, MessageSquare, ShieldCheck } from 'lucide-react';
+import { Ban, Clock, Lock, MessageSquare, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Ban, Plus } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Callout, Card, Input, PageHeader, TextArea, useToast } from '../components/ui';
+import { Badge, Button, Callout, Card, EmptyState, Input, PageHeader, TextArea, useToast } from '../components/ui';
 import { formatPhone, normalizePhone } from '../lib/format';
 import { PolicyStatusBadge } from '../components/status';
 import { digitsFa, formatJalali } from '../lib/format';
@@ -20,6 +19,8 @@ export default function CompliancePage() {
   return (
     <div className="animate-fade">
       <PageHeader
+        tone="tools"
+        icon={<ShieldCheck size={22} />}
         title="قواعد اپراتور"
         subtitle="سقف ارسال روزانه و بازه مجاز ارسال برای هر خط"
         actions={<Badge tone="forest" icon={<Lock size={11} />}>تعیین‌شده توسط مالک</Badge>}
@@ -36,15 +37,21 @@ export default function CompliancePage() {
         <WindowBox label="مبنای شمارش روزانه" value={DAILY_WINDOW_LABEL} />
       </div>
 
-      <div className="mt-4 space-y-2.5">
+      <div className="list-rise mt-4 space-y-2.5">
         {rules.map((p) => (
-          <Card key={p.id} className="p-4">
+          <Card key={p.id} className="relative overflow-hidden p-4 transition hover:border-tools/35">
+            <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-semibold">
-                  {p.operator} • {p.lineType}
-                </p>
-                <p className="mt-0.5 text-[13px] text-muted">{p.country}</p>
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-tools-soft text-tools" aria-hidden>
+                  <ShieldCheck size={18} />
+                </span>
+                <div>
+                  <p className="text-[15px] font-semibold">
+                    {p.operator} • {p.lineType}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-muted">{p.country}</p>
+                </div>
               </div>
               <div className="flex flex-col items-end gap-1">
                 <PolicyStatusBadge status={p.status} />
@@ -54,9 +61,9 @@ export default function CompliancePage() {
               </div>
             </div>
 
-            <div className="mt-3 rounded-[13px] bg-warm/70 px-3 py-2.5">
+            <div className="mt-3 rounded-[13px] border border-tools/15 bg-tools-soft/50 px-3 py-2.5">
               <p className="text-[13px] text-muted">سقف ارسال روزانه</p>
-              <p className="mt-0.5 text-[16px] font-bold text-forest">
+              <p className="mt-0.5 text-[16px] font-bold text-tools">
                 {p.dailyLimit != null ? `${digitsFa(p.dailyLimit)} پیامک` : 'نامشخص'}
               </p>
             </div>
@@ -68,16 +75,20 @@ export default function CompliancePage() {
               <Detail label="تعرفه" value={p.cost || 'ثبت نشده'} />
             </dl>
 
-            {p.notes && <p className="mt-2 rounded-[12px] bg-warm px-2.5 py-1.5 text-[13px] leading-5 text-muted">{p.notes}</p>}
+            {p.notes && <p className="mt-2 rounded-[12px] bg-tools-soft/40 px-2.5 py-1.5 text-[13px] leading-6 text-muted">{p.notes}</p>}
           </Card>
         ))}
       </div>
 
-      <Card className="mt-4 p-4">
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-          <MessageSquare size={15} className="text-evergreen" /> پیشنهاد از پیامک اپراتور (فقط پیشنهاد)
-        </p>
-        <p className="mt-1 text-[13px] leading-6 text-muted">
+      <Card className="relative mt-4 overflow-hidden p-4">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
+            <MessageSquare size={17} />
+          </span>
+          <p className="text-[15px] font-semibold">پیشنهاد از پیامک اپراتور (فقط پیشنهاد)</p>
+        </div>
+        <p className="mt-2 text-[13px] leading-6 text-muted">
           متن پیامک اپراتور را اینجا بچسبانید. یارمک فقط پیشنهاد می‌دهد و هیچ چیز را خودکار عوض نمی‌کند. اعمال تغییرات
           فقط توسط مالک و از طریق فایل به‌روزرسانی انجام می‌شود.
         </p>
@@ -92,7 +103,7 @@ export default function CompliancePage() {
         {numbers.length > 0 && (
           <div className="mt-3 rounded-[13px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5">
             <p className="text-[13px] font-medium text-warning">اعداد یافت‌شده (پیشنهاد):</p>
-            <p className="mt-1 text-[13px] leading-6 text-muted ltr">{numbers.join(' ، ')}</p>
+            <p className="ltr mt-1 text-[13px] leading-6 text-muted">{numbers.join(' ، ')}</p>
             <p className="mt-1 text-[13px] leading-5 text-muted">
               این موارد فقط پیشنهاد هستند و به‌صورت خودکار اعمال نمی‌شوند.
             </p>
@@ -100,14 +111,18 @@ export default function CompliancePage() {
         )}
       </Card>
 
-      <Card className="mt-4 p-4">
+      <Card className="relative mt-4 overflow-hidden p-4">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-            <Ban size={15} className="text-evergreen" /> فهرست سراسری عدم ارسال
-          </p>
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
+              <Ban size={17} />
+            </span>
+            <p className="text-[15px] font-semibold">فهرست سراسری عدم ارسال</p>
+          </div>
           <Badge tone="neutral">{suppression.length.toLocaleString('fa-IR')} شماره</Badge>
         </div>
-        <p className="mt-1 text-[13px] leading-6 text-muted">
+        <p className="mt-2 text-[13px] leading-6 text-muted">
           شماره‌های این فهرست در هیچ کمپینی ارسال نمی‌شوند. لغو عضویت مخاطب هم به‌صورت خودکار اینجا ثبت می‌شود. تحویل ناموفق به‌معنای لغو عضویت نیست.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1.2fr_auto]">
@@ -137,10 +152,10 @@ export default function CompliancePage() {
             افزودن
           </Button>
         </div>
-        {suppression.length > 0 && (
-          <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto">
+        {suppression.length > 0 ? (
+          <ul className="list-rise mt-3 max-h-56 space-y-1.5 overflow-y-auto">
             {suppression.slice(0, 50).map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-2 rounded-[12px] border border-line px-3 py-2">
+              <li key={entry.id} className="flex items-center justify-between gap-2 rounded-[12px] border border-line-soft px-3 py-2 transition hover:border-tools/35">
                 <div className="min-w-0">
                   <p className="ltr text-[14px] font-medium">{formatPhone(entry.phoneNormalized)}</p>
                   <p className="truncate text-[12px] text-muted">{entry.reason} • {entry.source === 'contact' ? 'از پرونده مخاطب' : entry.source === 'manual' ? 'افزودن دستی' : 'لغو عضویت'}</p>
@@ -155,14 +170,25 @@ export default function CompliancePage() {
               </li>
             ))}
           </ul>
+        ) : (
+          <EmptyState
+            tone="tools"
+            icon={<Ban size={22} />}
+            title="فهرست عدم ارسال خالی است"
+            description="شماره‌هایی که نباید در کمپین‌ها پیام بگیرند را اینجا اضافه کنید."
+          />
         )}
       </Card>
 
-      <Card className="mt-4 p-4">
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-          <ShieldCheck size={15} className="text-evergreen" /> اصل غیرقابل مذاکره
-        </p>
-        <p className="mt-1 text-[14px] leading-6 text-muted">
+      <Card className="relative mt-4 overflow-hidden p-4">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
+            <Clock size={17} />
+          </span>
+          <p className="text-[15px] font-semibold">اصل غیرقابل مذاکره</p>
+        </div>
+        <p className="mt-2 text-[14px] leading-7 text-muted">
           بدون سقف روزانه معتبر، ارسال انبوه شروع نمی‌شود. یارمک هیچ سازوکاری برای دور زدن محدودیت اپراتور یا شناسایی اسپم
           ارائه نمی‌دهد و سیم‌کارت را خودکار عوض نمی‌کند.
         </p>
@@ -173,9 +199,9 @@ export default function CompliancePage() {
 
 function WindowBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[14px] border border-line bg-card px-3 py-2.5 text-center">
+    <div className="rounded-[14px] border border-tools/20 bg-tools-soft/50 px-3 py-2.5 text-center transition hover:border-tools/40">
       <p className="text-[12px] text-muted">{label}</p>
-      <p className="mt-0.5 text-[14px] font-semibold text-forest">{value}</p>
+      <p className="mt-0.5 text-[14px] font-semibold text-tools">{value}</p>
     </div>
   );
 }

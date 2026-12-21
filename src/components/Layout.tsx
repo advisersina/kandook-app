@@ -137,7 +137,7 @@ export function Layout() {
               {!collapsed && badge && (
                 <span
                   className={`ltr rounded-full px-2 py-0.5 text-[12px] font-semibold leading-5 ${
-                    to === '/followups' ? 'bg-occasions-soft text-occasions' : 'bg-inbox-personal-soft text-inbox-personal'
+                    to === '/followups' ? 'bg-gold-soft text-gold-ink' : 'bg-inbox-personal-soft text-inbox-personal'
                   }`}
                 >
                   {badge}
@@ -377,7 +377,7 @@ export function Layout() {
                       {badge && (
                         <span
                           className={`ltr rounded-full px-2 py-0.5 text-[12px] font-semibold ${
-                            to === '/followups' ? 'bg-occasions-soft text-occasions' : 'bg-inbox-personal-soft text-inbox-personal'
+                            to === '/followups' ? 'bg-gold-soft text-gold-ink' : 'bg-inbox-personal-soft text-inbox-personal'
                           }`}
                         >
                           {badge}

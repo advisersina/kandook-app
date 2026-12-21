@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BarChart3, Smartphone } from 'lucide-react';
+import { BarChart3, Calculator, ListChecks, Smartphone } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { Badge, Card, EmptyState, PageHeader, Progress } from '../components/ui';
 import { digitsFa, smsEstimate } from '../lib/format';
@@ -109,6 +109,8 @@ export default function ReportsPage() {
   return (
     <div className="animate-fade">
       <PageHeader
+        tone="reports"
+        icon={<BarChart3 size={22} />}
         title="گزارش‌ها"
         subtitle="آمار واقعی از پایگاه داده محلی؛ ارسال، تحویل و نتیجه نامشخص جدا گزارش می‌شوند"
         actions={<Badge tone="neutral">بدون داده نمونه</Badge>}
@@ -119,7 +121,7 @@ export default function ReportsPage() {
         <Metric label="کمپین فعال" value={metrics.activeCampaigns} />
         <Metric label="کمپین تکمیل‌شده" value={metrics.completedCampaigns} />
         <Metric label="مخاطب در انتظار" value={metrics.pending} />
-        <Metric label="بخش پیامک ارسال‌شده" value={metrics.sentParts} tone="forest" />
+        <Metric label="بخش پیامک ارسال‌شده" value={metrics.sentParts} tone="reports" />
         <Metric label="تحویل تأییدشده" value={metrics.delivered} tone="success" />
         <Metric label="ارسال ناموفق" value={metrics.failedSends} tone="error" />
         <Metric label="تحویل‌نشده" value={metrics.undelivered} tone="error" />
@@ -129,44 +131,62 @@ export default function ReportsPage() {
         <Metric label="رویداد باز بایگانی" value={metrics.openArchive} tone="warning" />
       </div>
 
-      <div className="mt-3">
-        <p className="text-[13px] leading-5 text-muted">
+      <div className="mt-3 rounded-[14px] border border-reports/15 bg-reports-soft/50 px-3 py-2.5">
+        <p className="text-[13px] leading-6 text-ink/75">
           «ارسال‌شده» با «تحویل تأییدشده» برابر نیست. فقط گزارش تحویل اپراتور، وضعیت تحویل را تأیید می‌کند. کمپین‌های قدیمی که صف ماندگار ندارند با آمار ثبت‌شده خودشان نمایش داده می‌شوند.
         </p>
       </div>
 
       {!hasData ? (
         <Card className="mt-4">
-          <EmptyState icon={<BarChart3 size={22} />} title="داده‌ای برای گزارش نیست" description="پس از ساخت و اجرای کمپین، آمار واقعی اینجا نمایش داده می‌شود." />
+          <EmptyState
+            tone="reports"
+            icon={<BarChart3 size={22} />}
+            title="داده‌ای برای گزارش نیست"
+            description="پس از ساخت و اجرای کمپین، آمار واقعی اینجا نمایش داده می‌شود."
+          />
         </Card>
       ) : (
         <>
-          <div className="mt-4">
-            <h2 className="mb-2 flex items-center gap-1.5 text-[14px] font-semibold"><Smartphone size={15} className="text-evergreen" /> سهم روزانه و عملکرد سیم‌کارت</h2>
+          <div className="mt-5">
+            <div className="mb-2.5 flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-reports-soft text-reports" aria-hidden>
+                <Smartphone size={16} />
+              </span>
+              <h2 className="text-[15px] font-semibold">سهم روزانه و عملکرد سیم‌کارت</h2>
+            </div>
             {simRows.length === 0 ? (
-              <Card className="p-4 text-[14px] text-muted">سیم‌کارتی شناسایی نشده است.</Card>
+              <Card>
+                <EmptyState
+                  tone="reports"
+                  icon={<Smartphone size={22} />}
+                  title="سیم‌کارتی شناسایی نشده است"
+                  description="پس از شناسایی سیم‌کارت، سهم روزانه و عملکرد هر خط اینجا نمایش داده می‌شود."
+                />
+              </Card>
             ) : (
-              <div className="space-y-2.5">
+              <div className="list-rise space-y-2.5">
                 {simRows.map((row) => (
-                  <Card key={row.sim.id} className="p-4">
+                  <Card key={row.sim.id} className="relative overflow-hidden p-4 transition hover:border-reports/35">
+                    <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-reports/70" aria-hidden />
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-[14px] font-semibold">سیم {digitsFa(row.sim.slot)} — {row.sim.operator} {row.sim.lineType}</p>
                         <p className="mt-0.5 text-[13px] text-muted">سهم پیکربندی‌شده: {digitsFa(row.quota)} بخش در روز • سقف تأییدشده اپراتور نیست</p>
                       </div>
                       <div className="text-left">
-                        <p className="ltr text-[14px] font-semibold text-forest">{digitsFa(row.usedParts)} / {digitsFa(row.quota)}</p>
+                        <p className="ltr text-[14px] font-semibold text-reports">{digitsFa(row.usedParts)} / {digitsFa(row.quota)}</p>
                         <p className="text-[12px] text-muted">بخش مصرف‌شده امروز</p>
                       </div>
                     </div>
                     <div className="mt-2.5">
-                      <Progress value={row.percent} tone={row.percent >= 90 ? 'warning' : 'forest'} />
+                      <Progress value={row.percent} tone={row.percent >= 90 ? 'warning' : 'reports'} />
                     </div>
                     <div className="mt-2.5 grid grid-cols-4 gap-1.5 text-center text-[12px]">
-                      <span className="rounded-[12px] bg-warm/70 px-1 py-1.5 text-muted">باقی‌مانده<br /><strong className="ltr text-ink">{digitsFa(row.remaining)}</strong></span>
-                      <span className="rounded-[12px] bg-warm/70 px-1 py-1.5 text-muted">تلاش ارسال<br /><strong className="ltr text-ink">{digitsFa(row.attempts)}</strong></span>
-                      <span className="rounded-[12px] bg-warm/70 px-1 py-1.5 text-muted">تحویل تأییدشده<br /><strong className="ltr text-success">{digitsFa(row.delivered)}</strong></span>
-                      <span className="rounded-[12px] bg-warm/70 px-1 py-1.5 text-muted">ناموفق<br /><strong className="ltr text-error">{digitsFa(row.failed)}</strong></span>
+                      <span className="rounded-[12px] bg-reports-soft/60 px-1 py-1.5 text-muted">باقی‌مانده<br /><strong className="ltr text-ink">{digitsFa(row.remaining)}</strong></span>
+                      <span className="rounded-[12px] bg-reports-soft/60 px-1 py-1.5 text-muted">تلاش ارسال<br /><strong className="ltr text-ink">{digitsFa(row.attempts)}</strong></span>
+                      <span className="rounded-[12px] bg-reports-soft/60 px-1 py-1.5 text-muted">تحویل تأییدشده<br /><strong className="ltr text-success">{digitsFa(row.delivered)}</strong></span>
+                      <span className="rounded-[12px] bg-reports-soft/60 px-1 py-1.5 text-muted">ناموفق<br /><strong className="ltr text-error">{digitsFa(row.failed)}</strong></span>
                     </div>
                   </Card>
                 ))}
@@ -175,20 +195,25 @@ export default function ReportsPage() {
           </div>
 
           <div className="mt-5">
-            <h2 className="mb-2 text-[14px] font-semibold">برآورد هزینه (تومان، بدون مالیات)</h2>
+            <div className="mb-2.5 flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-reports-soft text-reports" aria-hidden>
+                <Calculator size={16} />
+              </span>
+              <h2 className="text-[15px] font-semibold">برآورد هزینه (تومان، بدون مالیات)</h2>
+            </div>
             <Card className="p-4">
               <div className="grid gap-2 text-[14px] sm:grid-cols-3">
-                <div className="rounded-[13px] bg-warm/60 p-3">
+                <div className="rounded-[13px] border border-reports/15 bg-reports-soft/50 p-3">
                   <p className="text-muted">برآورد کمپین‌ها</p>
-                  <p className="mt-0.5 text-[16px] font-bold text-forest">{digitsFa(campaignTotal)}</p>
+                  <p className="mt-0.5 text-[16px] font-bold text-reports">{digitsFa(campaignTotal)}</p>
                 </div>
-                <div className="rounded-[13px] bg-warm/60 p-3">
+                <div className="rounded-[13px] border border-reports/15 bg-reports-soft/50 p-3">
                   <p className="text-muted">برآورد مناسبت‌ها</p>
-                  <p className="mt-0.5 text-[16px] font-bold text-forest">{digitsFa(occasionCost.total)}</p>
+                  <p className="mt-0.5 text-[16px] font-bold text-reports">{digitsFa(occasionCost.total)}</p>
                 </div>
-                <div className="rounded-[13px] bg-warm/60 p-3">
+                <div className="rounded-[13px] border border-reports/15 bg-reports-soft/50 p-3">
                   <p className="text-muted">جمع برآورد</p>
-                  <p className="mt-0.5 text-[16px] font-bold text-forest">{digitsFa(grandTotal)}</p>
+                  <p className="mt-0.5 text-[16px] font-bold text-reports">{digitsFa(grandTotal)}</p>
                 </div>
               </div>
               <p className="mt-2 text-[12px] leading-5 text-muted">
@@ -200,10 +225,15 @@ export default function ReportsPage() {
 
           {campaigns.length > 0 && (
             <div className="mt-5">
-              <h2 className="mb-2 text-[14px] font-semibold">جزئیات کمپین‌ها</h2>
-              <Card className="overflow-hidden divide-y divide-line">
+              <div className="mb-2.5 flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-reports-soft text-reports" aria-hidden>
+                  <ListChecks size={16} />
+                </span>
+                <h2 className="text-[15px] font-semibold">جزئیات کمپین‌ها</h2>
+              </div>
+              <Card className="divide-y divide-line-soft overflow-hidden">
                 {campaignRows.map((r) => (
-                  <div key={r.campaign.id} className="px-4 py-3">
+                  <div key={r.campaign.id} className="px-4 py-3 transition hover:bg-reports-soft/30">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-[14px] font-medium">{r.campaign.title || 'بدون عنوان'}</p>
                       <Badge tone={r.campaign.status === 'completed' ? 'success' : 'neutral'}>{r.campaign.status}</Badge>
@@ -225,10 +255,37 @@ export default function ReportsPage() {
   );
 }
 
-function Metric({ label, value, tone = 'neutral' }: { label: string; value: number; tone?: 'neutral' | 'forest' | 'success' | 'warning' | 'error' }) {
-  const color = tone === 'success' ? 'text-success' : tone === 'error' ? 'text-error' : tone === 'warning' ? 'text-warning' : tone === 'forest' ? 'text-forest' : 'text-ink';
+function Metric({
+  label,
+  value,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: number;
+  tone?: 'neutral' | 'reports' | 'success' | 'warning' | 'error';
+}) {
+  const color =
+    tone === 'success'
+      ? 'text-success'
+      : tone === 'error'
+        ? 'text-error'
+        : tone === 'warning'
+          ? 'text-warning'
+          : tone === 'reports'
+            ? 'text-reports'
+            : 'text-ink';
+  const surface =
+    tone === 'reports'
+      ? 'border-reports/20 bg-reports-soft/60'
+      : tone === 'success'
+        ? 'border-success/20 bg-success/[0.06]'
+        : tone === 'error'
+          ? 'border-error/20 bg-error/[0.05]'
+          : tone === 'warning'
+            ? 'border-warning/25 bg-warning/[0.06]'
+            : 'border-line bg-card';
   return (
-    <div className="rounded-[15px] border border-line bg-card px-3.5 py-3">
+    <div className={`rounded-[15px] border px-3.5 py-3 transition ${surface}`}>
       <p className="text-[13px] leading-5 text-muted">{label}</p>
       <p className={`ltr mt-0.5 text-[19px] font-bold ${color}`}>{digitsFa(value)}</p>
     </div>

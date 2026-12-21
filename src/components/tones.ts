@@ -8,7 +8,8 @@ export type SectionTone =
   | 'campaigns'
   | 'reports'
   | 'tools'
-  | 'settings';
+  | 'settings'
+  | 'gold';
 
 export interface ToneStyle {
   /** Solid accent tile with white icon. */
@@ -100,15 +101,35 @@ export const TONE_STYLE: Record<SectionTone, ToneStyle> = {
     border: 'border-settings/25',
     page: 'bg-settings-soft',
   },
+  gold: {
+    tile: 'bg-gold-ink text-white',
+    text: 'text-gold-ink',
+    soft: 'bg-gold-soft',
+    rail: 'bg-gold',
+    icon: 'text-gold-ink',
+    border: 'border-gold/50',
+    page: 'bg-gold-soft',
+  },
 };
 
 export function sectionToneFor(to: string): SectionTone {
   if (to === '/') return 'home';
-  if (to.startsWith('/inbox') || to.startsWith('/outbox')) return 'inbox';
+  if (to.startsWith('/inbox')) return 'inbox';
   if (to.startsWith('/contacts')) return 'contacts';
-  if (to.startsWith('/occasions') || to.startsWith('/followups')) return 'occasions';
+  if (to.startsWith('/occasions')) return 'occasions';
   if (to.startsWith('/campaigns')) return 'campaigns';
   if (to.startsWith('/reports') || to.startsWith('/my-report')) return 'reports';
-  if (to === '/queue' || to === '/sims' || to === '/archive' || to === '/compliance' || to === '/costs') return 'tools';
+  if (to === '/followups' || to === '/costs') return 'gold';
+  if (
+    to.startsWith('/outbox') ||
+    to === '/queue' ||
+    to === '/sims' ||
+    to === '/archive' ||
+    to === '/compliance' ||
+    to === '/guide' ||
+    to === '/privacy'
+  ) {
+    return 'tools';
+  }
   return 'settings';
 }

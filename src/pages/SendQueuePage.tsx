@@ -18,6 +18,7 @@ import {
   Callout,
   Card,
   ConfirmDialog,
+  DateTile,
   EmptyState,
   PageHeader,
   SegmentedTabs,
@@ -162,6 +163,8 @@ export default function SendQueuePage() {
   return (
     <div className="animate-fade">
       <PageHeader
+        tone="tools"
+        icon={<CalendarClock size={22} />}
         title="صف ارسال پلاس"
         subtitle="زمان‌بندی، تکرار و وضعیت دقیق ارسال‌های شخصی"
         actions={
@@ -187,10 +190,14 @@ export default function SendQueuePage() {
       </Callout>
 
       {formOpen && canUsePlus && (
-        <Card className="mb-4 p-4">
+        <Card className="relative mb-4 overflow-hidden border-tools/25 p-4">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-[16px] font-semibold">
-              <CalendarClock size={17} className="text-evergreen" /> زمان‌بندی پیام جدید
+            <h2 className="flex items-center gap-2.5 text-[16px] font-semibold">
+              <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
+                <CalendarClock size={17} />
+              </span>
+              زمان‌بندی پیام جدید
             </h2>
             <Button size="sm" variant="ghost" onClick={() => setFormOpen(false)}>
               بستن
@@ -208,11 +215,11 @@ export default function SendQueuePage() {
       <div className="mb-3">
         <SegmentedTabs
           tabs={[
-            { key: 'all', label: 'همه', count: counts.all },
-            { key: 'active', label: 'در انتظار و صف', count: counts.active },
-            { key: 'done', label: 'ارسال‌شده', count: counts.done },
-            { key: 'attention', label: 'نیازمند رسیدگی', count: counts.attention },
-            { key: 'cancelled', label: 'لغوشده', count: counts.cancelled },
+            { key: 'all', label: 'همه', count: counts.all, activeClass: 'bg-tools text-white' },
+            { key: 'active', label: 'در انتظار و صف', count: counts.active, activeClass: 'bg-tools text-white' },
+            { key: 'done', label: 'ارسال‌شده', count: counts.done, activeClass: 'bg-tools text-white' },
+            { key: 'attention', label: 'نیازمند رسیدگی', count: counts.attention, activeClass: 'bg-tools text-white' },
+            { key: 'cancelled', label: 'لغوشده', count: counts.cancelled, activeClass: 'bg-tools text-white' },
           ]}
           value={tab}
           onChange={(next) => setTab(next as QueueTab)}
@@ -222,7 +229,8 @@ export default function SendQueuePage() {
       {visibleJobs.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<CalendarClock size={24} strokeWidth={1.7} />}
+            tone="tools"
+            icon={<CalendarClock size={22} strokeWidth={1.7} />}
             title="صف ارسال خالی است"
             description={TAB_EMPTY[tab]}
             action={
@@ -235,7 +243,7 @@ export default function SendQueuePage() {
           />
         </Card>
       ) : (
-        <div className="space-y-2.5">
+        <div className="list-rise space-y-2.5">
           {visibleJobs.map((job) => {
             const contact =
               (job.contactId ? contactById.get(job.contactId) : undefined) ?? contactByPhone.get(job.phone);
@@ -251,14 +259,18 @@ export default function SendQueuePage() {
               job.status === 'failed' || job.status === 'unknown' || job.status === 'blocked';
 
             return (
-              <Card key={job.id} className="p-3.5">
+              <Card key={job.id} className="relative overflow-hidden p-3.5 transition hover:border-tools/35 hover:shadow-card">
+                <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/60" aria-hidden />
+                <div className="flex items-start gap-3">
+                  <DateTile date={job.dueAt.slice(0, 10)} tone="tools" size="sm" className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[16px] font-semibold text-ink">{name}</p>
                       <SendJobStatusBadge status={job.status} />
                     </div>
-                    <p className="ltr mt-0.5 text-left text-[14px] text-muted">{formatPhone(job.phone)}</p>
+                    <p className="ltr mt-0.5 text-[14px] text-muted">{formatPhone(job.phone)}</p>
                   </div>
                   {recurring && schedule && (
                     <Badge tone="info" icon={<Repeat size={11} />} className="shrink-0">
@@ -349,7 +361,7 @@ export default function SendQueuePage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="ms-auto"
+                    className="ms-auto whitespace-nowrap"
                     icon={<History size={14} />}
                     onClick={() => toggleExpanded(job.id)}
                   >
@@ -359,7 +371,7 @@ export default function SendQueuePage() {
                 </div>
 
                 {isOpen && (
-                  <div className="mt-3 space-y-2.5 border-t border-[#EFEBDE] pt-3 text-[14px] leading-6 text-ink/80">
+                  <div className="mt-3 space-y-2.5 border-t border-line-soft pt-3 text-[14px] leading-6 text-ink/80">
                     <div className="grid gap-1 sm:grid-cols-2">
                       <p>
                         <span className="text-muted">ایجاد: </span>
@@ -386,7 +398,7 @@ export default function SendQueuePage() {
                         </p>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap break-words rounded-[16px] bg-warm/60 p-2.5 text-[14px] text-ink/90">
+                    <p className="whitespace-pre-wrap break-words rounded-[16px] bg-tools-soft/40 p-2.5 text-[14px] text-ink/90">
                       {job.text}
                     </p>
                     <div>
@@ -398,7 +410,7 @@ export default function SendQueuePage() {
                           {attempts.map((attempt) => (
                             <li
                               key={attempt.id}
-                              className="rounded-[16px] border border-line-soft bg-white/70 px-2.5 py-2"
+                              className="rounded-[16px] border border-line-soft bg-tools-soft/25 px-2.5 py-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <span className="font-medium">
@@ -420,6 +432,8 @@ export default function SendQueuePage() {
                     </div>
                   </div>
                 )}
+                  </div>
+                </div>
               </Card>
             );
           })}

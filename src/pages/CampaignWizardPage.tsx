@@ -13,6 +13,7 @@ import {
   Info,
   MessageSquare,
   Plus,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -30,6 +31,7 @@ import {
   Field,
   Input,
   Progress,
+  SectionPattern,
   Select,
   Switch,
   TextArea,
@@ -180,13 +182,25 @@ export default function CampaignWizardPage() {
         <Link to="/campaigns" className="inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
           <ArrowRight size={17} /> کمپین‌ها
         </Link>
-        {existing && <CampaignStatusBadge status={existing.status} />}
       </div>
 
-      <h1 className="text-[20px] font-bold">{existing ? 'ادامه ساخت کمپین' : 'کمپین جدید'}</h1>
-      <p className="mt-1 text-[14px] leading-6 text-muted">
-        {draft.title || 'بدون عنوان'} • پیش‌نویس به‌صورت خودکار در حافظه محلی ذخیره می‌شود.
-      </p>
+      <div className="relative mb-4 overflow-hidden rounded-[24px] border border-campaigns/25 bg-campaigns-soft px-4 py-4 sm:px-5">
+        <SectionPattern className="pointer-events-none absolute -left-10 -top-12 h-44 w-44 text-campaigns opacity-[0.08]" />
+        <div className="relative flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-campaigns text-white shadow-sm" aria-hidden>
+              <Send size={22} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-bold leading-8 sm:text-[22px]">{existing ? 'ادامه ساخت کمپین' : 'کمپین جدید'}</h1>
+              <p className="mt-1 text-[14px] leading-6 text-ink/65">
+                {draft.title || 'بدون عنوان'} • پیش‌نویس به‌صورت خودکار در حافظه محلی ذخیره می‌شود.
+              </p>
+            </div>
+          </div>
+          {existing && <CampaignStatusBadge status={existing.status} />}
+        </div>
+      </div>
 
       {/* stepper */}
       <div className="mt-4 overflow-x-auto no-scrollbar">
@@ -200,9 +214,9 @@ export default function CampaignWizardPage() {
                 key={label}
                 onClick={() => go(n)}
                 className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[13px] transition
-                  ${active ? 'border-forest bg-forest text-white' : done ? 'border-success/30 bg-success/[0.07] text-success' : 'border-line bg-card text-muted'}`}
+                  ${active ? 'border-campaigns bg-campaigns text-white' : done ? 'border-success/30 bg-success/[0.07] text-success' : 'border-line bg-card text-muted'}`}
               >
-                <span className={`grid h-4 w-4 place-items-center rounded-full text-[12px] ${active ? 'bg-white text-forest' : done ? 'bg-success text-white' : 'bg-line'}`}>
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[12px] ${active ? 'bg-white text-campaigns' : done ? 'bg-success text-white' : 'bg-line'}`}>
                   {done ? <Check size={9} strokeWidth={3} /> : digitsFa(n)}
                 </span>
                 {label}
@@ -212,15 +226,16 @@ export default function CampaignWizardPage() {
         </div>
       </div>
       <div className="mt-2.5">
-        <Progress value={(step / 8) * 100} />
+        <Progress value={(step / 8) * 100} tone="campaigns" />
       </div>
 
-      <Card className="mt-4 p-4 sm:p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-[12px] bg-forest text-[13px] font-semibold text-white/90">
+      <Card className="relative mt-4 overflow-hidden border-campaigns/20 p-4 sm:p-5">
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-campaigns/70" aria-hidden />
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-campaigns text-[15px] font-bold text-white shadow-sm" aria-hidden>
             {digitsFa(step)}
           </span>
-          <h2 className="text-[15.5px] font-semibold">{CAMPAIGN_STEPS[step - 1]}</h2>
+          <h2 className="text-[16px] font-semibold">{CAMPAIGN_STEPS[step - 1]}</h2>
         </div>
 
         {step === 1 && (

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Archive, CheckCircle2, Download, FileSpreadsheet, FileText, RefreshCw, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Callout, Card, EmptyState, PageHeader, SegmentedTabs, useToast } from '../components/ui';
+import { Badge, Button, Callout, Card, DateTile, EmptyState, PageHeader, SegmentedTabs, useToast } from '../components/ui';
 import { digitsFa, formatJalali, formatPhone } from '../lib/format';
 import { ARCHIVE_CATEGORIES, ARCHIVE_TYPE_LABELS } from '../lib/campaignEngine';
 import { archiveCsv, archiveTxt, downloadArchiveXlsx } from '../lib/archiveFiles';
@@ -72,6 +72,8 @@ export default function ArchivePage() {
   return (
     <div className="animate-fade">
       <PageHeader
+        tone="tools"
+        icon={<Archive size={22} />}
         title="بایگانی نتایج ناموفق"
         subtitle="ثبت رویدادی ارسال ناموفق، تحویل‌نشده، وضعیت نامشخص و تحویل بخشی"
       />
@@ -81,13 +83,13 @@ export default function ArchivePage() {
       </Callout>
 
       {campaignFilter && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-forest/20 bg-forest/[0.04] px-3 py-2 text-[14px]">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-tools/20 bg-tools-soft/60 px-3 py-2 text-[14px]">
           <span>
             فیلتر کمپین: <strong>{linkedCampaign?.title || campaignFilter}</strong>
           </span>
           <button
             type="button"
-            className="text-evergreen underline"
+            className="text-tools underline"
             onClick={() => {
               const next = new URLSearchParams(searchParams);
               next.delete('campaign');
@@ -101,7 +103,7 @@ export default function ArchivePage() {
 
       <div className="mt-3">
         <SegmentedTabs
-          tabs={ARCHIVE_CATEGORIES.map((c) => ({ key: c.key, label: c.label, count: counts[c.key] ?? 0 }))}
+          tabs={ARCHIVE_CATEGORIES.map((c) => ({ key: c.key, label: c.label, count: counts[c.key] ?? 0, activeClass: 'bg-tools text-white' }))}
           value={tab}
           onChange={(next) => {
             setTab(next);
@@ -115,7 +117,7 @@ export default function ArchivePage() {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[14px] text-muted">{digitsFa(list.length)} رویداد در «{category.label}»</p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="outline" icon={<FileSpreadsheet size={14} />} onClick={() => void doExport('xlsx')}>Excel</Button>
           <Button size="sm" variant="outline" icon={<Download size={14} />} onClick={() => void doExport('csv')}>CSV</Button>
           <Button size="sm" variant="outline" icon={<FileText size={14} />} onClick={() => void doExport('txt')}>TXT</Button>
@@ -126,6 +128,7 @@ export default function ArchivePage() {
         {list.length === 0 ? (
           <Card>
             <EmptyState
+              tone="tools"
               icon={<Archive size={22} />}
               title="در این دسته رویدادی ثبت نشده است"
               description="وقتی ارسال یا تحویل پیامکی ناموفق یا نامشخص شود، نتیجه همان‌جا ثبت و در این بایگانی دیده می‌شود."
@@ -133,7 +136,7 @@ export default function ArchivePage() {
           </Card>
         ) : (
           <>
-            <Card className="overflow-hidden divide-y divide-line">
+            <Card className="list-rise divide-y divide-line-soft overflow-hidden">
               {pageItems.map((event) => {
                 const campaign = campaigns.find((c) => c.id === event.campaignId);
                 const recipient = campaignRecipients.find((r) => r.id === event.recipientId);
@@ -141,72 +144,77 @@ export default function ArchivePage() {
                 const canRetry = event.type === 'SEND_FAILED' && event.recipientId && recipient?.submissionState === 'SEND_FAILED' && event.resolutionStatus === 'OPEN';
                 return (
                   <div key={event.id} className="px-4 py-3.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="ltr text-[14px] font-semibold">{formatPhone(event.phoneNormalized ?? event.phoneOriginal)}</p>
-                          <Badge tone={event.type === 'DELIVERY_FAILED' || event.type === 'SEND_FAILED' ? 'error' : 'warning'}>
-                            {ARCHIVE_TYPE_LABELS[event.type]}
-                          </Badge>
-                          <Badge tone={status.tone}>{status.label}</Badge>
+                    <div className="flex items-start gap-3">
+                      <DateTile date={event.at.slice(0, 10)} tone="tools" size="sm" className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="ltr text-[14px] font-semibold">{formatPhone(event.phoneNormalized ?? event.phoneOriginal)}</p>
+                              <Badge tone={event.type === 'DELIVERY_FAILED' || event.type === 'SEND_FAILED' ? 'error' : 'warning'}>
+                                {ARCHIVE_TYPE_LABELS[event.type]}
+                              </Badge>
+                              <Badge tone={status.tone}>{status.label}</Badge>
+                            </div>
+                            <p className="mt-1 text-[13px] leading-6 text-muted">
+                              {event.rowNumber != null ? `ردیف ${digitsFa(event.rowNumber)} • ` : ''}
+                              {event.carrier || 'سیم‌کارت نامشخص'} • {formatJalali(event.at, true)}
+                            </p>
+                          </div>
+                          {campaign && (
+                            <Link to={`/campaigns/${campaign.id}`} className="max-w-[180px] truncate text-[13px] text-tools hover:underline">
+                              {campaign.title || 'کمپین بدون عنوان'}
+                            </Link>
+                          )}
                         </div>
-                        <p className="mt-1 text-[13px] leading-6 text-muted">
-                          {event.rowNumber != null ? `ردیف ${digitsFa(event.rowNumber)} • ` : ''}
-                          {event.carrier || 'سیم‌کارت نامشخص'} • {formatJalali(event.at, true)}
-                        </p>
-                      </div>
-                      {campaign && (
-                        <Link to={`/campaigns/${campaign.id}`} className="max-w-[180px] truncate text-[13px] text-evergreen hover:underline">
-                          {campaign.title || 'کمپین بدون عنوان'}
-                        </Link>
-                      )}
-                    </div>
-                    <p className="mt-2 rounded-[12px] bg-warm/70 px-3 py-2 text-[13px] leading-6 text-ink/80">{event.reason}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
-                      {event.errorCode && <span className="ltr rounded-full bg-[#EFEDE4] px-2 py-0.5">{event.errorCode}</span>}
-                      {event.attemptId && <span className="ltr">تلاش: {event.attemptId.slice(-8)}</span>}
-                      {event.retryHistory.length > 0 && <span>{digitsFa(event.retryHistory.length)} تلاش دوباره ثبت‌شده</span>}
-                      <div className="mr-auto flex flex-wrap gap-1.5">
-                        {canRetry && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const result = retryRecipient(event.recipientId!);
-                              if (result.ok) notify('گیرنده دوباره در صف قرار گرفت؛ تلاش تازه با شناسه جدید ثبت می‌شود.', 'success');
-                              else notify(result.error ?? 'تلاش دوباره ممکن نیست.', 'error');
-                            }}
-                            className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-evergreen/30 px-2.5 text-[13px] font-medium text-evergreen hover:bg-evergreen/5"
-                          >
-                            <RotateCcw size={12} /> تلاش دوباره کنترل‌شده
-                          </button>
-                        )}
-                        {event.resolutionStatus === 'OPEN' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => resolveArchiveEvent(event.id, 'RESOLVED')}
-                              className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-ink/75 hover:border-evergreen/40"
-                            >
-                              <CheckCircle2 size={12} /> بررسی شد
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => resolveArchiveEvent(event.id, 'IGNORED')}
-                              className="inline-flex h-8 items-center rounded-[12px] border border-line px-2.5 text-[13px] text-muted hover:border-evergreen/40"
-                            >
-                              نادیده گرفتن
-                            </button>
-                          </>
-                        )}
-                        {event.resolutionStatus !== 'OPEN' && event.resolutionStatus !== 'RETRIED' && (
-                          <button
-                            type="button"
-                            onClick={() => resolveArchiveEvent(event.id, 'OPEN')}
-                            className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-muted hover:border-evergreen/40"
-                          >
-                            <RefreshCw size={12} /> بازکردن دوباره
-                          </button>
-                        )}
+                        <p className="mt-2 rounded-[12px] bg-tools-soft/50 px-3 py-2 text-[13px] leading-6 text-ink/80">{event.reason}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                          {event.errorCode && <span className="ltr rounded-full bg-tools-soft px-2 py-0.5 text-tools">{event.errorCode}</span>}
+                          {event.attemptId && <span className="ltr">تلاش: {event.attemptId.slice(-8)}</span>}
+                          {event.retryHistory.length > 0 && <span>{digitsFa(event.retryHistory.length)} تلاش دوباره ثبت‌شده</span>}
+                          <div className="mr-auto flex flex-wrap gap-1.5">
+                            {canRetry && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const result = retryRecipient(event.recipientId!);
+                                  if (result.ok) notify('گیرنده دوباره در صف قرار گرفت؛ تلاش تازه با شناسه جدید ثبت می‌شود.', 'success');
+                                  else notify(result.error ?? 'تلاش دوباره ممکن نیست.', 'error');
+                                }}
+                                className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-tools/30 px-2.5 text-[13px] font-medium text-tools transition hover:bg-tools-soft"
+                              >
+                                <RotateCcw size={12} /> تلاش دوباره کنترل‌شده
+                              </button>
+                            )}
+                            {event.resolutionStatus === 'OPEN' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => resolveArchiveEvent(event.id, 'RESOLVED')}
+                                  className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-ink/75 transition hover:border-tools/40"
+                                >
+                                  <CheckCircle2 size={12} /> بررسی شد
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => resolveArchiveEvent(event.id, 'IGNORED')}
+                                  className="inline-flex h-8 items-center rounded-[12px] border border-line px-2.5 text-[13px] text-muted transition hover:border-tools/40"
+                                >
+                                  نادیده گرفتن
+                                </button>
+                              </>
+                            )}
+                            {event.resolutionStatus !== 'OPEN' && event.resolutionStatus !== 'RETRIED' && (
+                              <button
+                                type="button"
+                                onClick={() => resolveArchiveEvent(event.id, 'OPEN')}
+                                className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-muted transition hover:border-tools/40"
+                              >
+                                <RefreshCw size={12} /> بازکردن دوباره
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>

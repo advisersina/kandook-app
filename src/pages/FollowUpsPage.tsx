@@ -7,6 +7,7 @@ import {
   Button,
   Callout,
   Card,
+  DateTile,
   EmptyState,
   Field,
   Modal,
@@ -37,6 +38,14 @@ const TIMING_BADGE: Record<FollowUpTiming, { label: string; tone: 'success' | 'w
   paused: { label: 'متوقف تا تمدید', tone: 'warning' },
   upcoming: { label: 'در انتظار', tone: 'info' },
 };
+
+function ProBadge() {
+  return (
+    <span className="inline-flex items-center rounded-full border border-gold/40 bg-gold-soft px-2.5 py-1 text-[12px] font-medium text-gold-ink">
+      یارمک پرو
+    </span>
+  );
+}
 
 export default function FollowUpsPage() {
   const {
@@ -79,7 +88,13 @@ export default function FollowUpsPage() {
   if (!visible) {
     return (
       <div className="animate-fade">
-        <PageHeader title="پیگیری‌های شخصی" subtitle="یادآوری پاسخ‌نداده‌ها با تأیید شما" />
+        <PageHeader
+          tone="gold"
+          icon={<Bell size={22} />}
+          title="پیگیری‌های شخصی"
+          subtitle="یادآوری پاسخ‌نداده‌ها با تأیید شما"
+          actions={<ProBadge />}
+        />
         <Card className="p-4">
           <Callout tone="warning" title="پیگیری شخصی در یارمک پرو">
             این قابلیت با یارمک پرو فعال می‌شود. هیچ پیامی خودکار ارسال نمی‌شود و با پایان اشتراک، داده‌ها حذف نمی‌شوند.
@@ -110,8 +125,11 @@ export default function FollowUpsPage() {
   return (
     <div className="animate-fade">
       <PageHeader
+        tone="gold"
+        icon={<Bell size={22} />}
         title="پیگیری‌های شخصی"
         subtitle="یادآوری پاسخ‌نداده‌ها؛ ارسال فقط با تأیید شما"
+        actions={<ProBadge />}
       />
 
       {!canUsePlus && (
@@ -127,9 +145,9 @@ export default function FollowUpsPage() {
       <div className="mb-3">
         <SegmentedTabs
           tabs={[
-            { key: 'due', label: 'سررسیده', count: grouped.due.length },
-            { key: 'upcoming', label: 'در انتظار', count: grouped.upcoming.length },
-            { key: 'done', label: 'انجام‌شده', count: grouped.done.length },
+            { key: 'due', label: 'سررسیده', count: grouped.due.length, activeClass: 'bg-gold-ink text-white' },
+            { key: 'upcoming', label: 'در انتظار', count: grouped.upcoming.length, activeClass: 'bg-gold-ink text-white' },
+            { key: 'done', label: 'انجام‌شده', count: grouped.done.length, activeClass: 'bg-gold-ink text-white' },
           ]}
           value={tab}
           onChange={(next) => setTab(next as FollowUpTab)}
@@ -139,12 +157,13 @@ export default function FollowUpsPage() {
       {grouped[tab].length === 0 ? (
         <Card>
           <EmptyState
-            icon={<Bell size={24} strokeWidth={1.7} />}
+            tone="gold"
+            icon={<Bell size={22} strokeWidth={1.7} />}
             title="موردی در این بخش نیست"
             description={TAB_EMPTY[tab]}
             action={
               tab !== 'done' ? (
-                <Link to="/inbox" className="text-[14px] font-medium text-evergreen underline">
+                <Link to="/inbox" className="text-[14px] font-medium text-gold-ink underline decoration-dotted">
                   رفتن به صندوق پیام‌ها
                 </Link>
               ) : undefined
@@ -152,45 +171,51 @@ export default function FollowUpsPage() {
           />
         </Card>
       ) : (
-        <div className="space-y-2.5">
+        <div className="list-rise space-y-2.5">
           {grouped[tab].map((item) => {
             const timing = followUpTiming(item, canUsePlus, now);
             const badge = TIMING_BADGE[timing];
             return (
-              <Card key={item.id} className="p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[16px] font-semibold text-ink">{item.name || 'بدون نام'}</p>
-                    <p className="ltr mt-0.5 text-left text-[14px] text-muted">{formatPhone(item.phone)}</p>
+              <Card key={item.id} className="relative overflow-hidden p-3.5 transition hover:border-gold/50 hover:shadow-card">
+                <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-gold/70" aria-hidden />
+                <div className="flex items-start gap-3">
+                  <DateTile date={item.dueAt.slice(0, 10)} tone="gold" size="sm" className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[16px] font-semibold text-ink">{item.name || 'بدون نام'}</p>
+                        <p className="ltr mt-0.5 text-[14px] text-muted">{formatPhone(item.phone)}</p>
+                      </div>
+                      <Badge tone={badge.tone} className="shrink-0">{badge.label}</Badge>
+                    </div>
+
+                    <p className="mt-2 line-clamp-2 whitespace-pre-wrap break-words text-[14px] leading-6 text-ink/85">
+                      {item.text}
+                    </p>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted">
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarClock size={12} className="shrink-0" />
+                        یادآوری: {formatJalali(item.dueAt, true)}
+                      </span>
+                      {item.completedAt && <span>انجام: {formatJalali(item.completedAt, true)}</span>}
+                      <Link to={`/inbox/${item.conversationId}`} className="font-medium text-gold-ink underline decoration-dotted">
+                        گفتگو
+                      </Link>
+                    </div>
+
+                    {timing !== 'done' && canUsePlus && (
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        <Button size="sm" icon={<Send size={14} />} onClick={() => setSendTarget(item)}>
+                          ارسال پیگیری
+                        </Button>
+                        <Button size="sm" variant="outline" icon={<CheckCircle2 size={14} />} onClick={() => complete(item.id)}>
+                          علامت انجام
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <Badge tone={badge.tone} className="shrink-0">{badge.label}</Badge>
                 </div>
-
-                <p className="mt-2 line-clamp-2 whitespace-pre-wrap break-words text-[14px] leading-6 text-ink/85">
-                  {item.text}
-                </p>
-
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted">
-                  <span className="inline-flex items-center gap-1">
-                    <CalendarClock size={12} className="shrink-0" />
-                    یادآوری: {formatJalali(item.dueAt, true)}
-                  </span>
-                  {item.completedAt && <span>انجام: {formatJalali(item.completedAt, true)}</span>}
-                  <Link to={`/inbox/${item.conversationId}`} className="font-medium text-evergreen underline">
-                    گفتگو
-                  </Link>
-                </div>
-
-                {timing !== 'done' && canUsePlus && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <Button size="sm" icon={<Send size={14} />} onClick={() => setSendTarget(item)}>
-                      ارسال پیگیری
-                    </Button>
-                    <Button size="sm" variant="outline" icon={<CheckCircle2 size={14} />} onClick={() => complete(item.id)}>
-                      علامت انجام
-                    </Button>
-                  </div>
-                )}
               </Card>
             );
           })}

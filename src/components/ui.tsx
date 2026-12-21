@@ -387,20 +387,34 @@ export function EmptyState({
   title,
   description,
   action,
+  tone = 'home',
 }: {
   icon?: React.ReactNode;
   title: string;
   description?: string;
   action?: React.ReactNode;
+  /** Section accent for the illustration. */
+  tone?: SectionTone;
 }) {
+  const style = TONE_STYLE[tone];
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-evergreen-soft text-evergreen">
-        {icon ?? <Info size={26} strokeWidth={1.6} />}
+    <div className="relative flex flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
+      <SectionPattern
+        className={`pointer-events-none absolute -top-12 left-1/2 h-48 w-48 -translate-x-1/2 ${style.icon} opacity-[0.07]`}
+      />
+      <div
+        className={`relative mb-4 grid h-20 w-20 place-items-center rounded-[24px] border shadow-sm ${style.border} ${style.soft}`}
+        aria-hidden
+      >
+        <span className={`grid h-11 w-11 place-items-center rounded-[14px] text-white ${style.tile}`}>
+          {icon ?? <Info size={22} strokeWidth={1.8} />}
+        </span>
+        <span className={`absolute -left-2 top-2 h-2.5 w-2.5 rounded-full opacity-70 ${style.rail}`} />
+        <span className={`absolute -bottom-1 right-1 h-1.5 w-1.5 rounded-full opacity-50 ${style.rail}`} />
       </div>
-      <h3 className="text-[18px] font-semibold text-ink">{title}</h3>
-      {description && <p className="mt-2 max-w-sm text-[16px] leading-8 text-muted">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      <h3 className="relative text-[18px] font-bold text-ink">{title}</h3>
+      {description && <p className="relative mt-2 max-w-sm text-[14px] leading-7 text-muted">{description}</p>}
+      {action && <div className="relative mt-5">{action}</div>}
     </div>
   );
 }
@@ -409,8 +423,27 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`animate-pulse rounded-xl bg-line-soft ${className}`} />;
 }
 
-export function Progress({ value, tone = 'forest' }: { value: number; tone?: 'forest' | 'success' | 'warning' }) {
-  const bg = tone === 'warning' ? 'bg-warning' : tone === 'success' ? 'bg-success' : 'bg-evergreen';
+export function Progress({
+  value,
+  tone = 'forest',
+}: {
+  value: number;
+  tone?: 'forest' | 'success' | 'warning' | 'campaigns' | 'reports' | 'gold' | 'tools';
+}) {
+  const bg =
+    tone === 'warning'
+      ? 'bg-warning'
+      : tone === 'success'
+        ? 'bg-success'
+        : tone === 'campaigns'
+          ? 'bg-campaigns'
+          : tone === 'reports'
+            ? 'bg-reports'
+            : tone === 'gold'
+              ? 'bg-gold'
+              : tone === 'tools'
+                ? 'bg-tools'
+                : 'bg-evergreen';
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={value}>
       <div className={`h-full rounded-full ${bg} transition-all duration-500`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import { Card, PageHeader } from '../components/ui';
+import { digitsFa } from '../lib/format';
 
 const SECTIONS = [
   {
@@ -83,34 +84,52 @@ export default function GuidePage() {
   const [open, setOpen] = useState<number | null>(0);
   return (
     <div className="animate-fade">
-      <PageHeader title="راهنمای کاربر" subtitle="قدم‌به‌قدم، ساده و روان" />
-      <div className="mt-4 space-y-2">
-        {SECTIONS.map((s, i) => (
-          <Card key={s.title} className="overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setOpen(open === i ? null : i)}
-              aria-expanded={open === i}
-              className="flex min-h-[52px] w-full items-center justify-between gap-2 px-4 py-3 text-right"
-            >
-              <span className="text-[16px] font-semibold">{s.title}</span>
-              <ChevronDown size={17} className={`shrink-0 text-muted transition ${open === i ? 'rotate-180' : ''}`} />
-            </button>
-            {open === i && (
-              <div className="border-t border-line px-4 py-3">
-                <ul className="space-y-2">
-                  {s.body.map((b, j) => (
-                    <li key={j} className="text-[15px] leading-7 text-ink/80">• {b}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Card>
-        ))}
+      <PageHeader
+        tone="tools"
+        icon={<BookOpen size={22} />}
+        title="راهنمای کاربر"
+        subtitle="قدم‌به‌قدم، ساده و روان"
+      />
+      <div className="list-rise space-y-2">
+        {SECTIONS.map((s, i) => {
+          const isOpen = open === i;
+          return (
+            <Card key={s.title} className={`overflow-hidden transition hover:border-tools/35 ${isOpen ? 'border-tools/35' : ''}`}>
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : i)}
+                aria-expanded={isOpen}
+                className="flex min-h-[56px] w-full items-center justify-between gap-2.5 px-4 py-3 text-right transition hover:bg-tools-soft/30"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-[13px] font-bold ${isOpen ? 'bg-tools text-white' : 'bg-tools-soft text-tools'}`}
+                    aria-hidden
+                  >
+                    {digitsFa(i + 1)}
+                  </span>
+                  <span className="text-[16px] font-semibold leading-7">{s.title.replace(/^[۰-۹0-9]+\.\s*/, '')}</span>
+                </span>
+                <ChevronDown size={17} className={`shrink-0 text-muted transition ${isOpen ? 'rotate-180 text-tools' : ''}`} />
+              </button>
+              {isOpen && (
+                <div className="animate-fade border-t border-line-soft bg-tools-soft/25 px-4 py-3">
+                  <ul className="space-y-2">
+                    {s.body.map((b, j) => (
+                      <li key={j} className="flex gap-2 text-[15px] leading-7 text-ink/80">
+                        <span className="mt-3 h-1.5 w-1.5 shrink-0 rounded-full bg-tools/70" aria-hidden />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          );
+        })}
       </div>
       <div className="mt-4 flex items-center gap-2 text-[13px] text-muted">
-        <BookOpen size={14} />
-        <span>این راهنما برای نسخه یارمک است.</span>
+        <BookOpen size={14} /> این راهنما برای نسخه یارمک است.
       </div>
     </div>
   );
