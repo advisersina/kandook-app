@@ -74,7 +74,9 @@ export default function CampaignWizardPage() {
   const existing = campaigns.find((c) => c.id === id);
   const [draft, setDraft] = useState<Campaign>(existing ?? newCampaign());
   const [error, setError] = useState('');
+  const [finalChecked, setFinalChecked] = useState(false);
   const lastSaved = useRef('');
+  const stepStripRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -89,6 +91,17 @@ export default function CampaignWizardPage() {
 
   const update = (patch: Partial<Campaign>) => setDraft((d) => ({ ...d, ...patch }));
   const step = draft.step;
+
+  useEffect(() => {
+    const strip = stepStripRef.current;
+    if (!strip) return;
+    const active = strip.querySelector<HTMLElement>('[data-step-active="true"]');
+    active?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [step]);
   const analysis = useMemo(() => buildAudience(draft, contacts, suppression), [draft, contacts, suppression]);
   const sim = sims.find((s) => s.id === draft.simId) ?? null;
   const policy = findPolicy(sim);
@@ -177,8 +190,9 @@ export default function CampaignWizardPage() {
   };
 
   return (
-    <div className="animate-fade pb-24 lg:pb-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="animate-fade">
+      <div className="pb-[150px]">
+        <div className="mb-3 flex items-center justify-between gap-2">
         <Link to="/campaigns" className="inline-flex h-11 items-center gap-1.5 rounded-[14px] pl-2 pr-3 text-[14px] text-ink/75 hover:bg-forest/5">
           <ArrowRight size={17} /> کمپین‌ها
         </Link>
@@ -203,8 +217,8 @@ export default function CampaignWizardPage() {
       </div>
 
       {/* stepper */}
-      <div className="mt-4 overflow-x-auto no-scrollbar">
-        <div className="flex min-w-max items-center gap-1">
+      <div ref={stepStripRef} className="mt-4 overflow-x-auto no-scrollbar">
+        <div className="flex w-max items-center gap-1 px-[calc(50%_-_3.1rem)]">
           {CAMPAIGN_STEPS.map((label, i) => {
             const n = i + 1;
             const done = n < step;
@@ -212,8 +226,9 @@ export default function CampaignWizardPage() {
             return (
               <button
                 key={label}
+                data-step-active={active ? 'true' : 'false'}
                 onClick={() => go(n)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[13px] transition
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[13px] transition
                   ${active ? 'border-campaigns bg-campaigns text-white' : done ? 'border-success/30 bg-success/[0.07] text-success' : 'border-line bg-card text-muted'}`}
               >
                 <span className={`grid h-4 w-4 place-items-center rounded-full text-[12px] ${active ? 'bg-white text-campaigns' : done ? 'bg-success text-white' : 'bg-line'}`}>
@@ -275,35 +290,49 @@ export default function CampaignWizardPage() {
             gate={gate}
             estimate={estimate}
             duration={duration}
-            confirmed={Boolean(draft.stats.eligible > 0 && draft.approvedAt)}
-            onApprove={approve}
+            checked={finalChecked}
+            onCheckedChange={setFinalChecked}
           />
         )}
       </Card>
 
-      {error && (
-        <div className="mt-3">
-          <Callout tone="error" icon={<AlertTriangle size={17} />} title="ادامه ممکن نیست">
-            {error}
-          </Callout>
-        </div>
-      )}
+        {error && (
+          <div className="mt-3">
+            <Callout tone="error" icon={<AlertTriangle size={17} />} title="ادامه ممکن نیست">
+              {error}
+            </Callout>
+          </div>
+        )}
+      </div>
 
       {/* sticky action bar */}
-      <div className="sticky bottom-[70px] z-20 mt-4 rounded-[15px] border border-line bg-card p-2.5 shadow-[0_8px_20px_-12px_rgba(6,44,38,0.4)] lg:bottom-4">
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => go(step - 1)} disabled={step === 1} icon={<ArrowRight size={15} />}>
+      <div className="sticky bottom-[70px] z-20 mt-4 mb-[calc(70px_-_7rem)] rounded-[15px] border border-line bg-card p-2.5 shadow-[0_8px_20px_-12px_rgba(6,44,38,0.4)] lg:bottom-4 lg:mb-[calc(16px_-_3.5rem)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => go(step - 1)}
+            disabled={step === 1}
+            icon={<ArrowRight size={15} />}
+            className="whitespace-nowrap"
+          >
             قبلی
           </Button>
-          <span className="mr-auto text-[13px] text-muted">
+          <span className="mr-auto whitespace-nowrap text-[13px] text-muted">
             مرحله {digitsFa(step)} از {digitsFa(8)}
           </span>
           {step < 8 ? (
-            <Button onClick={() => go(step + 1)} icon={<ArrowLeft size={15} />} className="flex-row-reverse">
-              مرحله بعد
+            <Button onClick={() => go(step + 1)} icon={<ArrowLeft size={15} />} className="grow flex-row-reverse whitespace-nowrap sm:grow-0">
+              بعدی
             </Button>
           ) : (
-            <span className="text-[13px] text-muted">تأیید نهایی در پایین صفحه</span>
+            <Button
+              onClick={() => approve(finalChecked || Boolean(draft.approvedAt))}
+              disabled={!gate.allowed || !draft.testConfirmed || analysis.eligible.length === 0}
+              icon={<CheckCircle2 size={17} />}
+              className="w-full whitespace-nowrap sm:mr-3 sm:w-auto"
+            >
+              تأیید و ثبت کمپین
+            </Button>
           )}
         </div>
       </div>
@@ -1225,8 +1254,8 @@ function StepFinal({
   gate,
   estimate,
   duration,
-  confirmed,
-  onApprove,
+  checked,
+  onCheckedChange,
 }: {
   draft: Campaign;
   analysis: ReturnType<typeof buildAudience>;
@@ -1234,10 +1263,9 @@ function StepFinal({
   gate: ReturnType<typeof evaluatePolicy>;
   estimate: ReturnType<typeof smsEstimate>;
   duration: number;
-  confirmed: boolean;
-  onApprove: (confirmed: boolean) => void;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
 }) {
-  const [checked, setChecked] = useState(false);
   const start = campaignScheduleDate(draft);
   const end = new Date(start.getTime() + duration * 60000);
   const alreadyApproved = Boolean(draft.approvedAt);
@@ -1277,20 +1305,12 @@ function StepFinal({
 
       <div className="mt-3 rounded-[14px] border border-line p-3">
         <Checkbox
-          checked={checked || confirmed}
-          onChange={setChecked}
+          checked={checked || alreadyApproved}
+          onChange={onCheckedChange}
           label="مسئولیت محتوای پیام، فهرست مخاطبان و رعایت قواعد اپراتور را می‌پذیرم و تأیید نهایی را ثبت می‌کنم."
         />
       </div>
 
-      <Button
-        className="mt-3 w-full"
-        icon={<CheckCircle2 size={17} />}
-        disabled={!gate.allowed || !draft.testConfirmed || analysis.eligible.length === 0}
-        onClick={() => onApprove(checked || alreadyApproved)}
-      >
-        {alreadyApproved ? 'ثبت دوباره تأیید' : 'تأیید نهایی و ثبت در صف ارسال'}
-      </Button>
       {(!gate.allowed || !draft.testConfirmed) && (
         <p className="mt-2 text-center text-[13px] leading-5 text-muted">
           دکمه تأیید تا رفع موارد مسدودکننده فعال نمی‌شود.
