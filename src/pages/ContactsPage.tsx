@@ -29,7 +29,8 @@ import {
   useToast,
 } from '../components/ui';
 import { CONSENT_LABELS, SOURCE_LABELS } from '../components/status';
-import { downloadFile, formatJalali, formatPhone, isoNow, normalizePhone, uid } from '../lib/format';
+import { digitsFa, downloadFile, formatJalali, formatPhone, isoNow, normalizePhone, uid } from '../lib/format';
+import { paginateContacts } from '../lib/contactPagination';
 import { contactsCsv, downloadContactsXlsx } from '../lib/contactFiles';
 import { contactGroupIds } from '../lib/inboxClassifier';
 import type { Contact, ContactGroup } from '../lib/types';
@@ -69,6 +70,7 @@ export default function ContactsPage() {
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSelections, setMergeSelections] = useState<Record<string, string>>({});
   const [exportOpen, setExportOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -115,6 +117,12 @@ export default function ContactsPage() {
     });
     return out;
   }, [contacts, query, groupFilter, tagFilter, favoriteOnly, consentFilter, duplicatesOnly, sort, duplicateIds]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, groupFilter, tagFilter, consentFilter, favoriteOnly, duplicatesOnly, sort]);
+
+  const paged = useMemo(() => paginateContacts(list, page), [list, page]);
 
   const allTags = useMemo(() => [...new Set(contacts.flatMap((c) => c.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fa')), [contacts]);
 
@@ -348,7 +356,7 @@ export default function ContactsPage() {
         </Card>
       ) : (
         <Card className="divide-y divide-line-soft overflow-hidden">
-          {list.map((c) => (
+          {paged.items.map((c) => (
             <ContactRow
               key={c.id}
               contact={c}
@@ -359,6 +367,38 @@ export default function ContactsPage() {
             />
           ))}
         </Card>
+      )}
+
+      {paged.total > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-line-soft bg-card px-3 py-2.5">
+          <p className="text-[14px] leading-6 text-muted" aria-live="polite">
+            نمایش {digitsFa(paged.start)} تا {digitsFa(paged.end)} از {digitsFa(paged.total)} • صفحه {digitsFa(paged.page)} از {digitsFa(paged.pageCount)}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!paged.hasPrev}
+              onClick={() => {
+                setPage(paged.page - 1);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              قبلی
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!paged.hasNext}
+              onClick={() => {
+                setPage(paged.page + 1);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              بعدی
+            </Button>
+          </div>
+        </div>
       )}
 
       {/* bulk bar */}
