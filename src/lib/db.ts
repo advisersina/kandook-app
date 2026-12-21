@@ -106,6 +106,34 @@ async function tx<T>(store: StoreName, mode: IDBTransactionMode, run: (s: IDBObj
 export const dbAll = <T>(store: StoreName) => tx<T[]>(store, 'readonly', (s) => s.getAll());
 export const dbGet = <T>(store: StoreName, id: string) => tx<T | undefined>(store, 'readonly', (s) => s.get(id));
 export const dbPut = <T>(store: StoreName, value: T) => tx<IDBValidKey>(store, 'readwrite', (s) => s.put(value as never));
+
+/** Reads the latest record and writes the merged result in one readwrite transaction. */
+export async function dbUpdate<T>(store: StoreName, id: string, merge: (existing: T | undefined) => T): Promise<T> {
+  const db = await openDb();
+  return new Promise<T>((resolve, reject) => {
+    const t = db.transaction(store, 'readwrite');
+    const os = t.objectStore(store);
+    let next: T | undefined;
+    const req = os.get(id);
+    req.onsuccess = () => {
+      try {
+        next = merge(req.result as T | undefined);
+        os.put(next as never);
+      } catch (error) {
+        try {
+          t.abort();
+        } catch {
+          // ignore abort errors
+        }
+        reject(error);
+      }
+    };
+    req.onerror = () => reject(req.error);
+    t.oncomplete = () => resolve(next as T);
+    t.onerror = () => reject(t.error ?? new Error('تراکنش پایگاه داده لغو شد'));
+    t.onabort = () => reject(t.error ?? new Error('تراکنش پایگاه داده لغو شد'));
+  });
+}
 export const dbDelete = (store: StoreName, id: string) => tx<undefined>(store, 'readwrite', (s) => s.delete(id));
 export const dbClear = (store: StoreName) => tx<undefined>(store, 'readwrite', (s) => s.clear());
 

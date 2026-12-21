@@ -26,7 +26,7 @@ import type {
   Sim,
   SuppressionEntry,
 } from '../lib/types';
-import { DB_VERSION, dbDelete, dbPut, dbPutBatch, dbPutMany, loadAll, replaceAll, wipeAll, type DbBatchEntry } from '../lib/db';
+import { DB_VERSION, dbDelete, dbGet, dbPut, dbPutBatch, dbPutMany, dbUpdate, loadAll, replaceAll, wipeAll, type DbBatchEntry } from '../lib/db';
 import { isoNow, normalizePhone, smsEstimate, uid } from '../lib/format';
 import { dayKey } from '../lib/jalali';
 import { isWithinSendWindow, OPERATOR_RULES as RULES } from '../lib/operatorRules';
@@ -80,6 +80,13 @@ import {
 } from '../lib/inboxClassifier';
 import { migrateConversations, migrateSenderRules } from '../lib/inboxMigration';
 import { mergeRestoredSettings, normalizeContact, validateBackup } from '../lib/backup';
+import {
+  isSettingsSyncMessage,
+  mergeSettingsPatch,
+  SETTINGS_SYNC_CHANNEL,
+  SETTINGS_SYNC_MESSAGE,
+  SETTINGS_SYNC_STORAGE_KEY,
+} from '../lib/settingsSync';
 import {
   getDeviceSims,
   isNativeApp,
@@ -298,14 +305,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const followUpBusyRef = useRef<Set<string>>(new Set());
   const autoOccasionBusyRef = useRef(false);
   const personalQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const tabIdRef = useRef(uid('tab'));
+  const settingsQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const settingsChannelRef = useRef<BroadcastChannel | null>(null);
 
   const persist = useCallback(<T extends { id: string }>(store: keyof DbShape, value: T) => {
     void dbPut(store as never, value);
   }, []);
 
-  const writeSettings = useCallback((settings: AppSettings) => {
-    void dbPut('settings', settings);
+  const notifySettingsChanged = useCallback(() => {
+    const message = { type: SETTINGS_SYNC_MESSAGE, source: tabIdRef.current, at: Date.now() };
+    try {
+      if (settingsChannelRef.current) {
+        settingsChannelRef.current.postMessage(message);
+        return;
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SETTINGS_SYNC_STORAGE_KEY, JSON.stringify(message));
+      }
+    } catch {
+      // Syncing settings between windows is best-effort and must not break saving.
+    }
   }, []);
+
+  const writeSettingsPatch = useCallback(
+    (patch: Partial<AppSettings>) => {
+      const run = async () => {
+        await dbUpdate<AppSettings>('settings', 'app', (stored) =>
+          mergeSettingsPatch(stored ?? makeDefaultSettings(), patch),
+        );
+        // Keep only this window's fields on top of whatever state is current here.
+        setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+        notifySettingsChanged();
+      };
+      const result = settingsQueueRef.current.then(run, run);
+      settingsQueueRef.current = result.catch(() => undefined);
+      return result;
+    },
+    [notifySettingsChanged],
+  );
 
   const log = useCallback((entry: Omit<AuditEntry, 'id' | 'at'>) => {
     const full: AuditEntry = { ...entry, id: uid('aud'), at: isoNow() };
@@ -484,6 +522,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  /* --------------------- settings sync between open windows --------------------- */
+  useEffect(() => {
+    const source = tabIdRef.current;
+    const reloadSettings = async () => {
+      try {
+        const fresh = await dbGet<AppSettings>('settings', 'app');
+        if (fresh) setState((prev) => ({ ...prev, settings: fresh }));
+      } catch {
+        // Ignore temporary local database errors while syncing.
+      }
+    };
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL);
+      settingsChannelRef.current = channel;
+      channel.onmessage = (event: MessageEvent) => {
+        if (isSettingsSyncMessage(event.data) && event.data.source !== source) void reloadSettings();
+      };
+      return () => {
+        channel.close();
+        if (settingsChannelRef.current === channel) settingsChannelRef.current = null;
+      };
+    }
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SETTINGS_SYNC_STORAGE_KEY || !event.newValue) return;
+      try {
+        const data = JSON.parse(event.newValue) as unknown;
+        if (isSettingsSyncMessage(data) && data.source !== source) void reloadSettings();
+      } catch {
+        // Ignore malformed sync payloads.
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   /* --------------------- persistent campaign engine --------------------- */
   useEffect(() => {
@@ -2177,10 +2251,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             persist('sims', updated);
             return updated;
           });
-          const settings = { ...prev.settings, defaultSimId: id };
-          writeSettings(settings);
-          return { ...prev, sims: nextSims, settings };
+          return { ...prev, settings: { ...prev.settings, defaultSimId: id }, sims: nextSims };
         });
+        void writeSettingsPatch({ defaultSimId: id });
       },
       updateSim: (sim) => {
         setState((prev) => ({ ...prev, sims: prev.sims.map((x) => (x.id === sim.id ? sim : x)) }));
@@ -2290,11 +2363,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return added;
       },
       updateSettings: (patch) => {
-        setState((prev) => {
-          const settings = { ...prev.settings, ...patch };
-          writeSettings(settings);
-          return { ...prev, settings };
-        });
+        setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+        void writeSettingsPatch(patch);
       },
       exportBackup: () =>
         JSON.stringify(
@@ -2386,16 +2456,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
         await replaceAll(next);
         setState(next);
+        notifySettingsChanged();
       },
       deleteAllData: async () => {
         await wipeAll();
         const next = makeInitial();
         await dbPut('settings', next.settings);
         setState(next);
+        notifySettingsChanged();
       },
       reload: bootstrap,
     };
-  }, [state, ready, error, log, persist, writeSettings, bootstrap, sendPersonalSms]);
+  }, [state, ready, error, log, persist, writeSettingsPatch, notifySettingsChanged, bootstrap, sendPersonalSms]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
