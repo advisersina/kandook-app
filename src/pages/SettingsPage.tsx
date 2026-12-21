@@ -281,9 +281,11 @@ export default function SettingsPage() {
   const doCheckUpdate = async () => {
     setCheckingUpdate(true);
     try {
-      const url = settings.updateUrl || DEFAULT_UPDATE_URL;
+      const url = (settings.updateUrl ?? '').trim() || DEFAULT_UPDATE_URL;
       const r = await checkForUpdate(url);
-      if (r.available && r.info) {
+      if (r.error) {
+        notify(r.error, 'error');
+      } else if (r.available && r.info) {
         setUpdateInfo(r.info);
         setUpdateOpen(true);
         notify('نسخه جدید موجود است.');
@@ -665,6 +667,21 @@ export default function SettingsPage() {
                 بررسی نسخه جدید
               </Button>
             </div>
+            <Field
+              label="آدرس بررسی به‌روزرسانی"
+              hint="اگر خالی باشد، آدرس پیش‌فرض استفاده می‌شود."
+              className="mb-0 mt-4"
+            >
+              <Input
+                value={settings.updateUrl ?? ''}
+                onChange={(e) => updateSettings({ updateUrl: e.target.value })}
+                placeholder={DEFAULT_UPDATE_URL}
+                className="ltr text-left"
+                inputMode="url"
+                autoComplete="off"
+                dir="ltr"
+              />
+            </Field>
           </Card>
 
           <Card className="p-4 sm:p-5">
@@ -772,7 +789,12 @@ export default function SettingsPage() {
           </div>
         )}
       </Modal>
-      <UpdateModal open={updateOpen} info={updateInfo} onClose={() => setUpdateOpen(false)} />
+      <UpdateModal
+        open={updateOpen}
+        info={updateInfo}
+        forceUpdate={Boolean(updateInfo?.forceUpdate)}
+        onClose={() => setUpdateOpen(false)}
+      />
     </div>
   );
 }
