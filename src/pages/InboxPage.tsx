@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Building2, Inbox, Megaphone, MessageSquarePlus, Plus, Search, Settings2, Star, Undo2 } from 'lucide-react';
+import { Archive, Building2, Inbox, Megaphone, MessageSquarePlus, Plus, Search, Settings2, SlidersHorizontal, Star, Undo2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
+import { Badge, BottomSheet, Button, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
 import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 import { INBOX_BUCKET_LABELS, normalizeSenderAddress, senderKey } from '../lib/inboxClassifier';
@@ -78,6 +78,8 @@ export default function InboxPage() {
   const [manualBody, setManualBody] = useState('');
   const [manualError, setManualError] = useState('');
   const [advertisingKindFilter, setAdvertisingKindFilter] = useState<'all' | 'promotional' | 'service' | 'unknown'>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftKind, setDraftKind] = useState<'all' | 'promotional' | 'service' | 'unknown'>('all');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [undoMove, setUndoMove] = useState<{ items: UndoMoveItem[] } | null>(null);
@@ -94,6 +96,20 @@ export default function InboxPage() {
     setSearchParams(next === 'all' ? {} : { view: next }, { replace: true });
     setSelectionMode(false);
     setSelectedIds(new Set());
+  };
+
+  const activeFilterCount = advertisingKindFilter === 'all' ? 0 : 1;
+  const openFilters = () => {
+    setDraftKind(advertisingKindFilter);
+    setFiltersOpen(true);
+  };
+  const applyFilters = () => {
+    setAdvertisingKindFilter(draftKind);
+    setFiltersOpen(false);
+  };
+  const clearFilters = () => {
+    setDraftKind('all');
+    setAdvertisingKindFilter('all');
   };
 
   const openAddMessage = () => {
@@ -157,13 +173,13 @@ export default function InboxPage() {
     const q = query.trim().toLowerCase();
     return conversations
       .filter((c) => {
+        const meta = metaMap.get(c.id);
+        if (advertisingKindFilter !== 'all' && meta?.advertisingKind !== advertisingKindFilter) return false;
         if (tab === 'archived') return c.archived;
         if (c.archived) return false;
-        const meta = metaMap.get(c.id);
         if (tab === 'all') return true;
         if (tab === 'priority') return Boolean(meta?.priority);
         if (meta?.bucket !== tab) return false;
-        if (tab === 'advertising' && advertisingKindFilter !== 'all') return meta?.advertisingKind === advertisingKindFilter;
         return true;
       })
       .filter((c) => {
@@ -265,6 +281,23 @@ export default function InboxPage() {
         <Button size="sm" variant="outline" icon={<Settings2 size={15} />} onClick={() => setRulesOpen(true)} className="grow whitespace-nowrap">
           قواعد فرستنده
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<SlidersHorizontal size={15} />}
+          onClick={openFilters}
+          className="grow whitespace-nowrap"
+          aria-label={activeFilterCount > 0 ? `فیلترها، ${activeFilterCount.toLocaleString('fa-IR')} فیلتر فعال` : 'فیلترها'}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            فیلترها
+            {activeFilterCount > 0 && (
+              <span className="ltr inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-forest px-1.5 text-[12px] font-semibold text-white">
+                {activeFilterCount.toLocaleString('fa-IR')}
+              </span>
+            )}
+          </span>
+        </Button>
       </div>
 
       <div className="space-y-3">
@@ -273,6 +306,7 @@ export default function InboxPage() {
           tabs={TABS.map((t) => ({ ...t, count: counts[t.key], activeClass: TAB_ACTIVE[t.key] }))}
           value={tab}
           onChange={changeTab}
+          centerActive
         />
         {tab === 'priority' && (
           <p className="rounded-[14px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5 text-[13px] leading-6 text-ink/80">
@@ -282,40 +316,26 @@ export default function InboxPage() {
         )}
         {tab === 'advertising' && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(['all', 'promotional', 'service', 'unknown'] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => setAdvertisingKindFilter(kind)}
-                  className={`min-h-9 rounded-full border px-3 text-[13px] transition ${advertisingKindFilter === kind ? 'border-inbox-ads bg-inbox-ads text-white' : 'border-line bg-card text-ink/75 hover:border-inbox-ads/40'}`}
-                >
-                  {ADVERTISING_KIND_LABELS[kind]} ({advertisingKindCounts[kind].toLocaleString('fa-IR')})
-                </button>
-              ))}
-            </div>
-            <div className="mr-auto flex flex-wrap items-center gap-1.5">
-              {!selectionMode ? (
-                <Button size="sm" variant="outline" onClick={() => setSelectionMode(true)}>
-                  انتخاب چندتایی
+            {!selectionMode ? (
+              <Button size="sm" variant="outline" onClick={() => setSelectionMode(true)} className="grow whitespace-nowrap sm:grow-0">
+                انتخاب چندتایی
+              </Button>
+            ) : (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set(list.map((c) => c.id)))} className="grow whitespace-nowrap sm:grow-0">
+                  انتخاب همه
                 </Button>
-              ) : (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set(list.map((c) => c.id)))}>
-                    انتخاب همه
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set())}>
-                    لغو انتخاب
-                  </Button>
-                  <Button size="sm" onClick={moveSelected} disabled={selectedIds.size === 0}>
-                    انتقال انتخاب‌شده‌ها به سازمانی
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>
-                    پایان انتخاب
-                  </Button>
-                </>
-              )}
-            </div>
+                <Button size="sm" variant="outline" onClick={() => setSelectedIds(new Set())} className="grow whitespace-nowrap sm:grow-0">
+                  لغو انتخاب
+                </Button>
+                <Button size="sm" onClick={moveSelected} disabled={selectedIds.size === 0} className="w-full whitespace-normal sm:w-auto">
+                  انتقال انتخاب‌شده‌ها به سازمانی
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }} className="grow whitespace-nowrap sm:grow-0">
+                  پایان انتخاب
+                </Button>
+              </>
+            )}
           </div>
         )}
         {undoMove && (
@@ -360,6 +380,55 @@ export default function InboxPage() {
         )}
       </div>
 
+      <BottomSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="فیلترهای صندوق"
+        footer={
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1 !px-2" onClick={clearFilters}>
+              پاک کردن
+            </Button>
+            <Button variant="ghost" className="flex-1 !px-2" onClick={() => setFiltersOpen(false)}>
+              بستن
+            </Button>
+            <Button className="flex-1 !px-2" onClick={applyFilters}>
+              اعمال
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <p className="mb-2 text-[14px] font-medium text-ink">نوع پیام</p>
+            <div className="grid grid-cols-2 gap-2">
+              {(['all', 'promotional', 'service', 'unknown'] as const).map((kind) => {
+                const active = draftKind === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDraftKind(kind)}
+                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[14px] border px-3 py-2 text-right text-[14px] transition ${
+                      active ? 'border-inbox-ads bg-inbox-ads font-semibold text-white' : 'border-line bg-card text-ink/75 hover:border-inbox-ads/40'
+                    }`}
+                  >
+                    <span className="min-w-0">{ADVERTISING_KIND_LABELS[kind]}</span>
+                    <span className={`ltr shrink-0 text-[12px] ${active ? 'text-white/75' : 'text-muted'}`}>
+                      {advertisingKindCounts[kind].toLocaleString('fa-IR')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="text-[14px] leading-7 text-muted">
+            با انتخاب «تبلیغاتی»، «خدماتی» یا «نامشخص»، فقط گفتگوهای همان نوع نمایش داده می‌شوند. «همه» فیلتر نوع پیام را برمی‌دارد.
+          </p>
+        </div>
+      </BottomSheet>
+
       <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title="مدیریت قواعد فرستنده">
         <div className="space-y-3 text-[14px]">
           <p className="text-[13px] leading-5 text-muted">
@@ -373,22 +442,24 @@ export default function InboxPage() {
                 const affected = conversations.filter((c) => senderKey(c.phone) === rule.senderKey).length;
                 return (
                   <div key={rule.id} className="rounded-[14px] border border-line bg-card p-3">
-                    <div className="flex items-start gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{rule.senderName || rule.senderKey}</p>
+                      <p className="ltr truncate text-[12px] text-muted">{rule.senderKey}</p>
+                      <p className="mt-1 text-[12px] text-muted">{affected.toLocaleString('fa-IR')} گفتگو</p>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{rule.senderName || rule.senderKey}</p>
-                        <p className="ltr truncate text-[12px] text-muted">{rule.senderKey}</p>
-                        <p className="mt-1 text-[12px] text-muted">{affected.toLocaleString('fa-IR')} گفتگو</p>
+                        <Select
+                          value={rule.bucket}
+                          onChange={(e) => setSenderRuleBucket(rule.senderKey, e.target.value as any)}
+                          className="!h-11 !text-[14px]"
+                        >
+                          <option value="personal">شخصی</option>
+                          <option value="organizational">سازمانی</option>
+                          <option value="advertising">تبلیغاتی و خدماتی</option>
+                        </Select>
                       </div>
-                      <Select
-                        value={rule.bucket}
-                        onChange={(e) => setSenderRuleBucket(rule.senderKey, e.target.value as any)}
-                        className="!h-9 !w-auto"
-                      >
-                        <option value="personal">شخصی</option>
-                        <option value="organizational">سازمانی</option>
-                        <option value="advertising">تبلیغاتی و خدماتی</option>
-                      </Select>
-                      <Button size="sm" variant="ghost" className="!text-error" onClick={() => deleteSenderRule(rule.senderKey)}>
+                      <Button size="sm" variant="ghost" className="shrink-0 !text-error" onClick={() => deleteSenderRule(rule.senderKey)}>
                         حذف
                       </Button>
                     </div>
@@ -466,13 +537,18 @@ function ConversationRow({
   const inbox = meta;
   const rowStyle = c.archived ? ARCHIVED_ROW_STYLE : inbox ? ROW_STYLES[inbox.bucket] : ARCHIVED_ROW_STYLE;
   return (
-    <div className="relative flex items-center gap-2 py-3.5 pl-4 pr-5 transition hover:bg-warm/60">
+    <div className="relative flex flex-wrap items-center gap-2 py-3.5 pl-4 pr-5 transition hover:bg-warm/60">
       <span aria-hidden className={`absolute inset-y-0 right-0 w-1 ${rowStyle.rail}`} />
       {selectable && (
-        <Checkbox checked={selected} onChange={() => onToggle()} label="" className="!min-h-0 !py-0" />
+        <Checkbox
+          checked={selected}
+          onChange={() => onToggle()}
+          label=""
+          className="!min-h-[44px] min-w-[44px] shrink-0 items-center justify-center !py-0"
+        />
       )}
-      <Link to={`/inbox/${c.id}`} className="block min-w-0 flex-1">
-        <div className="flex min-w-0 items-start gap-3">
+      <Link to={`/inbox/${c.id}`} className="flex min-h-[44px] min-w-0 flex-1 basis-[180px]">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <div className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${rowStyle.avatar}`}>
             {inbox?.bucket === 'organizational' ? (
               <Building2 size={20} strokeWidth={1.9} aria-hidden />
@@ -525,7 +601,12 @@ function ConversationRow({
         </div>
       </Link>
       {showMove && (
-        <Button size="sm" variant="outline" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onMove(); }}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full whitespace-normal sm:w-auto sm:shrink-0"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onMove(); }}
+        >
           انتقال به سازمانی
         </Button>
       )}

@@ -321,17 +321,19 @@ export function Checkbox({
   className?: string;
 }) {
   return (
-    <label className={`flex min-h-[44px] cursor-pointer items-start gap-3 py-1.5 ${className}`}>
+    <label className={`flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-3 py-1.5 ${className}`}>
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="relative mt-1 h-[22px] w-[22px] shrink-0 appearance-none rounded-[6px] border border-line-strong bg-card
-                   checked:border-forest checked:bg-forest
+        className="relative h-[44px] w-[44px] shrink-0 cursor-pointer appearance-none rounded-[6px] bg-transparent
+                   before:absolute before:inset-0 before:m-auto before:h-[22px] before:w-[22px] before:rounded-[6px]
+                   before:border before:border-line-strong before:bg-card before:transition
+                   checked:before:border-forest checked:before:bg-forest
                    after:absolute after:inset-0 after:m-auto after:h-[16px] after:w-[6px] after:rotate-45
                    after:border-b-2 after:border-l-2 after:border-white after:opacity-0 checked:after:opacity-100"
       />
-      <span className="text-[16px] leading-7 text-ink">{label}</span>
+      {label ? <span className="text-[16px] leading-7 text-ink">{label}</span> : null}
     </label>
   );
 }
@@ -552,6 +554,125 @@ export function Modal({
   );
 }
 
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const dragRef = useRef({ startY: 0, dy: 0 });
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setDragY(0);
+    setDragging(false);
+    dragRef.current = { startY: 0, dy: 0 };
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      previousFocus?.focus();
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragRef.current = { startY: e.clientY, dy: 0 };
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    const dy = Math.max(0, e.clientY - dragRef.current.startY);
+    dragRef.current.dy = dy;
+    setDragY(dy);
+  };
+  const endDrag = () => {
+    if (!dragging) return;
+    const dy = dragRef.current.dy;
+    setDragging(false);
+    setDragY(0);
+    if (dy >= 80) onCloseRef.current();
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <button
+        type="button"
+        className="absolute inset-0 bg-night/50 backdrop-blur-[2px]"
+        aria-label="بستن"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={{ transform: `translateY(${dragY}px)`, transition: dragging ? 'none' : 'transform 180ms ease' }}
+        className="relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[24px] border-t border-line bg-card shadow-sheet outline-none"
+      >
+        <div
+          data-sheet-handle="true"
+          title="برای بستن به پایین بکشید"
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          className="flex h-11 shrink-0 cursor-grab touch-none select-none items-center justify-center active:cursor-grabbing"
+        >
+          <span className="h-1.5 w-12 rounded-full bg-line-strong" aria-hidden />
+        </div>
+        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 pb-3">
+          <h2 id={titleId} className="min-w-0 text-[18px] font-semibold leading-7">
+            {title}
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="بستن"
+            onClick={onClose}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] text-muted hover:bg-warm hover:text-ink"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+        {footer && <div className="border-t border-line-soft px-4 py-3.5 safe-bottom">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function ConfirmDialog({
   open,
   onClose,
@@ -650,35 +771,52 @@ export function SegmentedTabs({
   value,
   onChange,
   scrollable = true,
+  centerActive = false,
 }: {
   tabs: { key: string; label: string; count?: number; activeClass?: string }[];
   value: string;
   onChange: (key: string) => void;
   scrollable?: boolean;
+  centerActive?: boolean;
 }) {
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!centerActive || !stripRef.current) return;
+    const activeEl = stripRef.current.querySelector<HTMLElement>('[data-tab-active="true"]');
+    activeEl?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+  }, [centerActive, value]);
+
   return (
-    <div className={`flex gap-1.5 ${scrollable ? 'overflow-x-auto no-scrollbar pb-1' : ''}`} role="tablist">
-      {tabs.map((t) => {
-        const active = t.key === value;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.key)}
-            className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[14px] font-medium transition
-              ${active ? (t.activeClass ?? 'bg-forest text-white') : 'border border-line bg-card text-ink hover:border-evergreen/50'}`}
-          >
-            {t.label}
-            {typeof t.count === 'number' && (
-              <span className={`ltr text-[12px] ${active ? 'text-white/75' : 'text-muted'}`}>
-                {t.count.toLocaleString('fa-IR')}
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div
+      ref={stripRef}
+      className={`no-scrollbar ${scrollable ? 'overflow-x-auto pb-1' : ''} ${centerActive ? 'snap-x snap-mandatory' : ''}`}
+      role="tablist"
+    >
+      <div className={`flex gap-1.5 ${centerActive ? 'w-max px-[calc(50%_-_3.1rem)]' : ''}`}>
+        {tabs.map((t) => {
+          const active = t.key === value;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-tab-active={active ? 'true' : 'false'}
+              onClick={() => onChange(t.key)}
+              className={`flex min-h-[44px] shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[14px] font-medium transition
+                ${active ? (t.activeClass ?? 'bg-forest text-white') : 'border border-line bg-card text-ink hover:border-evergreen/50'}`}
+            >
+              {t.label}
+              {typeof t.count === 'number' && (
+                <span className={`ltr text-[12px] ${active ? 'text-white/75' : 'text-muted'}`}>
+                  {t.count.toLocaleString('fa-IR')}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

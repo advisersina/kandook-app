@@ -5,22 +5,22 @@ import {
   Download,
   FileSpreadsheet,
   FolderPlus,
+  SlidersHorizontal,
   Star,
   Trash2,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
+  BottomSheet,
   Button,
   Card,
   Checkbox,
   ConfirmDialog,
   EmptyState,
   Field,
-  IconButton,
   Input,
   Modal,
   PageHeader,
@@ -34,6 +34,15 @@ import { contactsCsv, downloadContactsXlsx } from '../lib/contactFiles';
 import { contactGroupIds } from '../lib/inboxClassifier';
 import type { Contact, ContactGroup } from '../lib/types';
 
+type ContactFiltersDraft = {
+  groupFilter: string;
+  tagFilter: string;
+  consentFilter: string;
+  favoriteOnly: boolean;
+  duplicatesOnly: boolean;
+  sort: string;
+};
+
 export default function ContactsPage() {
   const { contacts, groups, deleteContacts, mergeContacts, saveGroup, deleteGroup } = useApp();
   const { notify } = useToast();
@@ -44,6 +53,15 @@ export default function ContactsPage() {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sort, setSort] = useState('newest');
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState<ContactFiltersDraft>({
+    groupFilter: 'all',
+    tagFilter: 'all',
+    consentFilter: 'all',
+    favoriteOnly: false,
+    duplicatesOnly: false,
+    sort: 'newest',
+  });
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [groupModal, setGroupModal] = useState(false);
@@ -102,6 +120,35 @@ export default function ContactsPage() {
 
   const eligible = contacts.filter((c) => c.consent === 'granted' && !c.unsubscribed).length;
   const unsub = contacts.filter((c) => c.unsubscribed).length;
+  const activeFilterCount = [
+    groupFilter !== 'all',
+    tagFilter !== 'all',
+    consentFilter !== 'all',
+    favoriteOnly,
+    duplicatesOnly,
+  ].filter(Boolean).length;
+
+  const openFilters = () => {
+    setDraftFilters({ groupFilter, tagFilter, consentFilter, favoriteOnly, duplicatesOnly, sort });
+    setFiltersOpen(true);
+  };
+  const applyFilters = () => {
+    setGroupFilter(draftFilters.groupFilter);
+    setTagFilter(draftFilters.tagFilter);
+    setConsentFilter(draftFilters.consentFilter);
+    setFavoriteOnly(draftFilters.favoriteOnly);
+    setDuplicatesOnly(draftFilters.duplicatesOnly);
+    setSort(draftFilters.sort);
+    setFiltersOpen(false);
+  };
+  const clearFilters = () => {
+    setDraftFilters((d) => ({ ...d, groupFilter: 'all', tagFilter: 'all', consentFilter: 'all', favoriteOnly: false, duplicatesOnly: false }));
+    setGroupFilter('all');
+    setTagFilter('all');
+    setConsentFilter('all');
+    setFavoriteOnly(false);
+    setDuplicatesOnly(false);
+  };
 
   const exportTargets = () => (selected.length > 0 ? list.filter((c) => selected.includes(c.id)) : list);
 
@@ -177,79 +224,42 @@ export default function ContactsPage() {
 
       <Card className="mb-4 p-3">
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، شهر یا کسب‌وکار…" />
-        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Select value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="گروه">
-            <option value="all">همه گروه‌ها</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </Select>
-          <Select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="برچسب">
-            <option value="all">همه برچسب‌ها</option>
-            {allTags.map((tag) => (
-              <option key={tag} value={tag}>{tag}</option>
-            ))}
-          </Select>
-          <Select value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} className="!h-10 !text-[14px]" aria-label="رضایت">
-            <option value="all">همه وضعیت‌ها</option>
-            <option value="granted">رضایت داده</option>
-            <option value="pending">بدون رضایت</option>
-            <option value="unsub">لغو عضویت</option>
-          </Select>
-          <Select value={sort} onChange={(e) => setSort(e.target.value)} className="!h-10 !text-[14px]" aria-label="مرتب‌سازی">
-            <option value="newest">جدیدترین</option>
-            <option value="oldest">قدیمی‌ترین</option>
-            <option value="name">الفبایی</option>
-          </Select>
-          <button
-            onClick={() => setGroupModal(true)}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-contacts/30 bg-contacts-soft text-[14px] font-medium text-contacts transition hover:border-contacts/60"
-          >
-            <FolderPlus size={14} /> گروه‌ها
-          </button>
-        </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setFavoriteOnly((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[13px] transition ${
-              favoriteOnly ? 'border-warning bg-warning/10 text-warning' : 'border-line text-ink/70 hover:border-evergreen/40'
-            }`}
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<SlidersHorizontal size={15} />}
+            onClick={openFilters}
+            className="grow whitespace-nowrap sm:grow-0"
+            aria-label={activeFilterCount > 0 ? `فیلترها، ${activeFilterCount.toLocaleString('fa-IR')} فیلتر فعال` : 'فیلترها'}
           >
-            <Star size={12} className={favoriteOnly ? 'fill-warning text-warning' : ''} /> موردعلاقه‌ها
-          </button>
-          <button
-            onClick={() => setDuplicatesOnly((v) => !v)}
-            className={`rounded-full border px-3 py-1 text-[13px] transition ${
-              duplicatesOnly ? 'border-warning bg-warning/10 text-warning' : 'border-line text-ink/70 hover:border-evergreen/40'
-            }`}
+            <span className="inline-flex items-center gap-1.5">
+              فیلترها
+              {activeFilterCount > 0 && (
+                <span className="ltr inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-forest px-1.5 text-[12px] font-semibold text-white">
+                  {activeFilterCount.toLocaleString('fa-IR')}
+                </span>
+              )}
+            </span>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<FolderPlus size={15} />}
+            onClick={() => setGroupModal(true)}
+            className="grow whitespace-nowrap sm:grow-0"
           >
-            فقط شماره‌های تکراری ({duplicateIds.size.toLocaleString('fa-IR')})
-          </button>
-          {duplicateIds.size > 0 && (
-            <button
-              onClick={openMerge}
-              className="rounded-full border border-contacts/30 bg-contacts-soft px-3 py-1 text-[13px] font-medium text-contacts hover:border-contacts/60"
-            >
-              ادغام دستی تکراری‌ها
-            </button>
-          )}
-          {(query || groupFilter !== 'all' || tagFilter !== 'all' || favoriteOnly || consentFilter !== 'all' || duplicatesOnly) && (
-            <button
-              onClick={() => {
-                setQuery('');
-                setGroupFilter('all');
-                setTagFilter('all');
-                setFavoriteOnly(false);
-                setConsentFilter('all');
-                setDuplicatesOnly(false);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[13px] text-muted"
-            >
-              <X size={12} /> پاک کردن فیلترها
-            </button>
-          )}
-          <span className="mr-auto text-[13px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
+            گروه‌ها
+          </Button>
+          <span className="mr-auto whitespace-nowrap text-[13px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
         </div>
+        {duplicateIds.size > 0 && (
+          <div className="mt-2.5">
+            <Button size="sm" variant="outline" onClick={openMerge} className="w-full whitespace-normal sm:w-auto">
+              ادغام دستی تکراری‌ها
+            </Button>
+          </div>
+        )}
       </Card>
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -353,26 +363,126 @@ export default function ContactsPage() {
 
       {/* bulk bar */}
       {selected.length > 0 && (
-        <div className="fixed inset-x-3 bottom-[74px] z-40 mx-auto flex max-w-lg items-center gap-2 rounded-[15px] border border-forest/20 bg-night px-3 py-2.5 text-white shadow-lg lg:bottom-6 lg:left-6 lg:right-auto">
-          <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[13px]">{selected.length.toLocaleString('fa-IR')}</span>
-          <span className="text-[14px]">مخاطب انتخاب شد</span>
-          <div className="mr-auto flex items-center gap-1">
-            <button onClick={exportCsv} className="rounded-[12px] px-2 py-1 text-[13px] text-white hover:bg-white/10">خروجی CSV</button>
+        <div className="fixed inset-x-3 bottom-[74px] z-40 mx-auto flex max-w-lg flex-wrap items-center gap-2 rounded-[15px] border border-forest/20 bg-night px-3 py-2.5 text-white shadow-lg lg:bottom-6 lg:left-6 lg:right-auto">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[13px]">{selected.length.toLocaleString('fa-IR')}</span>
+            <span className="whitespace-nowrap text-[14px]">مخاطب انتخاب شد</span>
+          </div>
+          <div className="mr-auto flex flex-wrap items-center justify-end gap-1">
             <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[13px] text-white hover:bg-white/10"
+            >
+              خروجی CSV
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setSelected([]);
                 notify('انتخاب پاک شد.', 'info');
               }}
-              className="rounded-[12px] px-2 py-1 text-[13px] text-white/70 hover:bg-white/10"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[13px] text-white/70 hover:bg-white/10"
             >
               لغو
             </button>
-            <IconButton label="حذف انتخاب‌شده‌ها" className="!h-8 !w-8" onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={15} className="text-white" />
-            </IconButton>
+            <button
+              type="button"
+              aria-label="حذف انتخاب‌شده‌ها"
+              title="حذف انتخاب‌شده‌ها"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-white hover:bg-white/10"
+            >
+              <Trash2 size={16} />
+            </button>
           </div>
         </div>
       )}
+
+      <BottomSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="فیلترهای مخاطبان"
+        footer={
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1 !px-2" onClick={clearFilters}>
+              پاک کردن
+            </Button>
+            <Button variant="ghost" className="flex-1 !px-2" onClick={() => setFiltersOpen(false)}>
+              بستن
+            </Button>
+            <Button className="flex-1 !px-2" onClick={applyFilters}>
+              اعمال
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field label="گروه">
+            <Select
+              value={draftFilters.groupFilter}
+              onChange={(e) => setDraftFilters((d) => ({ ...d, groupFilter: e.target.value }))}
+              className="!h-11 !text-[14px]"
+              aria-label="گروه"
+            >
+              <option value="all">همه گروه‌ها</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>{g.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="برچسب">
+            <Select
+              value={draftFilters.tagFilter}
+              onChange={(e) => setDraftFilters((d) => ({ ...d, tagFilter: e.target.value }))}
+              className="!h-11 !text-[14px]"
+              aria-label="برچسب"
+            >
+              <option value="all">همه برچسب‌ها</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>{tag}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="وضعیت رضایت">
+            <Select
+              value={draftFilters.consentFilter}
+              onChange={(e) => setDraftFilters((d) => ({ ...d, consentFilter: e.target.value }))}
+              className="!h-11 !text-[14px]"
+              aria-label="رضایت"
+            >
+              <option value="all">همه وضعیت‌ها</option>
+              <option value="granted">رضایت داده</option>
+              <option value="pending">بدون رضایت</option>
+              <option value="unsub">لغو عضویت</option>
+            </Select>
+          </Field>
+          <Field label="ترتیب نمایش">
+            <Select
+              value={draftFilters.sort}
+              onChange={(e) => setDraftFilters((d) => ({ ...d, sort: e.target.value }))}
+              className="!h-11 !text-[14px]"
+              aria-label="مرتب‌سازی"
+            >
+              <option value="newest">جدیدترین</option>
+              <option value="oldest">قدیمی‌ترین</option>
+              <option value="name">الفبایی</option>
+            </Select>
+          </Field>
+          <div className="space-y-1">
+            <Checkbox
+              checked={draftFilters.favoriteOnly}
+              onChange={(v) => setDraftFilters((d) => ({ ...d, favoriteOnly: v }))}
+              label="فقط موردعلاقه‌ها"
+            />
+            <Checkbox
+              checked={draftFilters.duplicatesOnly}
+              onChange={(v) => setDraftFilters((d) => ({ ...d, duplicatesOnly: v }))}
+              label={`فقط شماره‌های تکراری (${duplicateIds.size.toLocaleString('fa-IR')})`}
+            />
+          </div>
+        </div>
+      </BottomSheet>
 
       <ConfirmDialog
         open={confirmDelete}
@@ -414,7 +524,7 @@ export default function ContactsPage() {
                     return (
                       <label
                         key={c.id}
-                        className={`flex cursor-pointer items-center gap-2.5 rounded-[12px] border p-2.5 transition ${
+                        className={`flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[12px] border p-2.5 transition ${
                           checked ? 'border-forest bg-forest/[0.05]' : 'border-line-soft hover:bg-warm/60'
                         }`}
                       >
@@ -480,11 +590,12 @@ export default function ContactsPage() {
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => {
                     deleteGroup(g.id);
                     notify('گروه حذف شد؛ مخاطبانش بدون گروه شدند.', 'info');
                   }}
-                  className="text-[13px] text-error"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[12px] px-2 text-[13px] text-error hover:bg-error/5"
                 >
                   حذف
                 </button>
@@ -553,10 +664,13 @@ function ContactRow({
     `${(c.firstName ?? '').trim().charAt(0)}${(c.lastName ?? '').trim().charAt(0)}` || (c.phone ?? '؟').slice(-2);
   return (
     <div className={`flex items-start gap-3 px-3.5 py-3 transition ${checked ? 'bg-contacts-soft/50' : 'hover:bg-warm/50'}`}>
-      <div className="pt-1">
-        <Checkbox checked={checked} onChange={onCheck} label={<span className="sr-only">انتخاب</span>} />
-      </div>
-      <Link to={`/contacts/${c.id}`} className="flex min-w-0 flex-1 items-start gap-3">
+      <Checkbox
+        checked={checked}
+        onChange={onCheck}
+        label={<span className="sr-only">انتخاب</span>}
+        className="!min-h-[44px] min-w-[44px] shrink-0 items-center justify-center !py-0"
+      />
+      <Link to={`/contacts/${c.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-start gap-3">
         <span
           aria-hidden
           className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-[14px] font-bold ${avatarTone(`${fullName}${c.phone}`)}`}
