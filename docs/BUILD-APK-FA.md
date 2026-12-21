@@ -2,6 +2,7 @@
 
 نسخه فعلی: `2.0.0-beta.3` — `versionCode` ۸ — `applicationId` همچنان `ir.kandook.app`.
 `versionCode` باید از نسخه نصب‌شده روی گوشی بزرگ‌تر باشد تا به‌روزرسانی مستقیم ممکن بماند.
+`targetSdkVersion` برابر ۳۶ (اندروید ۱۶) و `compileSdkVersion` برابر ۳۷ است.
 
 ## پیش‌نیازها
 
