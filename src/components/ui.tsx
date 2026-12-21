@@ -722,20 +722,27 @@ export function ConfirmDialog({
 /* ----------------------------------- Toast ---------------------------------- */
 
 type ToastKind = 'success' | 'error' | 'info';
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
 interface ToastItem {
   id: number;
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
 }
-const ToastCtx = createContext<{ notify: (message: string, kind?: ToastKind) => void }>({ notify: () => {} });
+const ToastCtx = createContext<{
+  notify: (message: string, kind?: ToastKind, action?: ToastAction) => void;
+}>({ notify: () => {} });
 export const useToast = () => useContext(ToastCtx);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
-  const notify = useCallback((message: string, kind: ToastKind = 'success') => {
+  const notify = useCallback((message: string, kind: ToastKind = 'success', action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setItems((prev) => [...prev, { id, kind, message }]);
-    const duration = kind === 'error' ? 7500 : 5000;
+    setItems((prev) => [...prev, { id, kind, message, action }]);
+    const duration = action ? 9000 : kind === 'error' ? 7500 : 5000;
     setTimeout(() => setItems((prev) => prev.filter((t) => t.id !== id)), duration);
   }, []);
   const value = useMemo(() => ({ notify }), [notify]);
@@ -756,7 +763,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             ) : (
               <Info size={20} className="shrink-0 text-white" />
             )}
-            <span className="text-[16px] leading-7">{t.message}</span>
+            <span className="flex-1 text-[16px] leading-7">{t.message}</span>
+            {t.action && (
+              <button
+                type="button"
+                className="shrink-0 rounded-[10px] border border-white/30 px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-white/15"
+                onClick={() => {
+                  t.action!.onClick();
+                  setItems((prev) => prev.filter((x) => x.id !== t.id));
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

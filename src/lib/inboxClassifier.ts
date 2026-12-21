@@ -52,7 +52,11 @@ const SERVICE_NOTICE_RE = /(نوبت|وقت ملاقات|سفارش|مرسوله
 
 const SERVICE_ALERT_RE = /(قطعی|اختلال|قطع|خاکستری|شارژ|بدهی|مهلت|تمدید|فعالسازی|فعال‌سازی|غیرفعال|تغییر شعبه|وضعیت سفارش|ارسال شد|تحویل)/i;
 
-const OPT_OUT_FOOTER_RE = /لغو\s*11/;
+/** True when the message contains the opt-out phrase «لغو ۱۱» (Persian or English digits), alone or inside a sentence. */
+export function isOptOutMessage(text: string): boolean {
+  const normalized = digitsEn(String(text ?? '')).replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+  return /(?:^|[^0-9A-Za-z\u0600-\u06FF])لغو\s*11(?=$|[^0-9A-Za-z\u0600-\u06FF])/.test(normalized);
+}
 
 /** Iran mobile numbers are personal regardless of the current carrier. */
 function isServiceLine(phone: string): boolean {
@@ -184,7 +188,7 @@ export function classify(input: ClassificationInput): InboxMeta {
   const serviceNotice = SERVICE_NOTICE_RE.test(normalizedText);
   const looksPromotional = promotional && !transactional;
   const looksService = transactional || (serviceNotice && !promotional);
-  const hasOptOutFooter = OPT_OUT_FOOTER_RE.test(normalizedText);
+  const hasOptOutFooter = isOptOutMessage(text);
   const inferredKind = (): AdvertisingKind =>
     looksPromotional ? 'promotional' : looksService ? 'service' : 'unknown';
 

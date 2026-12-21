@@ -55,6 +55,7 @@ import { makeWebhookEventId, type KeyWebhookEventType } from '../lib/webhookEven
 import { emitKeyWebhookEvent } from '../services/webhookEvents';
 import { buildOccasionPlan } from '../lib/occasions';
 import { mergeDuplicateContacts } from '../lib/contactMerge';
+import { applyOptOutUndo, planOptOut, type OptOutUndoInfo } from '../lib/optOut';
 import {
   archiveTypeForDelivery,
   attemptsTodayForCampaign,
@@ -191,7 +192,8 @@ interface AppContextValue extends AppState {
   updateSim: (sim: Sim) => void;
   syncSims: () => Promise<{ ok: boolean; count: number; error?: string }>;
   sendMessage: (args: { simId: string | null; phone: string; body: string; attemptId?: string; messageId?: string }) => Promise<SendResult>;
-  importIncoming: (list: DeviceSms[]) => number;
+  importIncoming: (list: DeviceSms[]) => { added: number; optOuts: OptOutUndoInfo[] };
+  undoOptOut: (undo: OptOutUndoInfo) => ActionResult;
   updateSettings: (patch: Partial<AppSettings>) => void;
   log: (entry: Omit<AuditEntry, 'id' | 'at'>) => void;
   exportBackup: () => string;
@@ -2370,7 +2372,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sendMessage: async ({ simId, phone, body, attemptId, messageId }) =>
         sendPersonalSms({ simId, phone, body, attemptId, messageId }),
       importIncoming: (list) => {
-        if (list.length === 0) return 0;
+        if (list.length === 0) return { added: 0, optOuts: [] };
+        const current = stateRef.current;
+        let contactsAfter = current.contacts;
+        let suppressionAfter = current.suppression;
+        const changedContacts: Contact[] = [];
+        const addedSuppressions: SuppressionEntry[] = [];
+        const optOuts: OptOutUndoInfo[] = [];
+        list.forEach((row) => {
+          const sender = normalizeSenderAddress(row.phoneNumber);
+          if (!sender || !row.body) return;
+          const plan = planOptOut({
+            sender: sender.phone,
+            text: row.body,
+            contacts: contactsAfter,
+            suppression: suppressionAfter,
+            now: new Date(row.date || Date.now()),
+          });
+          if (!plan || !plan.changed) return;
+          if (plan.changedContact) {
+            const changed = plan.changedContact;
+            contactsAfter = contactsAfter.map((c) => (c.id === changed.id ? changed : c));
+            changedContacts.push(changed);
+          }
+          if (plan.addedSuppression) {
+            suppressionAfter = [plan.addedSuppression, ...suppressionAfter];
+            addedSuppressions.push(plan.addedSuppression);
+          }
+          optOuts.push(plan.undo);
+        });
         let added = 0;
         setState((prev) => {
           const conversations = [...prev.conversations];
@@ -2443,9 +2473,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           });
           changedFollowUps.forEach((f) => void dbPut('followUps', f));
           if (added > 0) void dbPutMany('conversations', conversations);
-          return { ...prev, conversations, followUps };
+          return { ...prev, conversations, followUps, contacts: contactsAfter, suppression: suppressionAfter };
         });
-        return added;
+        changedContacts.forEach((contact) => persist('contacts', contact));
+        addedSuppressions.forEach((entry) => persist('suppression', entry));
+        return { added, optOuts };
+      },
+      undoOptOut: (undo) => {
+        const current = stateRef.current;
+        const result = applyOptOutUndo({
+          contacts: current.contacts,
+          suppression: current.suppression,
+          undo,
+        });
+        if (!result.changedContact && !result.removedSuppressionId) {
+          return { ok: false, error: 'این لغو عضویت دیگر قابل بازگرداندن نیست.' };
+        }
+        setState((prev) => ({ ...prev, contacts: result.contacts, suppression: result.suppression }));
+        if (result.changedContact) persist('contacts', result.changedContact);
+        if (result.removedSuppressionId) {
+          const removedId = result.removedSuppressionId;
+          void enqueueWrite(() => dbDelete('suppression', removedId)).catch(() => undefined);
+        }
+        log({
+          area: 'contacts',
+          action: 'بازگرداندن لغو عضویت',
+          detail: `لغو عضویت شماره ${undo.phone} بازگردانده شد.`,
+        });
+        return { ok: true };
       },
       updateSettings: (patch) => {
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));

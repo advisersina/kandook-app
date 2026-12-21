@@ -472,7 +472,7 @@ export function canSubmitNow(args: {
   const contact = contacts.find(
     (c) => c.id === recipient.contactId || normalizePhone(c.phone) === recipient.phoneNormalized,
   );
-  if (campaign.audience.excludeUnsubscribed && contact?.unsubscribed) {
+  if (contact?.unsubscribed) {
     return { ok: false, reason: 'مخاطب لغو عضویت کرده است.' };
   }
   if (campaign.audience.requireConsent && (!contact || contact.consent !== 'granted')) {

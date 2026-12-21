@@ -67,7 +67,7 @@ interface UndoMoveItem {
 }
 
 export default function InboxPage() {
-  const { conversations, senderRules, importIncoming, inboxOf, setConversationsBucket, setSenderRuleBucket, deleteSenderRule, setConversationInbox } = useApp();
+  const { conversations, senderRules, importIncoming, undoOptOut, inboxOf, setConversationsBucket, setSenderRuleBucket, deleteSenderRule, setConversationInbox } = useApp();
   const { notify } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('view') ?? 'all';
@@ -134,8 +134,25 @@ export default function InboxPage() {
       setManualError('متن پیام را وارد کنید.');
       return;
     }
-    importIncoming([{ phoneNumber: manualSender.trim(), body, date: Date.now() }]);
-    notify('پیام به صندوق اضافه شد.', 'success');
+    const result = importIncoming([{ phoneNumber: manualSender.trim(), body, date: Date.now() }]);
+    if (result.optOuts.length > 0) {
+      const first = result.optOuts[0];
+      const undone = result.optOuts;
+      notify(`شماره ${formatPhone(first.phone)} لغو عضویت شد.`, 'info', {
+        label: 'بازگرداندن',
+        onClick: () => {
+          let ok = true;
+          undone.forEach((item) => {
+            const outcome = undoOptOut(item);
+            if (!outcome.ok) ok = false;
+          });
+          if (ok) notify('لغو عضویت بازگردانده شد.', 'success');
+          else notify('بازگرداندن لغو عضویت کامل نشد.', 'error');
+        },
+      });
+    } else {
+      notify('پیام به صندوق اضافه شد.', 'success');
+    }
     setAddOpen(false);
   };
 
