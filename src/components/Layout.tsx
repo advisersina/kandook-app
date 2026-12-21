@@ -26,6 +26,7 @@ import { BrandLockup, YarmakMark } from './Brand';
 import { MobileBrandHeader, mobileHeaderActionClass } from './MobileBrandHeader';
 import { Modal } from './ui';
 import { useApp } from '../store/AppStore';
+import { TONE_STYLE, sectionToneFor, type SectionTone } from './tones';
 import { businessToolsEnabled, proToolsVisible } from '../lib/plan';
 import { canProcessPlusQueue } from '../lib/sendQueue';
 import { countDueFollowUps } from '../lib/followUps';
@@ -49,6 +50,9 @@ const simplePrimary = [
 ];
 
 type NavItem = { to: string; label: string; icon: typeof Home; proOnly?: boolean };
+
+/** One accent per section, used for nav, tabs and highlights. */
+const SECTION_STYLE = TONE_STYLE;
 
 const proSecondary: NavItem[] = [
   { to: '/followups', label: 'پیگیری‌های شخصی', icon: Bell, proOnly: true },
@@ -113,27 +117,33 @@ export function Layout() {
   const renderSideLink = (item: NavItem, compact = false) => {
     const { to, label, icon: Icon } = item;
     const badge = badgeFor(to);
+    const tone: (typeof SECTION_STYLE)[SectionTone] = SECTION_STYLE[sectionToneFor(to)];
     return (
       <li key={to}>
         <NavLink
           to={to}
           className={({ isActive }) =>
-            `flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 py-2 text-[14px] transition
+            `relative flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 py-2 text-[14px] transition
              ${collapsed ? 'justify-center' : ''}
-             ${isActive ? 'bg-evergreen-soft font-medium text-evergreen-strong' : 'text-ink hover:bg-forest/5'}`
+             ${isActive ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-forest/5'}`
           }
           title={label}
         >
-          <Icon size={20} strokeWidth={1.8} className="shrink-0" />
-          {!collapsed && !compact && <span className="min-w-0 flex-1 leading-6">{label}</span>}
-          {!collapsed && badge && (
-            <span
-              className={`ltr rounded-full px-2 py-0.5 text-[12px] font-semibold leading-5 ${
-                to === '/followups' ? 'bg-warning/10 text-warning' : 'bg-forest/10 text-forest'
-              }`}
-            >
-              {badge}
-            </span>
+          {({ isActive }) => (
+            <>
+              {isActive && <span aria-hidden className={`absolute inset-y-1.5 right-0 w-1 rounded-full ${tone.rail}`} />}
+              <Icon size={20} strokeWidth={1.8} className={`shrink-0 ${isActive ? '' : tone.icon}`} />
+              {!collapsed && !compact && <span className="min-w-0 flex-1 leading-6">{label}</span>}
+              {!collapsed && badge && (
+                <span
+                  className={`ltr rounded-full px-2 py-0.5 text-[12px] font-semibold leading-5 ${
+                    to === '/followups' ? 'bg-occasions-soft text-occasions' : 'bg-inbox-personal-soft text-inbox-personal'
+                  }`}
+                >
+                  {badge}
+                </span>
+              )}
+            </>
           )}
         </NavLink>
       </li>
@@ -160,23 +170,31 @@ export function Layout() {
 
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="ناوبری اصلی">
           <ul className="space-y-1">
-            {primaryNav.map(({ to, label, icon: Icon, end }) => (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    `group flex min-h-[46px] items-center gap-3 rounded-[12px] px-3 py-2 text-[15px] font-medium transition
-                     ${collapsed ? 'justify-center' : ''}
-                     ${isActive ? 'bg-forest text-white shadow-[0_6px_16px_-12px_rgba(0,77,64,0.8)]' : 'text-ink hover:bg-forest/5'}`
-                  }
-                  title={label}
-                >
-                  <Icon size={20} strokeWidth={1.8} className="shrink-0" />
-                  {!collapsed && <span>{label}</span>}
-                </NavLink>
-              </li>
-            ))}
+            {primaryNav.map(({ to, label, icon: Icon, end }) => {
+              const tone = SECTION_STYLE[sectionToneFor(to)];
+              return (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      `relative flex min-h-[46px] items-center gap-3 rounded-[12px] px-3 py-2 text-[15px] transition
+                       ${collapsed ? 'justify-center' : ''}
+                       ${isActive ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-forest/5'}`
+                    }
+                    title={label}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span aria-hidden className={`absolute inset-y-1.5 right-0 w-1 rounded-full ${tone.rail}`} />}
+                        <Icon size={20} strokeWidth={1.8} className={`shrink-0 ${isActive ? '' : tone.icon}`} />
+                        {!collapsed && <span>{label}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="my-4 border-t border-line" />
@@ -304,31 +322,34 @@ export function Layout() {
         {/* fixed mobile bottom nav: still five tabs; More lives in the header */}
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/97 backdrop-blur-md lg:hidden" aria-label="ناوبری موبایل">
           <ul className="mx-auto grid max-w-lg grid-cols-5">
-            {primaryNav.map(({ to, label, icon: Icon, end }) => (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    `relative flex min-h-[66px] flex-col items-center justify-center gap-0.5 px-1 py-1 text-[12px] leading-5 transition
-                     ${isActive ? 'font-semibold text-forest' : 'text-muted'}`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <span
-                        className={`grid h-9 w-9 place-items-center rounded-[11px] transition ${
-                          isActive ? 'bg-forest text-white' : 'text-current'
-                        }`}
-                      >
-                        <Icon size={22} strokeWidth={isActive ? 2.1 : 1.7} />
-                      </span>
-                      <span className="max-w-full truncate">{label}</span>
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            ))}
+            {primaryNav.map(({ to, label, icon: Icon, end }) => {
+              const tone = SECTION_STYLE[sectionToneFor(to)];
+              return (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      `relative flex min-h-[66px] flex-col items-center justify-center gap-0.5 px-1 py-1 text-[12px] leading-5 transition
+                       ${isActive ? `font-semibold ${tone.text}` : 'text-muted'}`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span
+                          className={`grid h-9 w-9 place-items-center rounded-[11px] transition ${
+                            isActive ? tone.tile : 'text-current'
+                          }`}
+                        >
+                          <Icon size={22} strokeWidth={isActive ? 2.1 : 1.7} />
+                        </span>
+                        <span className="max-w-full truncate">{label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       </div>
@@ -341,19 +362,24 @@ export function Layout() {
               {toolsNav.map(({ to, label, icon: Icon }) => {
                 const badge = badgeFor(to);
                 const active = location.pathname === to;
+                const tone = SECTION_STYLE[sectionToneFor(to)];
                 return (
                   <li key={to}>
                     <Link
                       to={to}
                       onClick={() => setMoreOpen(false)}
                       className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] transition ${
-                        active ? 'bg-evergreen-soft font-medium text-evergreen-strong' : 'text-ink hover:bg-warm'
+                        active ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-warm'
                       }`}
                     >
-                      <Icon size={21} strokeWidth={1.8} className="shrink-0 text-evergreen" />
+                      <Icon size={21} strokeWidth={1.8} className={`shrink-0 ${tone.icon}`} />
                       <span className="min-w-0 flex-1">{label}</span>
                       {badge && (
-                        <span className="ltr rounded-full bg-warning/10 px-2 py-0.5 text-[12px] font-semibold text-warning">
+                        <span
+                          className={`ltr rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                            to === '/followups' ? 'bg-occasions-soft text-occasions' : 'bg-inbox-personal-soft text-inbox-personal'
+                          }`}
+                        >
                           {badge}
                         </span>
                       )}
@@ -377,20 +403,23 @@ export function Layout() {
               </button>
               {advancedOpen && (
                 <ul className="mt-1 space-y-1">
-                  {businessAdvanced.map(({ to, label, icon: Icon }) => (
-                    <li key={to}>
-                      <Link
-                        to={to}
-                        onClick={() => setMoreOpen(false)}
-                        className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] transition ${
-                          location.pathname === to ? 'bg-evergreen-soft font-medium text-evergreen-strong' : 'text-ink hover:bg-warm'
-                        }`}
-                      >
-                        <Icon size={21} strokeWidth={1.8} className="shrink-0 text-evergreen" />
-                        <span className="min-w-0 flex-1">{label}</span>
-                      </Link>
-                    </li>
-                  ))}
+                  {businessAdvanced.map(({ to, label, icon: Icon }) => {
+                    const tone = SECTION_STYLE[sectionToneFor(to)];
+                    return (
+                      <li key={to}>
+                        <Link
+                          to={to}
+                          onClick={() => setMoreOpen(false)}
+                          className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] transition ${
+                            location.pathname === to ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-warm'
+                          }`}
+                        >
+                          <Icon size={21} strokeWidth={1.8} className={`shrink-0 ${tone.icon}`} />
+                          <span className="min-w-0 flex-1">{label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -399,18 +428,21 @@ export function Layout() {
           <section aria-label="راهنما و داده">
             <h3 className="mb-2 text-[14px] font-semibold text-muted">راهنما و داده</h3>
             <ul className="space-y-1">
-              {supportLinks.map(({ to, label, icon: Icon }) => (
-                <li key={to}>
-                  <Link
-                    to={to}
-                    onClick={() => setMoreOpen(false)}
-                    className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] text-ink transition hover:bg-warm"
-                  >
-                    <Icon size={21} strokeWidth={1.8} className="shrink-0 text-evergreen" />
-                    <span className="min-w-0 flex-1">{label}</span>
-                  </Link>
-                </li>
-              ))}
+              {supportLinks.map(({ to, label, icon: Icon }) => {
+                const tone = SECTION_STYLE[sectionToneFor(to)];
+                return (
+                  <li key={to}>
+                    <Link
+                      to={to}
+                      onClick={() => setMoreOpen(false)}
+                      className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] text-ink transition hover:bg-warm"
+                    >
+                      <Icon size={21} strokeWidth={1.8} className={`shrink-0 ${tone.icon}`} />
+                      <span className="min-w-0 flex-1">{label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </div>

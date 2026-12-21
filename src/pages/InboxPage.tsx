@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Inbox, MessageSquarePlus, Plus, Search, Settings2, Star, Undo2 } from 'lucide-react';
+import { Archive, Building2, Inbox, Megaphone, MessageSquarePlus, Plus, Search, Settings2, Star, Undo2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
 import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 import { INBOX_BUCKET_LABELS, normalizeSenderAddress, senderKey } from '../lib/inboxClassifier';
-import type { Conversation, InboxMeta, SenderRule } from '../lib/types';
+import type { Conversation, InboxBucket, InboxMeta, SenderRule } from '../lib/types';
 
 const TABS = [
   { key: 'all', label: 'همه پیام‌ها' },
@@ -18,6 +18,39 @@ const TABS = [
 ];
 
 const VALID_TABS = new Set(TABS.map((t) => t.key));
+
+const TAB_ACTIVE: Record<string, string> = {
+  all: 'bg-forest text-white',
+  priority: 'bg-warning text-white',
+  personal: 'bg-inbox-personal text-white',
+  organizational: 'bg-inbox-org text-white',
+  advertising: 'bg-inbox-ads text-white',
+  archived: 'bg-tools text-white',
+};
+
+const ROW_STYLES: Record<InboxBucket, { rail: string; avatar: string; unread: string }> = {
+  personal: {
+    rail: 'bg-inbox-personal',
+    avatar: 'bg-inbox-personal-soft text-inbox-personal',
+    unread: 'bg-inbox-personal',
+  },
+  organizational: {
+    rail: 'bg-inbox-org',
+    avatar: 'bg-inbox-org-soft text-inbox-org',
+    unread: 'bg-inbox-org',
+  },
+  advertising: {
+    rail: 'bg-inbox-ads',
+    avatar: 'bg-inbox-ads-soft text-inbox-ads',
+    unread: 'bg-inbox-ads',
+  },
+};
+
+const ARCHIVED_ROW_STYLE = {
+  rail: 'bg-line-strong',
+  avatar: 'bg-tools-soft text-tools',
+  unread: 'bg-tools',
+};
 
 const ADVERTISING_KIND_LABELS: Record<string, string> = {
   all: 'همه',
@@ -213,6 +246,8 @@ export default function InboxPage() {
     <div className="animate-fade">
       <PageHeader
         title="صندوق پیامک"
+        tone="inbox"
+        icon={<Inbox size={22} />}
         subtitle={`${INBOX_BUCKET_LABELS.personal}، ${INBOX_BUCKET_LABELS.organizational} و ${INBOX_BUCKET_LABELS.advertising} • ${totalUnread.toLocaleString('fa-IR')} خوانده‌نشده`}
         actions={
           <div className="flex items-center gap-1.5">
@@ -231,9 +266,13 @@ export default function InboxPage() {
 
       <div className="space-y-3">
         <SearchInput value={query} onChange={setQuery} placeholder="جستجوی نام، شماره، دسته یا متن پیام…" />
-        <SegmentedTabs tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={changeTab} />
+        <SegmentedTabs
+          tabs={TABS.map((t) => ({ ...t, count: counts[t.key], activeClass: TAB_ACTIVE[t.key] }))}
+          value={tab}
+          onChange={changeTab}
+        />
         {tab === 'priority' && (
-          <p className="rounded-[14px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[13px] leading-6 text-ink/75">
+          <p className="rounded-[14px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5 text-[13px] leading-6 text-ink/80">
             <Star size={13} className="ml-1 inline fill-warning text-warning" />
             «پیام‌های مهم» یک نمای جداگانه روی هر سه صندوق است، نه دسته چهارم. نشانه‌های متن فقط اولویت را پیشنهاد می‌دهند و هویت فرستنده را تأیید نمی‌کنند.
           </p>
@@ -246,7 +285,7 @@ export default function InboxPage() {
                   key={kind}
                   type="button"
                   onClick={() => setAdvertisingKindFilter(kind)}
-                  className={`min-h-9 rounded-full border px-3 text-[13px] transition ${advertisingKindFilter === kind ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75 hover:border-evergreen/40'}`}
+                  className={`min-h-9 rounded-full border px-3 text-[13px] transition ${advertisingKindFilter === kind ? 'border-inbox-ads bg-inbox-ads text-white' : 'border-line bg-card text-ink/75 hover:border-inbox-ads/40'}`}
                 >
                   {ADVERTISING_KIND_LABELS[kind]} ({advertisingKindCounts[kind].toLocaleString('fa-IR')})
                 </button>
@@ -422,26 +461,34 @@ function ConversationRow({
 }) {
   const last = c.messages[c.messages.length - 1];
   const inbox = meta;
+  const rowStyle = c.archived ? ARCHIVED_ROW_STYLE : inbox ? ROW_STYLES[inbox.bucket] : ARCHIVED_ROW_STYLE;
   return (
-    <div className="flex items-center gap-2 px-4 py-3.5 transition hover:bg-warm/60">
+    <div className="relative flex items-center gap-2 py-3.5 pl-4 pr-5 transition hover:bg-warm/60">
+      <span aria-hidden className={`absolute inset-y-0 right-0 w-1 ${rowStyle.rail}`} />
       {selectable && (
         <Checkbox checked={selected} onChange={() => onToggle()} label="" className="!min-h-0 !py-0" />
       )}
       <Link to={`/inbox/${c.id}`} className="block min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest/[0.07] text-[14px] font-semibold text-evergreen">
-            {(c.name || '؟').slice(0, 1)}
+          <div className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${rowStyle.avatar}`}>
+            {inbox?.bucket === 'organizational' ? (
+              <Building2 size={20} strokeWidth={1.9} aria-hidden />
+            ) : inbox?.bucket === 'advertising' ? (
+              <Megaphone size={19} strokeWidth={1.9} aria-hidden />
+            ) : (
+              <span className="text-[15px] font-bold">{(c.name || '؟').slice(0, 1)}</span>
+            )}
             {c.unread > 0 && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-warning" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <p className={`truncate text-[15px] ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
+              <p className={`truncate text-[15px] leading-6 ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
               {inbox?.priority && <Star size={12} className="shrink-0 fill-warning text-warning" aria-label="پیام مهم" />}
-              <span className="ltr shrink-0 text-[12px] text-muted">{formatPhone(c.phone)}</span>
-              <span className="mr-auto shrink-0 text-[12px] text-muted">{relativeTime(c.updatedAt)}</span>
+              <span className="ltr shrink-0 text-[11px] text-muted">{formatPhone(c.phone)}</span>
+              <span className="mr-auto shrink-0 text-[11px] text-muted">{relativeTime(c.updatedAt)}</span>
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-2">
-              <p className={`min-w-0 flex-1 truncate text-[14px] ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
+              <p className={`min-w-0 flex-1 truncate text-[13px] leading-6 ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
                 {last?.direction === 'out' && <span className="text-muted">شما: </span>}
                 {last?.body ?? 'بدون پیام'}
               </p>
@@ -466,7 +513,9 @@ function ConversationRow({
               {inbox?.manual && <Badge tone="neutral" className="!py-0 !text-[12px]">دسته دستی</Badge>}
               {c.archived && <Badge tone="neutral" className="!py-0 !text-[12px]">بایگانی</Badge>}
               {c.unread > 0 && (
-                <span className="ltr mr-auto rounded-full bg-forest px-1.5 text-[12px] font-medium text-white">{c.unread.toLocaleString('fa-IR')}</span>
+                <span className={`ltr mr-auto rounded-full px-1.5 text-[11px] font-semibold leading-5 text-white ${rowStyle.unread}`}>
+                  {c.unread.toLocaleString('fa-IR')}
+                </span>
               )}
             </div>
           </div>

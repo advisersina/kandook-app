@@ -1,14 +1,18 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Archive,
   ChevronDown,
   ChevronLeft,
   Download,
   Info,
   Lock,
+  MessageSquare,
+  Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
   Trash2,
+  Type,
   Upload,
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
@@ -33,9 +37,38 @@ import { hashPin, isValidPin, makeSalt, normalizePin, verifyPin } from '../lib/a
 import { BUSINESS_TRIAL_LIMITS, PLAN_LABELS, planOf } from '../lib/plan';
 import { plusEntitlement } from '../lib/sendQueue';
 import { checkForUpdate, DEFAULT_UPDATE_URL } from '../services/updateService';
+import { TONE_STYLE, type SectionTone } from '../components/tones';
 import type { RemoteVersion } from '../services/updateService';
 
 type SettingsTab = 'display' | 'messages' | 'security' | 'backup' | 'about';
+
+function CardTitle({
+  icon: Icon,
+  title,
+  subtitle,
+  tone = 'settings',
+}: {
+  icon: typeof Lock;
+  title: string;
+  subtitle?: string;
+  tone?: SectionTone;
+}) {
+  const style = TONE_STYLE[tone];
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <span
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${style.soft} ${style.icon}`}
+        aria-hidden
+      >
+        <Icon size={20} strokeWidth={1.9} />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-[16px] font-bold leading-6 text-ink">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-[13px] leading-6 text-muted">{subtitle}</p>}
+      </div>
+    </div>
+  );
+}
 
 function PinField({
   label,
@@ -130,7 +163,7 @@ function AppLockCard() {
     <Card className="p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-settings-soft text-settings">
             <Lock size={20} />
           </span>
           <div>
@@ -347,6 +380,8 @@ export default function SettingsPage() {
     <div className="animate-fade">
       <PageHeader
         title="تنظیمات"
+        tone="settings"
+        icon={<SettingsIcon size={22} />}
         subtitle="نمایش، پیام‌ها، امنیت و پشتیبان‌گیری"
         actions={<Badge tone={plan === 'pro' ? 'gold' : expiredPro ? 'warning' : 'neutral'}>{PLAN_LABELS[plan]}</Badge>}
       />
@@ -361,7 +396,7 @@ export default function SettingsPage() {
             { key: 'security', label: 'امنیت' },
             { key: 'backup', label: 'پشتیبان' },
             { key: 'about', label: 'درباره' },
-          ]}
+          ].map((t) => ({ ...t, activeClass: 'bg-settings text-white' }))}
           value={tab}
           onChange={(next) => setTab(next as SettingsTab)}
         />
@@ -369,9 +404,8 @@ export default function SettingsPage() {
 
       {tab === 'display' && (
         <div className="space-y-4">
-          <Card className="p-4 sm:p-5">
-            <h2 className="text-[18px] font-bold">اندازه متن</h2>
-            <p className="mt-1 text-[14px] leading-7 text-muted">اندازه‌ای را انتخاب کنید که برای شما راحت‌تر است.</p>
+          <Card className="border-settings/20 p-4 sm:p-5">
+            <CardTitle icon={Type} title="اندازه متن" subtitle="اندازه‌ای را انتخاب کنید که برای شما راحت‌تر است." />
             <div className="mt-4 grid grid-cols-3 gap-2">
               {([
                 { value: 'normal', label: 'عادی', hint: '۱۶' },
@@ -385,8 +419,8 @@ export default function SettingsPage() {
                   onClick={() => updateSettings({ fontSize: option.value })}
                   className={`min-h-[64px] rounded-[12px] border px-2 py-2 text-center transition ${
                     fontSize === option.value
-                      ? 'border-forest bg-forest text-white'
-                      : 'border-line-strong bg-card text-ink hover:border-evergreen'
+                      ? 'border-settings bg-settings text-white'
+                      : 'border-line-strong bg-card text-ink hover:border-settings/50'
                   }`}
                 >
                   <span className="block text-[15px] font-semibold leading-6">{option.label}</span>
@@ -396,18 +430,15 @@ export default function SettingsPage() {
                 </button>
               ))}
             </div>
-            <div className="mt-4 rounded-[12px] border border-line bg-warm p-4">
-              <p className="text-[14px] text-muted">نمونه متن</p>
+            <div className="mt-4 rounded-[16px] border border-settings/15 bg-settings-soft/50 p-4">
+              <p className="text-[12px] text-muted">نمونه متن</p>
               <p className="mt-1 text-[16px] leading-8 text-ink">سلام! این پیام با اندازه انتخاب‌شده نمایش داده می‌شود.</p>
             </div>
           </Card>
 
           <Card className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[18px] font-bold">نسخه یارمک</h2>
-                <p className="mt-1 text-[14px] leading-7 text-muted">{planHint}</p>
-              </div>
+              <CardTitle icon={Info} title="نسخه یارمک" subtitle={planHint} />
               <Badge tone={plan === 'pro' ? 'gold' : expiredPro ? 'warning' : 'neutral'}>
                 {PLAN_LABELS[plan]}
               </Badge>
@@ -424,7 +455,9 @@ export default function SettingsPage() {
       {tab === 'messages' && (
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-4 text-[18px] font-bold">پیام و امضا</h2>
+            <div className="mb-4">
+              <CardTitle icon={MessageSquare} title="پیام و امضا" tone="inbox" />
+            </div>
             <Field label="نام نمایشی شما" hint="فقط برای سلام و نمایش در خانه. هیچ‌جا ارسال نمی‌شود.">
               <Input value={settings.ownerName} onChange={(e) => updateSettings({ ownerName: e.target.value })} placeholder="نام شما" />
             </Field>
@@ -453,10 +486,12 @@ export default function SettingsPage() {
 
           <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-[16px] font-semibold">راهنمای اجازه پیامک</h2>
-                <p className="mt-1 text-[14px] leading-7 text-muted">مراحل ساده برای فعال کردن اجازه پیامک و تلفن</p>
-              </div>
+              <CardTitle
+                icon={ShieldCheck}
+                title="راهنمای اجازه پیامک"
+                subtitle="مراحل ساده برای فعال کردن اجازه پیامک و تلفن"
+                tone="inbox"
+              />
               <Button variant="outline" onClick={() => setGuideOpen(true)}>
                 مشاهده راهنما
               </Button>
@@ -470,12 +505,12 @@ export default function SettingsPage() {
           <AppLockCard />
           <Card className="divide-y divide-line-soft overflow-hidden">
             {[
-              { to: '/privacy', label: 'حریم خصوصی و داده', desc: 'چه چیزی ذخیره می‌شود و چه چیزی نمی‌شود', icon: ShieldCheck },
-              { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌ها، سهم روزانه و خط پیش‌فرض', icon: Smartphone },
-              { to: '/compliance', label: 'قواعد اپراتور', desc: 'سقف روزانه و بازه ارسال (فقط مشاهده)', icon: Info },
-            ].map(({ to, label, desc, icon: Icon }) => (
-              <Link key={to} to={to} className="flex min-h-[64px] items-center gap-3 px-4 py-3 hover:bg-warm/60">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+              { to: '/privacy', label: 'حریم خصوصی و داده', desc: 'چه چیزی ذخیره می‌شود و چه چیزی نمی‌شود', icon: ShieldCheck, tone: 'settings' as SectionTone },
+              { to: '/sims', label: 'مدیریت سیم‌کارت', desc: 'سیم‌کارت‌ها، سهم روزانه و خط پیش‌فرض', icon: Smartphone, tone: 'reports' as SectionTone },
+              { to: '/compliance', label: 'قواعد اپراتور', desc: 'سقف روزانه و بازه ارسال (فقط مشاهده)', icon: Info, tone: 'tools' as SectionTone },
+            ].map(({ to, label, desc, icon: Icon, tone }) => (
+              <Link key={to} to={to} className="flex min-h-[64px] items-center gap-3 px-4 py-3 hover:bg-settings-soft/50">
+                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${TONE_STYLE[tone].soft} ${TONE_STYLE[tone].icon}`}>
                   <Icon size={19} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -493,10 +528,12 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-[18px] font-bold">پشتیبان‌گیری و بازیابی</h2>
-                <p className="mt-1 text-[14px] leading-7 text-muted">یک نسخه امن از داده‌های این دستگاه بگیرید.</p>
-              </div>
+              <CardTitle
+                icon={Archive}
+                title="پشتیبان‌گیری و بازیابی"
+                subtitle="یک نسخه امن از داده‌های این دستگاه بگیرید."
+                tone="tools"
+              />
               <Badge tone="neutral">
                 {contacts.length.toLocaleString('fa-IR')} مخاطب • {campaigns.length.toLocaleString('fa-IR')} کمپین
               </Badge>
@@ -508,7 +545,7 @@ export default function SettingsPage() {
                 aria-pressed={backupMode === 'plain'}
                 onClick={() => setBackupMode('plain')}
                 className={`min-h-[48px] rounded-[12px] border px-3 py-2 text-[14px] font-medium transition ${
-                  backupMode === 'plain' ? 'border-forest bg-forest text-white' : 'border-line-strong bg-card text-ink'
+                  backupMode === 'plain' ? 'border-settings bg-settings text-white' : 'border-line-strong bg-card text-ink hover:border-settings/50'
                 }`}
               >
                 پشتیبان ساده
@@ -518,7 +555,7 @@ export default function SettingsPage() {
                 aria-pressed={backupMode === 'encrypted'}
                 onClick={() => setBackupMode('encrypted')}
                 className={`min-h-[48px] rounded-[12px] border px-3 py-2 text-[14px] font-medium transition ${
-                  backupMode === 'encrypted' ? 'border-forest bg-forest text-white' : 'border-line-strong bg-card text-ink'
+                  backupMode === 'encrypted' ? 'border-settings bg-settings text-white' : 'border-line-strong bg-card text-ink hover:border-settings/50'
                 }`}
               >
                 پشتیبان با رمز
@@ -601,8 +638,12 @@ export default function SettingsPage() {
       {tab === 'about' && (
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
-            <h2 className="text-[18px] font-bold">داده‌ها و بازنشانی</h2>
-            <p className="mt-1 text-[14px] leading-7 text-muted">این کارها همه چیز را روی همین دستگاه پاک می‌کنند. اول پشتیبان بگیرید.</p>
+            <CardTitle
+              icon={Trash2}
+              title="داده‌ها و بازنشانی"
+              subtitle="این کارها همه چیز را روی همین دستگاه پاک می‌کنند. اول پشتیبان بگیرید."
+              tone="tools"
+            />
             <div className="mt-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-error/25 bg-error/[0.03] p-3.5">
                 <div className="min-w-0 flex-1">
@@ -618,10 +659,7 @@ export default function SettingsPage() {
 
           <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-semibold">به‌روزرسانی برنامه</h2>
-                <p className="mt-1 text-[14px] leading-7 text-muted">بررسی نسخه جدید و دریافت فایل نصب</p>
-              </div>
+              <CardTitle icon={Download} title="به‌روزرسانی برنامه" subtitle="بررسی نسخه جدید و دریافت فایل نصب" />
               <Button variant="outline" icon={<Download size={18} />} loading={checkingUpdate} onClick={() => void doCheckUpdate()}>
                 بررسی نسخه جدید
               </Button>

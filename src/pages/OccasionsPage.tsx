@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarHeart, CalendarClock, Plus, Send, Ticket, Trash2 } from 'lucide-react';
+import { CalendarHeart, CalendarClock, ListChecks, Plus, Send, Ticket, Trash2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import {
   Badge,
@@ -9,6 +9,7 @@ import {
   Checkbox,
   Field,
   Input,
+  JalaliTile,
   Modal,
   PageHeader,
   Select,
@@ -199,10 +200,12 @@ export default function OccasionsPage() {
     <div className="animate-fade">
       <PageHeader
         title="مناسبت‌ها و سررسیدها"
+        tone="occasions"
+        icon={<CalendarHeart size={22} />}
         subtitle="تبریک تولد و یادآوری سررسید با پیامک واقعی"
       />
 
-      <Card className="mt-4 p-4">
+      <Card className="mt-4 border-occasions/20 bg-occasions-soft/40 p-4">
         <Switch
           checked={autoOn}
           disabled={!canUsePlus}
@@ -228,23 +231,30 @@ export default function OccasionsPage() {
           }
         />
         {businessMode && (
-          <p className="mt-2 border-t border-line pt-2 text-[12px] leading-5 text-muted">
+          <p className="mt-2 border-t border-occasions/15 pt-2 text-[12px] leading-5 text-muted">
             ارسال دستی امروز همیشه در دسترس است؛ ارسال خودکار فقط برای مواردی است که برای امروز آماده شده‌اند.
           </p>
         )}
       </Card>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Card className="p-4">
-          <p className="text-[14px] font-semibold">صف امروز</p>
-          <p className="mt-1 text-[14px] leading-6 text-muted">{plan.policyTitle}</p>
-          <div className="mt-2 flex items-end gap-1.5">
-            <span className="text-[22px] font-bold leading-7">{digitsFa(plan.usedToday)}</span>
-            <span className="pb-0.5 text-[14px] text-muted">
+        <Card className="border-occasions/20 p-4">
+          <div className="flex items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-occasions text-white">
+              <Send size={19} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[15px] font-bold text-ink">صف امروز</p>
+              <p className="mt-0.5 text-[12px] leading-5 text-muted">{plan.policyTitle}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-end gap-1.5">
+            <span className="text-[30px] font-extrabold leading-9 text-occasions">{digitsFa(plan.usedToday)}</span>
+            <span className="pb-1 text-[13px] text-muted">
               از {plan.cap === null ? '—' : plan.cap.toLocaleString('fa-IR')} پیامک امروز
             </span>
           </div>
-          <p className="mt-1 text-[13px] leading-5 text-muted">
+          <p className="mt-1 text-[13px] leading-6 text-muted">
             ارسال فقط {SEND_WINDOW_LABEL}. وقتی سقف پر شود، یادآوری سررسیدها پیش از تبریک تولدها ارسال می‌شوند.
           </p>
           <div className="mt-3">
@@ -257,8 +267,13 @@ export default function OccasionsPage() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-[14px] font-semibold">قواعد این بخش</p>
-          <ul className="mt-2 space-y-1.5 text-[14px] leading-6 text-muted">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-tools-soft text-tools">
+              <ListChecks size={19} />
+            </span>
+            <p className="text-[15px] font-bold text-ink">قواعد این بخش</p>
+          </div>
+          <ul className="mt-3 space-y-1.5 text-[14px] leading-6 text-muted">
             <li>• تبریک تولد فقط در همان روز تا ساعت ۲۰:۰۰ ارسال می‌شود؛ دیرکرد پذیرفته نیست.</li>
             <li>• یادآوری سررسید تا {digitsFa(DUE_LATE_DAYS)} روز بعد هم ارسال می‌شود.</li>
             <li>• ۳۰ اسفند در سال غیرکبیسه وجود ندارد؛ آخرین روز سال انتخاب می‌شود.</li>
@@ -345,8 +360,8 @@ export default function OccasionsPage() {
                 key={k}
                 type="button"
                 onClick={() => changeKind(k)}
-                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[13px] border text-[14px] font-medium transition
-                  ${kind === k ? 'border-forest bg-forest text-white' : 'border-line bg-card text-ink/75'}`}
+                className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border text-[14px] font-medium transition
+                  ${kind === k ? 'border-occasions bg-occasions text-white' : 'border-line bg-card text-ink/75 hover:border-occasions/40'}`}
               >
                 {k === 'birthday' ? <CalendarHeart size={15} /> : <CalendarClock size={15} />}
                 {KIND_LABELS[k]}
@@ -480,20 +495,22 @@ export default function OccasionsPage() {
             {occasions.length === 0 ? (
               <p className="py-4 text-center text-[14px] text-muted">هنوز مناسبت یا سررسیدی ثبت نشده است.</p>
             ) : (
-              <ul className="divide-y divide-[#EFEBDE]">
+              <ul className="divide-y divide-line-soft">
                 {occasions.map((o) => (
-                  <li key={o.id} className="flex items-start gap-2 py-2.5">
-                    <span className="mt-0.5 text-evergreen">
-                      {o.kind === 'birthday' ? <CalendarHeart size={16} /> : <CalendarClock size={16} />}
-                    </span>
+                  <li key={o.id} className="flex items-start gap-3 py-3">
+                    <JalaliTile
+                      jm={o.jalali.month}
+                      jd={o.jalali.day}
+                      tone={o.kind === 'due' ? 'tools' : 'occasions'}
+                    />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium">
+                      <p className="truncate text-[15px] font-semibold leading-6 text-ink">
                         {o.name}
-                        <span className="mr-1.5 font-normal text-muted">
+                        <span className="mr-1.5 text-[13px] font-normal text-muted">
                           {o.kind === 'due' ? `— ${o.title}` : '— تولد'}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-[13px] leading-5 text-muted">
+                      <p className="mt-0.5 text-[12px] leading-5 text-muted">
                         {digitsFa(o.jalali.day)} {JALALI_MONTHS[o.jalali.month - 1]}
                         {o.jalali.year ? ` ${digitsFa(o.jalali.year)}` : ' (هر سال)'} ·{' '}
                         {o.offsets.map(offsetLabel).join('، ')}
@@ -507,13 +524,13 @@ export default function OccasionsPage() {
                     <button
                       type="button"
                       aria-label="حذف مناسبت"
-                      className="mt-0.5 text-muted hover:text-error"
+                      className="mt-1 text-muted hover:text-error"
                       onClick={() => {
                         deleteOccasion(o.id);
                         notify('مناسبت حذف شد.', 'info');
                       }}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   </li>
                 ))}
@@ -532,11 +549,14 @@ export default function OccasionsPage() {
               <div className="space-y-4">
                 {grouped.map(([runDate, rows]) => (
                   <div key={runDate}>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <p className="text-[14px] font-semibold">
+                    <div className="mb-2 flex items-center gap-2">
+                      <span aria-hidden className="h-2 w-2 rounded-full bg-occasions" />
+                      <p className="text-[14px] font-bold text-ink">
                         {runDate === today ? 'امروز' : formatJalali(`${runDate}T12:00:00`)}
                       </p>
-                      <span className="text-[13px] text-muted">{digitsFa(rows.length)} مورد</span>
+                      <span className="mr-auto rounded-full bg-occasions-soft px-2.5 py-0.5 text-[12px] font-medium leading-5 text-occasions">
+                        {digitsFa(rows.length)} مورد
+                      </span>
                     </div>
                     <ul className="space-y-1.5">
                       {rows.map((r) => (

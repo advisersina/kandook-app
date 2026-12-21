@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, X } from 'lucide-react';
+import { JALALI_MONTHS, dateToJalaali } from '../lib/jalali';
+import { TONE_STYLE, type SectionTone } from './tones';
 
 /* ---------------------------------- Buttons --------------------------------- */
 
@@ -113,7 +115,7 @@ export function SectionTitle({
     <div className="mb-3 flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-[18px] font-bold text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[16px] leading-7 text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-[15px] leading-7 text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -122,7 +124,7 @@ export function SectionTitle({
 
 /* ----------------------------------- Badges ---------------------------------- */
 
-type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'gold' | 'forest';
+type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'gold' | 'forest' | 'personal' | 'org' | 'ads';
 
 const tones: Record<Tone, string> = {
   neutral: 'bg-warm text-muted border-line-strong',
@@ -132,6 +134,9 @@ const tones: Record<Tone, string> = {
   info: 'bg-info-soft text-info border-info/20',
   gold: 'bg-gold-soft text-gold-ink border-gold/50',
   forest: 'bg-forest text-white border-forest',
+  personal: 'bg-inbox-personal-soft text-inbox-personal border-inbox-personal/25',
+  org: 'bg-inbox-org-soft text-inbox-org border-inbox-org/25',
+  ads: 'bg-inbox-ads-soft text-inbox-ads border-inbox-ads/30',
 };
 
 export function Badge({
@@ -147,7 +152,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[16px] font-medium leading-6 whitespace-nowrap ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium leading-5 whitespace-nowrap ${tones[tone]} ${className}`}
     >
       {icon}
       {children}
@@ -190,9 +195,9 @@ export function Field({
       </label>
       {control}
       {error ? (
-        <p className="mt-1.5 text-[16px] leading-6 text-error" role="alert">{error}</p>
+        <p className="mt-1.5 text-[14px] leading-6 text-error" role="alert">{error}</p>
       ) : hint ? (
-        <p className="mt-1.5 text-[16px] leading-7 text-muted">{hint}</p>
+        <p className="mt-1.5 text-[14px] leading-7 text-muted">{hint}</p>
       ) : null}
     </div>
   );
@@ -340,7 +345,7 @@ export function Callout({
   icon,
   className = '',
 }: {
-  tone?: Exclude<Tone, 'gold'>;
+  tone?: 'info' | 'warning' | 'success' | 'error' | 'neutral' | 'forest';
   title?: string;
   children?: React.ReactNode;
   icon?: React.ReactNode;
@@ -360,7 +365,7 @@ export function Callout({
     success: 'text-success',
     error: 'text-error',
     neutral: 'text-muted',
-    forest: 'text-softgold',
+    forest: 'text-white/85',
   } as const;
   return (
     <div className={`rounded-[16px] border p-4 ${map[tone]} ${className}`}>
@@ -613,7 +618,7 @@ export function SegmentedTabs({
   onChange,
   scrollable = true,
 }: {
-  tabs: { key: string; label: string; count?: number }[];
+  tabs: { key: string; label: string; count?: number; activeClass?: string }[];
   value: string;
   onChange: (key: string) => void;
   scrollable?: boolean;
@@ -630,7 +635,7 @@ export function SegmentedTabs({
             aria-selected={active}
             onClick={() => onChange(t.key)}
             className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[14px] font-medium transition
-              ${active ? 'bg-forest text-white' : 'border border-line bg-card text-ink hover:border-evergreen/50'}`}
+              ${active ? (t.activeClass ?? 'bg-forest text-white') : 'border border-line bg-card text-ink hover:border-evergreen/50'}`}
           >
             {t.label}
             {typeof t.count === 'number' && (
@@ -645,6 +650,94 @@ export function SegmentedTabs({
   );
 }
 
+/* ------------------------------ Decorative bits ----------------------------- */
+
+/** Soft geometric tile pattern for heroes and page headers. */
+export function SectionPattern({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 160 160" fill="none" aria-hidden focusable="false" className={className}>
+      <g stroke="currentColor" strokeWidth="1.3">
+        <rect x="38" y="38" width="84" height="84" rx="12" />
+        <rect x="38" y="38" width="84" height="84" rx="12" transform="rotate(45 80 80)" />
+        <circle cx="80" cy="80" r="46" />
+        <circle cx="80" cy="80" r="18" />
+        <path d="M80 2v156M2 80h156" />
+      </g>
+      <g fill="currentColor">
+        <circle cx="80" cy="24" r="3" />
+        <circle cx="80" cy="136" r="3" />
+        <circle cx="24" cy="80" r="3" />
+        <circle cx="136" cy="80" r="3" />
+      </g>
+    </svg>
+  );
+}
+
+function DateTileShell({
+  jm,
+  jd,
+  tone,
+  size,
+  className,
+}: {
+  jm: number;
+  jd: number;
+  tone: SectionTone;
+  size: 'sm' | 'md';
+  className: string;
+}) {
+  const style = TONE_STYLE[tone];
+  const dims = size === 'sm' ? 'h-10 w-10 rounded-[12px]' : 'h-12 w-12 rounded-[14px]';
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 flex-col items-center justify-center ${dims} ${style.soft} ${style.text} ${className}`}
+    >
+      <span className={`${size === 'sm' ? 'text-[15px]' : 'text-[18px]'} font-extrabold leading-5`}>
+        {jd.toLocaleString('fa-IR')}
+      </span>
+      <span className={`${size === 'sm' ? 'text-[9px]' : 'text-[10px]'} font-medium leading-4 opacity-80`}>
+        {JALALI_MONTHS[jm - 1]}
+      </span>
+    </span>
+  );
+}
+
+/** Jalali date tile fed by an ISO date (YYYY-MM-DD). */
+export function DateTile({
+  date,
+  tone = 'occasions',
+  size = 'md',
+  className = '',
+}: {
+  date: string;
+  tone?: SectionTone;
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
+  const parsed = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const { jm, jd } = dateToJalaali(parsed);
+  return <DateTileShell jm={jm} jd={jd} tone={tone} size={size} className={className} />;
+}
+
+/** Jalali date tile fed by month and day numbers (1-based month). */
+export function JalaliTile({
+  jm,
+  jd,
+  tone = 'occasions',
+  size = 'md',
+  className = '',
+}: {
+  jm: number;
+  jd: number;
+  tone?: SectionTone;
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
+  return <DateTileShell jm={jm} jd={jd} tone={tone} size={size} className={className} />;
+}
+
 /* -------------------------------- Page header ------------------------------- */
 
 export function PageHeader({
@@ -652,20 +745,54 @@ export function PageHeader({
   subtitle,
   back,
   actions,
+  tone,
+  icon,
 }: {
   title: string;
   subtitle?: string;
   back?: { label?: string; to: string } | (() => void);
   actions?: React.ReactNode;
+  /** Section accent. When set, the header becomes a tinted card. */
+  tone?: SectionTone;
+  icon?: React.ReactNode;
 }) {
   void back;
-  return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[24px] font-bold leading-9 text-ink sm:text-[26px]">{title}</h1>
-        {subtitle && <p className="mt-1 text-[16px] leading-7 text-muted">{subtitle}</p>}
+  if (!tone) {
+    return (
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold leading-9 text-ink sm:text-[26px]">{title}</h1>
+          {subtitle && <p className="mt-1 text-[15px] leading-7 text-muted">{subtitle}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    );
+  }
+  const style = TONE_STYLE[tone];
+  return (
+    <div
+      className={`relative mb-5 overflow-hidden rounded-[24px] border ${style.border} ${style.page} px-4 py-4 sm:px-5 sm:py-5`}
+    >
+      <SectionPattern
+        className={`pointer-events-none absolute -left-10 -top-12 h-44 w-44 ${style.icon} opacity-[0.08]`}
+      />
+      <div className="relative flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          {icon && (
+            <span
+              className={`grid h-12 w-12 shrink-0 place-items-center rounded-[16px] shadow-sm ${style.tile}`}
+              aria-hidden
+            >
+              {icon}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[24px]">{title}</h1>
+            {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">{subtitle}</p>}
+          </div>
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      </div>
     </div>
   );
 }

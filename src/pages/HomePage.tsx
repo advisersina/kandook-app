@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  Clock,
   Inbox,
   Lock,
   Megaphone,
@@ -26,7 +25,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, Button, useToast } from '../components/ui';
+import { Badge, Button, DateTile, SectionPattern, useToast } from '../components/ui';
+import { TONE_STYLE, type SectionTone } from '../components/tones';
 import { InstallBanner } from '../components/InstallBanner';
 import { SmsPermissionGuide } from '../components/SmsPermissionGuide';
 import { CampaignStatusBadge } from '../components/status';
@@ -51,27 +51,36 @@ interface BucketStyle {
 
 const BUCKET_STYLES: Record<Bucket, BucketStyle> = {
   personal: {
-    surface: 'border-evergreen/25 bg-evergreen-soft',
-    text: 'text-evergreen-strong',
-    iconWrap: 'bg-evergreen',
-    chip: 'bg-evergreen-soft text-evergreen-strong',
+    surface: 'border-inbox-personal/25 bg-inbox-personal-soft',
+    text: 'text-inbox-personal',
+    iconWrap: 'bg-inbox-personal',
+    chip: 'bg-inbox-personal-soft text-inbox-personal',
     icon: UserRound,
   },
   organizational: {
-    surface: 'border-info/20 bg-info-soft',
-    text: 'text-info',
-    iconWrap: 'bg-info',
-    chip: 'bg-info-soft text-info',
+    surface: 'border-inbox-org/25 bg-inbox-org-soft',
+    text: 'text-inbox-org',
+    iconWrap: 'bg-inbox-org',
+    chip: 'bg-inbox-org-soft text-inbox-org',
     icon: Building2,
   },
   advertising: {
-    surface: 'border-warning/30 bg-warning/[0.07]',
-    text: 'text-warning',
-    iconWrap: 'bg-warning',
-    chip: 'bg-warning/10 text-warning',
+    surface: 'border-inbox-ads/30 bg-inbox-ads-soft',
+    text: 'text-inbox-ads',
+    iconWrap: 'bg-inbox-ads',
+    chip: 'bg-inbox-ads-soft text-inbox-ads',
     icon: Megaphone,
   },
 };
+
+function quickToneFor(to: string): SectionTone {
+  if (to.startsWith('/inbox')) return 'inbox';
+  if (to.startsWith('/contacts')) return 'contacts';
+  if (to.startsWith('/occasions') || to.startsWith('/followups')) return 'occasions';
+  if (to.startsWith('/campaigns')) return 'campaigns';
+  if (to.startsWith('/my-report') || to.startsWith('/reports')) return 'reports';
+  return 'tools';
+}
 
 type QuickAction = { to: string; label: string; icon: typeof Send; primary?: boolean; proOnly?: boolean };
 
@@ -117,29 +126,13 @@ function recentTime(iso: string): string {
   return formatJalali(iso);
 }
 
-function HomeClock() {
+function useNow() {
   const [now, setNow] = useState(() => new Date());
-
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-
-  return (
-    <div
-      className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 py-1 text-[14px] text-muted"
-      aria-label="تاریخ و ساعت"
-    >
-      <span className="inline-flex min-w-0 items-center gap-1.5">
-        <CalendarDays size={17} className="shrink-0 text-evergreen" aria-hidden />
-        <span className="truncate">{formatJalaliDateLong(now)}</span>
-      </span>
-      <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-        <Clock size={17} className="text-evergreen" aria-hidden />
-        <span className="tabular-nums">{formatClockTime(now)}</span>
-      </span>
-    </div>
-  );
+  return now;
 }
 
 function SectionHeading({ title, action }: { title: string; action?: ReactNode }) {
@@ -158,18 +151,19 @@ function BucketCard({ bucket, unread }: { bucket: Bucket; unread: number }) {
     <Link
       to={`/inbox?view=${bucket}`}
       aria-label={`${INBOX_BUCKET_LABELS[bucket]}، ${unread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
-      className={`flex min-h-[76px] min-w-0 items-center gap-3 rounded-card border p-3.5 transition active:scale-[0.99] sm:min-h-[128px] sm:flex-col sm:items-start ${style.surface}`}
+      className={`relative flex min-h-[124px] min-w-0 flex-col justify-between overflow-hidden rounded-[20px] border p-3 transition hover:brightness-[0.99] active:scale-[0.98] ${style.surface}`}
     >
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white sm:order-2 sm:h-9 sm:w-9 ${style.iconWrap}`}>
-        <Icon size={20} strokeWidth={2} />
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-white ${style.iconWrap}`}>
+        <Icon size={18} strokeWidth={2} />
       </span>
-      <div className="min-w-0 flex-1 sm:order-1">
-        <p className="text-[24px] font-bold leading-8 text-ink">{faNumber(unread)}</p>
-        <p className={`line-clamp-2 text-[15px] font-semibold leading-6 ${style.text}`}>
+      <div className="mt-2">
+        <p className="text-[26px] font-extrabold leading-8 text-ink">{faNumber(unread)}</p>
+        <p className={`mt-0.5 line-clamp-2 text-[12px] font-semibold leading-5 ${style.text}`}>
           {INBOX_BUCKET_LABELS[bucket]}
         </p>
-        <p className="mt-0.5 text-[13px] leading-5 text-muted">خوانده‌نشده</p>
+        <p className="text-[11px] leading-4 text-muted">خوانده‌نشده</p>
       </div>
+      <span aria-hidden className={`absolute inset-x-4 -bottom-px h-1 rounded-t-full ${style.iconWrap}`} />
     </Link>
   );
 }
@@ -197,12 +191,12 @@ function QuickTile({
       }`}
     >
       <span
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${
           primary
             ? 'bg-white/10 text-white'
             : proAccent
               ? 'bg-gold-soft text-gold-ink'
-              : 'bg-evergreen-soft text-evergreen'
+              : `${TONE_STYLE[quickToneFor(to)].soft} ${TONE_STYLE[quickToneFor(to)].icon}`
         }`}
       >
         <Icon size={21} strokeWidth={1.9} />
@@ -224,7 +218,7 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
       className="grid min-h-[88px] grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-3 px-3.5 py-3 transition hover:bg-warm active:bg-warm"
     >
       <span
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${style.chip} ${
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${style.chip} ${
           meta.bucket === 'personal' ? 'text-[16px] font-bold' : ''
         }`}
         aria-hidden
@@ -251,7 +245,7 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
         <span className="whitespace-nowrap text-[13px] leading-5 text-muted">{recentTime(c.updatedAt)}</span>
         {unread && (
           <span
-            className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-forest px-1.5 text-[13px] font-semibold leading-6 text-white"
+            className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[12px] font-semibold leading-6 text-white ${style.iconWrap}`}
             aria-label={`${c.unread.toLocaleString('fa-IR')} پیام خوانده‌نشده`}
           >
             {faNumber(c.unread, 99)}
@@ -265,7 +259,8 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
 export default function HomePage() {
   const { contacts, conversations, campaigns, occasions, sims, syncSims, inboxOf, suppression, settings, followUps } = useApp();
   const { notify } = useToast();
-  const now = new Date();
+  const now = useNow();
+  const ownerName = settings.ownerName?.trim();
   const simpleMode = !businessToolsEnabled(settings, now);
   const showProTools = proToolsVisible(settings, now);
   const proAccent = planOf(settings, now) === 'pro';
@@ -363,24 +358,70 @@ export default function HomePage() {
     <div className="animate-fade bg-forest lg:bg-transparent">
       <div className="home-content-bottom rounded-t-[24px] bg-warm px-3 pt-4 min-[360px]:px-4 lg:rounded-none lg:bg-transparent lg:p-0">
         <div className="mx-auto w-full max-w-[560px] lg:max-w-none">
-          <HomeClock />
-
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[24px] font-bold leading-9 text-ink">صندوق پیام‌ها</h1>
-              <p className="mt-0.5 text-[15px] leading-7 text-muted">{subtitle}</p>
+          <section
+            className="relative mb-4 overflow-hidden rounded-[24px] bg-gradient-to-bl from-forest via-forest to-night p-4 text-white shadow-[0_18px_40px_-28px_rgba(0,53,45,0.9)] sm:p-5"
+            aria-label="خلاصه امروز"
+          >
+            <SectionPattern className="pointer-events-none absolute -left-10 -top-12 h-52 w-52 text-white opacity-[0.10]" />
+            <div className="relative">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[12px] leading-5 text-white/70">
+                    <CalendarDays size={14} aria-hidden />
+                    <span className="truncate">{formatJalaliDateLong(now)}</span>
+                  </p>
+                  <h1 className="mt-1.5 text-[22px] font-extrabold leading-8 sm:text-[24px]">
+                    سلام{ownerName ? `، ${ownerName}` : ''}
+                  </h1>
+                  <p className="mt-1 text-[14px] leading-6 text-white/80">{subtitle}</p>
+                </div>
+                <div
+                  className="shrink-0 rounded-[16px] border border-white/15 bg-white/10 px-3 py-2 text-center"
+                  aria-label="ساعت"
+                >
+                  <p className="ltr text-[18px] font-bold leading-6">{formatClockTime(now)}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-white/65">ساعت</p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  to="/inbox/new"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[14px] bg-card px-4 py-2 text-[14px] font-semibold text-forest transition hover:bg-white active:scale-[0.98]"
+                >
+                  <SquarePen size={17} /> نوشتن پیام
+                </Link>
+                <Link
+                  to="/inbox"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border border-white/25 bg-white/10 px-4 py-2 text-[14px] font-medium text-white transition hover:bg-white/20 active:scale-[0.98]"
+                >
+                  <Inbox size={17} /> صندوق پیام‌ها
+                </Link>
+              </div>
             </div>
-            <Link
-              to="/inbox?view=all"
-              className="flex min-h-[44px] shrink-0 items-center gap-0.5 px-1 text-[14px] font-medium text-evergreen-strong"
-            >
-              همه پیام‌ها
-              <ChevronLeft size={17} />
-            </Link>
-          </div>
+          </section>
 
           <InstallBanner />
           <SmsPermissionGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+          <section className="mb-5" aria-label="صندوق‌های پیام">
+            <SectionHeading
+              title="صندوق‌ها"
+              action={
+                <Link
+                  to="/inbox?view=all"
+                  className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-inbox-personal"
+                >
+                  همه پیام‌ها
+                  <ChevronLeft size={16} />
+                </Link>
+              }
+            />
+            <div className="grid grid-cols-3 gap-2">
+              {(['personal', 'organizational', 'advertising'] as Bucket[]).map((bucket) => (
+                <BucketCard key={bucket} bucket={bucket} unread={bucketCounts[bucket].unread} />
+              ))}
+            </div>
+          </section>
 
           <section className="mb-5" aria-label="کارهای امروز">
             <SectionHeading title="امروز" />
@@ -389,14 +430,14 @@ export default function HomePage() {
                 {dueFollowUps > 0 && (
                   <Link
                     to="/followups"
-                    className="flex min-h-[72px] items-center gap-3 rounded-card border border-warning/30 bg-warning/[0.07] p-3.5 transition active:scale-[0.99]"
+                    className="flex min-h-[72px] items-center gap-3 rounded-[18px] border border-warning/30 bg-warning/[0.07] p-3.5 transition active:scale-[0.99]"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-warning text-white">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-warning text-white">
                       <Bell size={20} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-semibold leading-6 text-ink">پیگیری‌های سررسیده</p>
-                      <p className="text-[14px] leading-6 text-muted">
+                      <p className="text-[13px] leading-6 text-muted">
                         {faNumber(dueFollowUps)} پیگیری منتظر تأیید شماست
                       </p>
                     </div>
@@ -406,24 +447,24 @@ export default function HomePage() {
                 {priorityUnread > 0 && (
                   <Link
                     to="/inbox?view=priority"
-                    className="flex min-h-[72px] items-center gap-3 rounded-card border border-evergreen/25 bg-evergreen-soft p-3.5 transition active:scale-[0.99]"
+                    className="flex min-h-[72px] items-center gap-3 rounded-[18px] border border-inbox-personal/25 bg-inbox-personal-soft p-3.5 transition active:scale-[0.99]"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen text-white">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-inbox-personal text-white">
                       <Star size={20} fill="currentColor" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-6 text-forest">پیام‌های مهم</p>
-                      <p className="text-[14px] leading-6 text-muted">
+                      <p className="text-[15px] font-semibold leading-6 text-inbox-personal">پیام‌های مهم</p>
+                      <p className="text-[13px] leading-6 text-muted">
                         {faNumber(priorityUnread)} خوانده‌نشده از {faNumber(priority.length)} گفتگو
                       </p>
                     </div>
-                    <ChevronLeft size={18} className="shrink-0 text-evergreen" />
+                    <ChevronLeft size={18} className="shrink-0 text-inbox-personal" />
                   </Link>
                 )}
               </div>
             ) : (
-              <div className="flex min-h-[60px] items-center gap-2.5 rounded-card border border-line bg-card p-3.5 text-[14px] text-muted">
-                <CheckCircle2 size={20} className="shrink-0 text-evergreen" />
+              <div className="flex min-h-[56px] items-center gap-2.5 rounded-[18px] border border-line bg-card px-3.5 py-3 text-[14px] text-muted">
+                <CheckCircle2 size={20} className="shrink-0 text-inbox-personal" />
                 امروز کار فوری ندارید.
               </div>
             )}
@@ -435,7 +476,7 @@ export default function HomePage() {
               action={
                 <Link
                   to="/occasions"
-                  className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-evergreen-strong"
+                  className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-occasions"
                 >
                   همه مناسبت‌ها
                   <ChevronLeft size={16} />
@@ -443,35 +484,39 @@ export default function HomePage() {
               }
             />
             {upcoming.length === 0 ? (
-              <div className="flex min-h-[60px] items-center gap-2.5 rounded-card border border-line bg-card p-3.5 text-[14px] text-muted">
-                <CalendarDays size={20} className="shrink-0 text-evergreen" />
+              <div className="flex min-h-[56px] items-center gap-2.5 rounded-[18px] border border-line bg-card px-3.5 py-3 text-[14px] text-muted">
+                <CalendarDays size={20} className="shrink-0 text-occasions" />
                 در ۱۴ روز آینده مناسبت یا سررسیدی ندارید.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {upcoming.slice(0, 4).map((item) => (
                   <Link
                     key={`${item.occasionId}|${item.eventDate}`}
                     to="/occasions"
-                    className="flex min-h-[68px] items-center gap-3 rounded-card border border-line bg-card p-3.5 shadow-card transition active:bg-warm"
+                    className="flex min-h-[76px] items-center gap-3 rounded-[18px] border border-occasions/20 bg-card p-3 shadow-card transition hover:border-occasions/45 active:scale-[0.99]"
                   >
-                    <span
-                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-[12px] ${
-                        item.kind === 'due' ? 'bg-warning/15 text-warning' : 'bg-evergreen-soft text-evergreen'
-                      }`}
-                    >
-                      {item.kind === 'due' ? <CalendarClock size={20} /> : <CalendarDays size={20} />}
-                    </span>
+                    <DateTile date={item.eventDate} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold leading-6 text-ink">
                         {item.kind === 'due' ? `${item.title} • ${item.name}` : `تولد ${item.name}`}
                       </p>
-                      <p className="mt-0.5 truncate text-[13px] leading-6 text-muted">
-                        {formatJalali(`${item.eventDate}T12:00:00`)} •{' '}
-                        {item.daysUntil === 0 ? 'امروز' : item.daysUntil === 1 ? 'فردا' : `${digitsFa(item.daysUntil)} روز دیگر`}
+                      <p className="mt-0.5 truncate text-[12px] leading-5 text-muted">
+                        {formatJalali(`${item.eventDate}T12:00:00`)}
+                        {item.kind === 'due' ? ' • یادآوری' : ' • تبریک تولد'}
                       </p>
                     </div>
-                    <ChevronLeft size={18} className="shrink-0 text-evergreen" />
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold leading-5 ${
+                        item.daysUntil === 0
+                          ? 'bg-occasions text-white'
+                          : item.daysUntil <= 2
+                            ? 'bg-warning/10 text-warning'
+                            : 'bg-occasions-soft text-occasions'
+                      }`}
+                    >
+                      {item.daysUntil === 0 ? 'امروز' : item.daysUntil === 1 ? 'فردا' : `${digitsFa(item.daysUntil)} روز`}
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -480,15 +525,6 @@ export default function HomePage() {
 
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
             <div className="contents lg:block lg:min-w-0 lg:space-y-6">
-              <section className="order-1 lg:order-none" aria-label="صندوق‌های پیام">
-                <SectionHeading title="صندوق‌ها" />
-                <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-3">
-                  {(['personal', 'organizational', 'advertising'] as Bucket[]).map((bucket) => (
-                    <BucketCard key={bucket} bucket={bucket} unread={bucketCounts[bucket].unread} />
-                  ))}
-                </div>
-              </section>
-
               <section className="order-3 lg:order-none" aria-label="ابزارها">
                 <SectionHeading title="ابزارها" />
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -532,7 +568,7 @@ export default function HomePage() {
                   action={
                     <Link
                       to="/inbox?view=all"
-                      className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-evergreen-strong"
+                      className="flex min-h-[44px] shrink-0 items-center gap-0.5 text-[14px] font-medium text-inbox-personal"
                     >
                       همه پیام‌ها
                       <ChevronLeft size={16} />
@@ -542,7 +578,7 @@ export default function HomePage() {
                 <div className="overflow-hidden rounded-card border border-line bg-card shadow-card">
                   {recent.length === 0 ? (
                     <div className="flex flex-col items-center px-4 py-8 text-center">
-                      <span className="grid h-16 w-16 place-items-center rounded-full bg-evergreen-soft text-evergreen">
+                      <span className="grid h-16 w-16 place-items-center rounded-[20px] bg-inbox-personal-soft text-inbox-personal">
                         <Inbox size={26} strokeWidth={1.8} />
                       </span>
                       <h3 className="mt-3 text-[18px] font-semibold leading-7 text-ink">هنوز پیامی ندارید</h3>
@@ -603,7 +639,7 @@ export default function HomePage() {
                       to="/sims"
                       className="flex min-h-[84px] items-center gap-3 rounded-card p-3.5 transition active:bg-warm"
                     >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-forest text-white/90">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-tools text-white">
                         <Smartphone size={20} strokeWidth={1.8} />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -654,7 +690,7 @@ export default function HomePage() {
                       className="block rounded-card border border-line bg-card p-3.5 shadow-card transition active:bg-warm"
                     >
                       <div className="flex items-start gap-3">
-                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-campaigns-soft text-campaigns">
                           <CalendarClock size={20} strokeWidth={1.8} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -690,7 +726,7 @@ export default function HomePage() {
                   ) : (
                     <div className="rounded-card border border-line bg-card p-3.5 shadow-card">
                       <div className="flex min-h-[56px] items-center gap-3">
-                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-evergreen-soft text-evergreen">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-campaigns-soft text-campaigns">
                           <Send size={20} strokeWidth={1.8} />
                         </span>
                         <div className="min-w-0 flex-1">

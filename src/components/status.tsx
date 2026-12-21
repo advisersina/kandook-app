@@ -65,11 +65,11 @@ export const SEND_JOB_ATTEMPT_STATUS_LABELS: Record<SendJobAttemptStatus, string
   unknown: 'نامشخص',
 };
 
-/** Gold is reserved for Yarmak Pro; advertising bucket uses the warning tone. */
-export function bucketTone(bucket: InboxBucket): 'success' | 'info' | 'warning' {
-  if (bucket === 'personal') return 'success';
-  if (bucket === 'organizational') return 'info';
-  return 'warning';
+/** Each inbox bucket keeps its own identity color across the app. */
+export function bucketTone(bucket: InboxBucket): 'personal' | 'org' | 'ads' {
+  if (bucket === 'personal') return 'personal';
+  if (bucket === 'organizational') return 'org';
+  return 'ads';
 }
 
 export function PolicyStatusBadge({ status }: { status: PolicyStatus }) {

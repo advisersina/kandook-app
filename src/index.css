@@ -31,6 +31,26 @@
     --color-info: 27 94 138;
     --color-info-soft: 237 244 251;
 
+    /* Section identity colors: each area of the app has its own accent. */
+    --color-inbox-personal: 14 124 102;
+    --color-inbox-personal-soft: 231 245 240;
+    --color-inbox-org: 27 94 138;
+    --color-inbox-org-soft: 233 242 249;
+    --color-inbox-ads: 180 83 9;
+    --color-inbox-ads-soft: 253 241 226;
+    --color-contacts: 67 83 168;
+    --color-contacts-soft: 236 239 250;
+    --color-occasions: 176 58 91;
+    --color-occasions-soft: 251 235 239;
+    --color-campaigns: 122 62 157;
+    --color-campaigns-soft: 244 236 249;
+    --color-reports: 14 116 144;
+    --color-reports-soft: 230 245 248;
+    --color-tools: 71 85 105;
+    --color-tools-soft: 238 241 244;
+    --color-settings: 63 82 77;
+    --color-settings-soft: 238 242 241;
+
     --space-section: 24px;
     --touch-target: 44px;
   }
