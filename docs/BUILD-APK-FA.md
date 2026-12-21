@@ -11,6 +11,8 @@
 
 ## ساخت محلی (دیباگ)
 
+**پیش از هر بار اجرای `./gradlew` باید `npx cap sync android` اجرا شود.** این دستور خروجی تازه `dist/` را داخل `android/app/src/main/assets/public` کپی می‌کند. بدون آن، assetهای قدیمی (مثلاً نسخه `2.0.0-beta.1`) داخل APK می‌روند.
+
 ```bash
 npm run build
 npx cap sync android
@@ -26,7 +28,11 @@ JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDe
 
 کلید امضا در `android/app/release.keystore` قرار دارد و رمزها فقط از متغیرهای محیطی خوانده می‌شوند:
 
+پیش از ساخت release هم باید `npx cap sync android` اجرا شود تا آخرین خروجی `npm run build` داخل APK قرار بگیرد:
+
 ```bash
+npm run build
+npx cap sync android
 cd android
 KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=... \
   JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleRelease
