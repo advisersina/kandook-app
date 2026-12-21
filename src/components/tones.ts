@@ -119,8 +119,9 @@ export function sectionToneFor(to: string): SectionTone {
   if (to.startsWith('/occasions')) return 'occasions';
   if (to.startsWith('/campaigns')) return 'campaigns';
   if (to.startsWith('/reports') || to.startsWith('/my-report')) return 'reports';
-  if (to === '/followups' || to === '/costs') return 'gold';
+  if (to === '/followups') return 'gold';
   if (
+    to === '/costs' ||
     to.startsWith('/outbox') ||
     to === '/queue' ||
     to === '/sims' ||

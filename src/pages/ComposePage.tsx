@@ -122,8 +122,8 @@ export default function ComposePage() {
       </Link>
 
       <Card className="p-4 sm:p-5">
-        <h1 className="text-[19px] font-bold">نوشتن پیام جدید</h1>
-        <p className="mt-1 text-[14px] leading-6 text-muted">
+        <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">نوشتن پیام جدید</h1>
+        <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
           پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود. می‌توانید همین حالا بفرستید یا برای آینده زمان‌بندی کنید.
         </p>
         {!isNativeApp() && (

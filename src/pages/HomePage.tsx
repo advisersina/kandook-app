@@ -76,7 +76,8 @@ const BUCKET_STYLES: Record<Bucket, BucketStyle> = {
 function quickToneFor(to: string): SectionTone {
   if (to.startsWith('/inbox')) return 'inbox';
   if (to.startsWith('/contacts')) return 'contacts';
-  if (to.startsWith('/occasions') || to.startsWith('/followups')) return 'occasions';
+  if (to.startsWith('/occasions')) return 'occasions';
+  if (to.startsWith('/followups')) return 'gold';
   if (to.startsWith('/campaigns')) return 'campaigns';
   if (to.startsWith('/my-report') || to.startsWith('/reports')) return 'reports';
   return 'tools';
@@ -370,10 +371,10 @@ export default function HomePage() {
                     <CalendarDays size={14} aria-hidden />
                     <span className="truncate">{formatJalaliDateLong(now)}</span>
                   </p>
-                  <h1 className="mt-1.5 text-[22px] font-extrabold leading-8 sm:text-[24px]">
+                  <h1 className="mt-1.5 text-[22px] font-bold leading-8 sm:text-[24px]">
                     سلام{ownerName ? `، ${ownerName}` : ''}
                   </h1>
-                  <p className="mt-1 text-[14px] leading-6 text-white/80">{subtitle}</p>
+                  <p className="mt-1 text-[14px] leading-6 text-white/80 sm:text-[15px]">{subtitle}</p>
                 </div>
                 <div
                   className="shrink-0 rounded-[16px] border border-white/15 bg-white/10 px-3 py-2 text-center"
@@ -430,9 +431,9 @@ export default function HomePage() {
                 {dueFollowUps > 0 && (
                   <Link
                     to="/followups"
-                    className="flex min-h-[72px] items-center gap-3 rounded-[18px] border border-warning/30 bg-warning/[0.07] p-3.5 transition active:scale-[0.99]"
+                    className="flex min-h-[72px] items-center gap-3 rounded-[18px] border border-gold/30 bg-gold-soft/60 p-3.5 transition active:scale-[0.99]"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-warning text-white">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-gold-ink text-white">
                       <Bell size={20} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -441,7 +442,7 @@ export default function HomePage() {
                         {faNumber(dueFollowUps)} پیگیری منتظر تأیید شماست
                       </p>
                     </div>
-                    <ChevronLeft size={18} className="shrink-0 text-warning" />
+                    <ChevronLeft size={18} className="shrink-0 text-gold-ink" />
                   </Link>
                 )}
                 {priorityUnread > 0 && (

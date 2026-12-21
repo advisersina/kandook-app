@@ -38,7 +38,7 @@ export default function CostsPage() {
   return (
     <div className="animate-fade">
       <PageHeader
-        tone="gold"
+        tone="tools"
         icon={<Receipt size={22} />}
         title="تعرفه و هزینه پیامک"
         subtitle="تعرفه‌های اعلامی اپراتور، بدون مالیات"
@@ -51,10 +51,10 @@ export default function CostsPage() {
       </Callout>
 
       <div className="list-rise mt-4 grid gap-3 sm:grid-cols-2">
-        <Card className="relative overflow-hidden p-4 transition hover:border-gold/50 hover:shadow-card">
-          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-gold/70" aria-hidden />
+        <Card className="relative overflow-hidden p-4 transition hover:border-tools/40 hover:shadow-card">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-gold-soft text-gold-ink" aria-hidden>
+            <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <Banknote size={17} />
             </span>
             <p className="text-[15px] font-semibold">بستهٔ پیامکی</p>
@@ -72,10 +72,10 @@ export default function CostsPage() {
           </div>
         </Card>
 
-        <Card className="relative overflow-hidden p-4 transition hover:border-gold/50 hover:shadow-card">
-          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-gold/70" aria-hidden />
+        <Card className="relative overflow-hidden p-4 transition hover:border-tools/40 hover:shadow-card">
+          <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-gold-soft text-gold-ink" aria-hidden>
+            <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <Calculator size={17} />
             </span>
             <p className="text-[15px] font-semibold">محاسبهٔ هزینهٔ یک پیام</p>
@@ -115,9 +115,9 @@ export default function CostsPage() {
       </div>
 
       <Card className="relative mt-4 overflow-hidden p-4">
-        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-gold/70" aria-hidden />
+        <span className="absolute inset-y-3 right-0 w-1 rounded-l-full bg-tools/70" aria-hidden />
         <div className="mb-3 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-gold-soft text-gold-ink" aria-hidden>
+          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <Receipt size={17} />
           </span>
           <p className="text-[15px] font-semibold">تعرفهٔ هر صفحه (تومان، بدون مالیات)</p>
@@ -134,7 +134,7 @@ export default function CostsPage() {
             </thead>
             <tbody>
               {rows.map((t) => (
-                <tr key={`${t.operator}-${t.lineType}`} className="border-b border-line-soft transition last:border-0 hover:bg-gold-soft/40">
+                <tr key={`${t.operator}-${t.lineType}`} className="border-b border-line-soft transition last:border-0 hover:bg-tools-soft/40">
                   <td className="py-2">{t.operator}</td>
                   <td className="py-2">{t.lineType}</td>
                   <td className="py-2 ltr">
@@ -158,8 +158,8 @@ export default function CostsPage() {
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[13px] border border-gold/25 bg-gold-soft/60 px-2.5 py-2 text-center">
-      <p className="ltr text-[16px] font-semibold text-gold-ink">{value}</p>
+    <div className="rounded-[13px] border border-tools/25 bg-tools-soft/60 px-2.5 py-2 text-center">
+      <p className="ltr text-[16px] font-semibold text-tools">{value}</p>
       <p className="mt-0.5 text-[12px] text-muted">{label}</p>
     </div>
   );

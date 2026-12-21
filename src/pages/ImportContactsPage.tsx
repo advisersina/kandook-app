@@ -212,8 +212,8 @@ export default function ImportContactsPage() {
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
-      <h1 className="text-[20px] font-bold">ورود مخاطب از فایل</h1>
-      <p className="mt-1 text-[14px] leading-6 text-muted">
+      <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">ورود مخاطب از فایل</h1>
+      <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
         فایل CSV یا Excel را انتخاب کنید. خواندن، اعتبارسنجی و ذخیره‌سازی فقط در همین مرورگر انجام می‌شود و فایل به هیچ سروری
         فرستاده نمی‌شود.
       </p>

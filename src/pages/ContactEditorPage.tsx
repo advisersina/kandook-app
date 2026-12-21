@@ -131,8 +131,8 @@ export default function ContactEditorPage() {
       <Card className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-[17px] font-bold">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
-            <p className="mt-1 text-[14px] text-muted">
+            <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
+            <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
               {existing ? 'پرونده مخاطب فقط در حافظه محلی این دستگاه به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
             </p>
           </div>
