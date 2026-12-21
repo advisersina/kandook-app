@@ -50,7 +50,7 @@ function LoadingShell() {
 }
 
 export default function App() {
-  const { ready, error, settings } = useApp();
+  const { ready, error, settings, updateSettings } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const lockEnabled = Boolean(settings.appLockEnabled && settings.appLockPinHash && settings.appLockSalt);
 
@@ -93,6 +93,7 @@ export default function App() {
         salt={settings.appLockSalt ?? ''}
         expectedHash={settings.appLockPinHash ?? ''}
         onUnlocked={() => setUnlocked(true)}
+        onUpgrade={({ salt, hash }) => updateSettings({ appLockSalt: salt, appLockPinHash: hash })}
       />
     );
   }

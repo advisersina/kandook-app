@@ -1,26 +1,47 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 import { Button, Field, Input } from './ui';
 import { YarmakMark } from './Brand';
-import { normalizePin, verifyPin } from '../lib/appLock';
+import { normalizePin, readLockout, recordFailedAttempt, resetLockout, verifyPinDetailed } from '../lib/appLock';
 
 export function AppLockScreen({
   salt,
   expectedHash,
   onUnlocked,
+  onUpgrade,
 }: {
   salt: string;
   expectedHash: string;
   onUnlocked: () => void;
+  onUpgrade?: (next: { salt: string; hash: string }) => void;
 }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(() => {
+    const state = readLockout();
+    return state.lockedUntil > Date.now() ? state.lockedUntil : 0;
+  });
+  const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
+  const remainingSec = Math.ceil(Math.max(0, lockedUntil - now) / 1000);
+  const locked = remainingSec > 0;
+
+  useEffect(() => {
+    if (!locked) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [locked, lockedUntil]);
+
+  useEffect(() => {
+    if (locked) inputRef.current?.blur();
+    else inputRef.current?.focus();
+  }, [locked]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || locked) return;
     const clean = normalizePin(pin);
     if (!clean) {
       setError('رمز را وارد کنید.');
@@ -29,11 +50,17 @@ export function AppLockScreen({
     setBusy(true);
     setError('');
     try {
-      const ok = await verifyPin(clean, salt, expectedHash);
-      if (ok) {
+      const result = await verifyPinDetailed(clean, salt, expectedHash);
+      if (result.ok) {
+        resetLockout();
         setPin('');
+        setLockedUntil(0);
+        if (result.upgraded) onUpgrade?.(result.upgraded);
         onUnlocked();
       } else {
+        const state = recordFailedAttempt();
+        setLockedUntil(state.lockedUntil);
+        setNow(Date.now());
         setError('رمز اشتباه است. دوباره تلاش کنید.');
         setPin('');
         inputRef.current?.focus();
@@ -62,6 +89,7 @@ export function AppLockScreen({
               inputMode="numeric"
               autoComplete="off"
               autoFocus
+              disabled={locked}
               value={pin}
               onChange={(e) => {
                 setPin(normalizePin(e.target.value));
@@ -73,12 +101,25 @@ export function AppLockScreen({
               maxLength={6}
             />
           </Field>
-          {error && (
-            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-error" role="alert">
-              <Lock size={13} /> {error}
+          {locked ? (
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] leading-6 text-error" role="alert">
+              <Lock size={13} className="shrink-0" /> رمز اشتباه است. لطفاً{' '}
+              {remainingSec.toLocaleString('fa-IR')} ثانیه صبر کنید و دوباره تلاش کنید.
             </p>
+          ) : (
+            error && (
+              <p className="mt-2 flex items-center gap-1.5 text-[14px] text-error" role="alert">
+                <Lock size={13} /> {error}
+              </p>
+            )
           )}
-          <Button type="submit" className="mt-4 h-12 w-full" loading={busy} icon={<ShieldCheck size={17} />}>
+          <Button
+            type="submit"
+            className="mt-4 h-12 w-full"
+            loading={busy}
+            disabled={locked}
+            icon={<ShieldCheck size={17} />}
+          >
             باز کردن برنامه
           </Button>
         </form>
