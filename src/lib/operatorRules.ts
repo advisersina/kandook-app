@@ -1,4 +1,5 @@
 import type { PolicyRule } from './types';
+import { tehranMinutesOfDay } from './tehranTime';
 
 /**
  * قواعد ارسال اپراتور — توسط مالک سامانه (فایل به‌روزرسانی) تعیین می‌شود، بدون سرور.
@@ -52,8 +53,9 @@ export function sendWindowBounds(): { start: number; end: number } {
   return { start: SEND_WINDOW.startHour * 60, end: SEND_WINDOW.endHour * 60 };
 }
 
+/** True when the instant is inside the allowed window in Tehran time, regardless of device time zone. */
 export function isWithinSendWindow(date: Date): boolean {
-  const minutes = date.getHours() * 60 + date.getMinutes();
+  const minutes = tehranMinutesOfDay(date);
   const { start, end } = sendWindowBounds();
   return minutes >= start && minutes < end;
 }

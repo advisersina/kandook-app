@@ -3,7 +3,7 @@ import { CalendarClock, CheckCircle2, Repeat, Send } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 import { ContactPicker } from './ContactPicker';
 import { Badge, Button, Callout, Checkbox, Field, Input, PreviewRow, Select, TextArea, useToast } from './ui';
-import { JalaliDateFields, dateToJalaliValue, jalaliValueToDate, type JalaliValue } from './JalaliDateFields';
+import { JalaliDateFields, dateToJalaliValue, type JalaliValue } from './JalaliDateFields';
 import {
   SCHEDULED_SEND_WARNING,
   SEND_RECURRENCE_LABELS,
@@ -11,7 +11,16 @@ import {
   evaluateJobEligibility,
   evaluateJobQuota,
 } from '../lib/sendQueue';
-import { dateToJalaali, dayKey } from '../lib/jalali';
+import { dateToJalaali } from '../lib/jalali';
+import { SEND_WINDOW_LABEL, SEND_WINDOW, isWithinSendWindow } from '../lib/operatorRules';
+import {
+  TEHRAN_TIME_ZONE,
+  formatTehranClock,
+  formatTehranDateTime,
+  tehranDayKey,
+  tehranJalaliDateTimeToDate,
+  tehranTodayJalali,
+} from '../lib/tehranTime';
 import { digitsFa, formatJalali, formatPhone, normalizePhone, smsEstimate } from '../lib/format';
 import { estimateSmsCost } from '../lib/tariffs';
 import type { SendRecurrence } from '../lib/types';
@@ -43,7 +52,7 @@ export function ScheduleJobForm({
   );
   const [text, setText] = useState(initialText);
   const [recurrence, setRecurrence] = useState<SendRecurrence>('once');
-  const [startDate, setStartDate] = useState<JalaliValue>(() => dateToJalaliValue(now));
+  const [startDate, setStartDate] = useState<JalaliValue>(() => tehranTodayJalali(now));
   const [startTime, setStartTime] = useState('09:00');
   const [hasEndDate, setHasEndDate] = useState(false);
   const [endDate, setEndDate] = useState<JalaliValue>(() => {
@@ -62,8 +71,8 @@ export function ScheduleJobForm({
   const sim = sims.find((s) => s.id === simId) ?? null;
   const estimate = smsEstimate(text);
   const parts = Math.max(1, estimate.segments || 1);
-  const due = jalaliValueToDate(startDate, startTime);
-  const endDay = dayKey(jalaliValueToDate(endDate, '12:00'));
+  const due = tehranJalaliDateTimeToDate(startDate, startTime);
+  const endDay = tehranDayKey(tehranJalaliDateTimeToDate(endDate, '12:00'));
   const endIso = recurrence === 'once' || !hasEndDate ? null : endDay;
   const contactName = contact ? `${contact.firstName} ${contact.lastName}`.trim() : '';
   const recipientLabel = normalized
@@ -93,7 +102,8 @@ export function ScheduleJobForm({
   else if (eligibility && !eligibility.ok) problem = eligibility.reason;
   else if (!quota.ok) problem = quota.reason;
   else if (due.getTime() <= Date.now()) problem = 'زمان انتخاب‌شده گذشته است؛ یک زمان آینده انتخاب کنید.';
-  else if (recurrence !== 'once' && hasEndDate && endDay < dayKey(due)) {
+  else if (!isWithinSendWindow(due)) problem = `ارسال فقط بین ساعت ${SEND_WINDOW_LABEL} به وقت تهران مجاز است.`;
+  else if (recurrence !== 'once' && hasEndDate && endDay < tehranDayKey(due)) {
     problem = 'تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.';
   }
 
@@ -194,16 +204,25 @@ export function ScheduleJobForm({
       </Field>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <JalaliDateFields label="تاریخ شروع" value={startDate} onChange={setStartDate} years={years} />
-        <Field label="ساعت شروع" hint="ترجیحاً بین ۰۸:۰۰ تا ۲۰:۰۰">
+        <JalaliDateFields label="تاریخ شروع (به وقت تهران)" value={startDate} onChange={setStartDate} years={years} />
+        <Field
+          label="ساعت شروع (به وقت تهران)"
+          hint={`فقط ${SEND_WINDOW_LABEL} • منطقه زمانی: ${TEHRAN_TIME_ZONE}`}
+        >
           <Input
             type="time"
+            min={`${String(SEND_WINDOW.startHour).padStart(2, '0')}:00`}
+            max={`${String(SEND_WINDOW.endHour - 1).padStart(2, '0')}:59`}
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
             className="ltr text-left"
           />
         </Field>
       </div>
+      <p className="flex items-center gap-1.5 rounded-[12px] border border-line-soft bg-warm/50 px-3 py-2 text-[12px] leading-5 text-muted">
+        <CalendarClock size={13} className="shrink-0" /> پنجره ارسال به وقت تهران است ({SEND_WINDOW_LABEL}). ساعت فعلی تهران:{' '}
+        {formatTehranClock(now)}
+      </p>
 
       <Field label="تکرار">
         <Select value={recurrence} onChange={(e) => setRecurrence(e.target.value as SendRecurrence)}>
@@ -237,7 +256,7 @@ export function ScheduleJobForm({
         </p>
         <dl className="space-y-1.5 text-[14px] leading-6">
           <PreviewRow label="گیرنده">{recipientLabel}</PreviewRow>
-          <PreviewRow label="زمان شروع">{formatJalali(due.toISOString(), true)}</PreviewRow>
+          <PreviewRow label="زمان شروع (به وقت تهران)">{formatTehranDateTime(due)}</PreviewRow>
           <PreviewRow label="تکرار">
             {SEND_RECURRENCE_LABELS[recurrence]}
             {endIso ? ` تا ${formatJalali(`${endIso}T12:00:00`)}` : ''}
