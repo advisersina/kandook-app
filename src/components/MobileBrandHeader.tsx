@@ -8,7 +8,7 @@ export const mobileHeaderActionClass =
 export function MobileBrandHeader({ right, left }: { right?: ReactNode; left?: ReactNode }) {
   return (
     <header className="safe-top sticky top-0 z-30 bg-gradient-to-br from-forest to-night lg:hidden">
-      <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2">
+      <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
         <div className="flex justify-start">{right}</div>
         <Link to="/" aria-label="خانه یارمک" className="justify-self-center">
           <BrandLockup dark />

@@ -18,10 +18,10 @@ export function BrandLockup({ compact = false, dark = false }: { compact?: boole
       <YarmakMark size={compact ? 30 : 38} />
       {!compact && (
         <div className="min-w-0">
-          <div className={`text-[19px] font-extrabold leading-6 tracking-[-0.01em] ${dark ? 'text-white' : 'text-forest'}`}>
+          <div className={`text-[18px] font-extrabold leading-6 tracking-[-0.01em] ${dark ? 'text-white' : 'text-forest'}`}>
             یارمک
           </div>
-          <div className={`text-[13px] leading-4 ${dark ? 'text-softgold/85' : 'text-muted'}`}>
+          <div className={`text-[14px] leading-4 ${dark ? 'text-softgold/85' : 'text-muted'}`}>
             پیامک ساده و شخصی
           </div>
         </div>

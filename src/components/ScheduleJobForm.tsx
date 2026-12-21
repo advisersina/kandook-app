@@ -233,7 +233,7 @@ export function ScheduleJobForm({
       )}
 
       <div className="rounded-[16px] border border-evergreen/25 bg-evergreen-soft/60 p-3.5">
-        <p className="mb-2 flex items-center gap-1.5 text-[15px] font-semibold text-forest">
+        <p className="mb-2 flex items-center gap-1.5 text-[16px] font-semibold text-forest">
           <CalendarClock size={15} /> پیش‌نمایش پیش از ثبت
         </p>
         <dl className="space-y-1.5 text-[14px] leading-6">
@@ -283,7 +283,7 @@ export function ScheduleJobForm({
         >
           {recurrence === 'once' ? 'ثبت زمان‌بندی' : 'ثبت ارسال تکرارشونده'}
         </Button>
-        {problem && <span className="text-[13px] leading-5 text-muted">{problem}</span>}
+        {problem && <span className="text-[14px] leading-5 text-muted">{problem}</span>}
       </div>
     </div>
   );

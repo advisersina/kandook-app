@@ -283,7 +283,7 @@ export default function SendQueuePage() {
                   {job.text}
                 </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] leading-5 text-muted">
                   <span className="inline-flex items-center gap-1">
                     <CalendarClock size={12} className="shrink-0" />
                     {formatJalali(job.dueAt, true)}
@@ -297,13 +297,13 @@ export default function SendQueuePage() {
                 </div>
 
                 {job.status === 'missed' && job.requiresConfirmation && (
-                  <p className="mt-2 rounded-[16px] border border-warning/25 bg-warning/[0.07] px-2.5 py-2 text-[13px] leading-5 text-ink/85">
+                  <p className="mt-2 rounded-[16px] border border-warning/25 bg-warning/[0.07] px-2.5 py-2 text-[14px] leading-5 text-ink/85">
                     زمان این نوبت گذشته است. بدون تأیید شما ارسال نمی‌شود.
                   </p>
                 )}
                 {job.lastError && (
                   <p
-                    className={`mt-2 rounded-[16px] border px-2.5 py-2 text-[13px] leading-5 ${
+                    className={`mt-2 rounded-[16px] border px-2.5 py-2 text-[14px] leading-5 ${
                       job.status === 'cancelled'
                         ? 'border-line bg-warm text-muted'
                         : 'border-error/20 bg-error/[0.05] text-error'
@@ -421,7 +421,7 @@ export default function SendQueuePage() {
                                   {attempt.finishedAt ? ` تا ${formatJalali(attempt.finishedAt, true)}` : ''}
                                 </span>
                               </div>
-                              <p className="mt-0.5 text-[13px] text-muted">
+                              <p className="mt-0.5 text-[14px] text-muted">
                                 {digitsFa(attempt.segments)} بخش
                                 {attempt.errorMessage ? ` • ${attempt.errorMessage}` : ''}
                               </p>

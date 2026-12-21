@@ -3,7 +3,7 @@
 **در پیامک، همه‌چیزدان.**
 
 اپلیکیشن مدیریت حرفه‌ای پیامک، مخاطبان و کمپین‌ها برای اندروید، با رابط فارسی راست‌به‌چپ.
-نسخه فعلی: `2.0.0-beta.2` (versionCode 7) — applicationId همچنان `ir.kandook.app` است تا مسیر به‌روزرسانی نسخه قبلی حفظ شود.
+نسخه فعلی: `2.0.0-beta.3` (versionCode 8) — applicationId همچنان `ir.kandook.app` است تا مسیر به‌روزرسانی نسخه قبلی حفظ شود.
 
 ## اجرا
 
@@ -17,7 +17,7 @@ npm run preview      # serve production build
 ```
 
 پشته فنی: Vite 5، React 18، TypeScript، React Router 6 (HashRouter)، Tailwind CSS 3، Lucide، Vazirmatn (bundled)،
-Capacitor، IndexedDB (نسخه ۳)، SheetJS (`xlsx`).
+Capacitor، IndexedDB (نسخه ۷)، SheetJS (`xlsx`).
 
 ## وب‌هوک Svix (اختیاری)
 

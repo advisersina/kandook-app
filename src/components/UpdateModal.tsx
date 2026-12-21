@@ -45,7 +45,7 @@ export function UpdateModal({
             {info.releaseNotes}
           </div>
         )}
-        <p className="text-[13px] leading-5 text-muted">
+        <p className="text-[14px] leading-5 text-muted">
           پس از دانلود، فایل APK را باز کنید و نصب را تأیید کنید. در صورت نیاز، نصب از منابع ناشناخته را در تنظیمات اندروید فعال کنید.
         </p>
       </div>

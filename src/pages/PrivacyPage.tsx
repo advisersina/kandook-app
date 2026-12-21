@@ -3,6 +3,7 @@ import { Database, HardDrive, History, Lock, ShieldCheck, WifiOff } from 'lucide
 import { useApp } from '../store/AppStore';
 import { Badge, Callout, Card, EmptyState, PageHeader, Progress } from '../components/ui';
 import { digitsFa, formatJalali } from '../lib/format';
+import { DB_VERSION } from '../lib/db';
 
 export default function PrivacyPage() {
   const { contacts, conversations, campaigns, audit, settings, campaignRecipients, sendAttempts, archiveEvents, sendJobs, followUps } = useApp();
@@ -36,7 +37,7 @@ export default function PrivacyPage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <HardDrive size={17} />
           </span>
-          <p className="text-[15px] font-semibold">داده‌ها کجا ذخیره می‌شوند؟</p>
+          <p className="text-[16px] font-semibold">داده‌ها کجا ذخیره می‌شوند؟</p>
         </div>
         <div className="mt-3 space-y-2.5 text-[14px] leading-7 text-muted">
           <div className="flex gap-2">
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <Database size={17} />
           </span>
-          <p className="text-[15px] font-semibold">وضعیت ذخیره‌سازی محلی</p>
+          <p className="text-[16px] font-semibold">وضعیت ذخیره‌سازی محلی</p>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 text-[14px]">
           <span className="text-muted">مخاطبان دارای رضایت و بدون لغو عضویت</span>
@@ -77,15 +78,15 @@ export default function PrivacyPage() {
         <div className="mt-2">
           <Progress value={contacts.length ? (Math.round((granted / contacts.length) * 100)) : 0} />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[13px] text-muted sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[14px] text-muted sm:grid-cols-4">
           <span className="rounded-[12px] bg-tools-soft/60 px-2 py-2">گیرندگان صف<br /><strong className="ltr text-ink">{digitsFa(campaignRecipients.length)}</strong></span>
           <span className="rounded-[12px] bg-tools-soft/60 px-2 py-2">تلاش‌های ارسال<br /><strong className="ltr text-ink">{digitsFa(sendAttempts.length)}</strong></span>
           <span className="rounded-[12px] bg-tools-soft/60 px-2 py-2">رویداد بایگانی<br /><strong className="ltr text-ink">{digitsFa(archiveEvents.length)}</strong></span>
           <span className="rounded-[12px] bg-tools-soft/60 px-2 py-2">صف و پیگیری<br /><strong className="ltr text-ink">{digitsFa(sendJobs.length)} / {digitsFa(followUps.length)}</strong></span>
         </div>
-        <p className="mt-2.5 text-[13px] text-muted">
+        <p className="mt-2.5 text-[14px] text-muted">
           آخرین پشتیبان‌گیری: {settings.lastBackupAt ? formatJalali(settings.lastBackupAt, true) : 'انجام نشده'} •{' '}
-          <Link to="/settings" className="text-tools underline decoration-dotted">مدیریت پشتیبان</Link>
+          <Link to="/settings" className="inline-flex min-h-[44px] items-center text-tools underline decoration-dotted">مدیریت پشتیبان</Link>
         </p>
       </Card>
 
@@ -96,11 +97,11 @@ export default function PrivacyPage() {
             <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <History size={17} />
             </span>
-            <p className="text-[15px] font-semibold">تاریخچه فعالیت محلی</p>
+            <p className="text-[16px] font-semibold">تاریخچه فعالیت محلی</p>
           </div>
           <Badge tone="neutral">{digitsFa(audit.length)} رویداد</Badge>
         </div>
-        <p className="mt-2 text-[13px] leading-6 text-muted">این تاریخچه فقط روی دستگاه ذخیره می‌شود.</p>
+        <p className="mt-2 text-[14px] leading-6 text-muted">این تاریخچه فقط روی دستگاه ذخیره می‌شود.</p>
         {audit.length === 0 ? (
           <EmptyState
             tone="tools"
@@ -116,7 +117,7 @@ export default function PrivacyPage() {
                   <span className="text-[14px] font-medium">{a.action}</span>
                   <span className="ltr shrink-0 text-[12px] text-muted">{formatJalali(a.at, true)}</span>
                 </div>
-                <p className="mt-0.5 text-[13px] leading-6 text-muted">{a.detail}</p>
+                <p className="mt-0.5 text-[14px] leading-6 text-muted">{a.detail}</p>
               </li>
             ))}
           </ul>
@@ -124,12 +125,12 @@ export default function PrivacyPage() {
       </Card>
 
       <details className="mt-3 rounded-[16px] border border-line bg-card px-4 py-3 transition hover:border-tools/35">
-        <summary className="flex cursor-pointer items-center gap-2 text-[14px] font-medium text-tools">
+        <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] font-medium text-tools">
           <Database size={15} /> جزئیات فنی ذخیره‌سازی
         </summary>
-        <div className="mt-2 space-y-2 text-[13px] leading-6 text-muted">
+        <div className="mt-2 space-y-2 text-[14px] leading-6 text-muted">
           <p>
-            داده‌ها در پایگاه داده محلی <span className="ltr">kandook-local</span> نسخه ۶ در IndexedDB مرورگر یا WebView نگهداری
+            داده‌ها در پایگاه داده محلی <span className="ltr">kandook-local</span> نسخه {digitsFa(DB_VERSION)} در IndexedDB مرورگر یا WebView نگهداری
             می‌شوند؛ نام پایگاه داده برای سازگاری با نسخه‌های قبلی ثابت مانده است. به‌روزرسانی نسخه فقط انبارهای جدید را اضافه
             می‌کند و داده قبلی را حذف نمی‌کند.
           </p>

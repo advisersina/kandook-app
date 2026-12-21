@@ -156,18 +156,18 @@ export default function ArchivePage() {
                               </Badge>
                               <Badge tone={status.tone}>{status.label}</Badge>
                             </div>
-                            <p className="mt-1 text-[13px] leading-6 text-muted">
+                            <p className="mt-1 text-[14px] leading-6 text-muted">
                               {event.rowNumber != null ? `ردیف ${digitsFa(event.rowNumber)} • ` : ''}
                               {event.carrier || 'سیم‌کارت نامشخص'} • {formatJalali(event.at, true)}
                             </p>
                           </div>
                           {campaign && (
-                            <Link to={`/campaigns/${campaign.id}`} className="max-w-[180px] truncate text-[13px] text-tools hover:underline">
+                            <Link to={`/campaigns/${campaign.id}`} className="max-w-[180px] truncate text-[14px] text-tools hover:underline">
                               {campaign.title || 'کمپین بدون عنوان'}
                             </Link>
                           )}
                         </div>
-                        <p className="mt-2 rounded-[12px] bg-tools-soft/50 px-3 py-2 text-[13px] leading-6 text-ink/80">{event.reason}</p>
+                        <p className="mt-2 rounded-[12px] bg-tools-soft/50 px-3 py-2 text-[14px] leading-6 text-ink/80">{event.reason}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
                           {event.errorCode && <span className="ltr rounded-full bg-tools-soft px-2 py-0.5 text-tools">{event.errorCode}</span>}
                           {event.attemptId && <span className="ltr">تلاش: {event.attemptId.slice(-8)}</span>}
@@ -181,7 +181,7 @@ export default function ArchivePage() {
                                   if (result.ok) notify('گیرنده دوباره در صف قرار گرفت؛ تلاش تازه با شناسه جدید ثبت می‌شود.', 'success');
                                   else notify(result.error ?? 'تلاش دوباره ممکن نیست.', 'error');
                                 }}
-                                className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-tools/30 px-2.5 text-[13px] font-medium text-tools transition hover:bg-tools-soft"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-[12px] border border-tools/30 px-2.5 text-[14px] font-medium text-tools transition hover:bg-tools-soft"
                               >
                                 <RotateCcw size={12} /> تلاش دوباره کنترل‌شده
                               </button>
@@ -191,14 +191,14 @@ export default function ArchivePage() {
                                 <button
                                   type="button"
                                   onClick={() => resolveArchiveEvent(event.id, 'RESOLVED')}
-                                  className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-ink/75 transition hover:border-tools/40"
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-[12px] border border-line px-2.5 text-[14px] text-ink/75 transition hover:border-tools/40"
                                 >
                                   <CheckCircle2 size={12} /> بررسی شد
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => resolveArchiveEvent(event.id, 'IGNORED')}
-                                  className="inline-flex h-8 items-center rounded-[12px] border border-line px-2.5 text-[13px] text-muted transition hover:border-tools/40"
+                                  className="inline-flex min-h-[44px] items-center rounded-[12px] border border-line px-2.5 text-[14px] text-muted transition hover:border-tools/40"
                                 >
                                   نادیده گرفتن
                                 </button>
@@ -208,7 +208,7 @@ export default function ArchivePage() {
                               <button
                                 type="button"
                                 onClick={() => resolveArchiveEvent(event.id, 'OPEN')}
-                                className="inline-flex h-8 items-center gap-1 rounded-[12px] border border-line px-2.5 text-[13px] text-muted transition hover:border-tools/40"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-[12px] border border-line px-2.5 text-[14px] text-muted transition hover:border-tools/40"
                               >
                                 <RefreshCw size={12} /> بازکردن دوباره
                               </button>
@@ -222,7 +222,7 @@ export default function ArchivePage() {
               })}
             </Card>
             {pageCount > 1 && (
-              <div className="mt-3 flex items-center justify-between text-[13px] text-muted">
+              <div className="mt-3 flex items-center justify-between text-[14px] text-muted">
                 <span>صفحه {digitsFa(currentPage + 1)} از {digitsFa(pageCount)}</span>
                 <div className="flex gap-1.5">
                   <Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>قبلی</Button>

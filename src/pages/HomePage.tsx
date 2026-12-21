@@ -158,11 +158,11 @@ function BucketCard({ bucket, unread }: { bucket: Bucket; unread: number }) {
         <Icon size={18} strokeWidth={2} />
       </span>
       <div className="mt-2">
-        <p className="text-[26px] font-extrabold leading-8 text-ink">{faNumber(unread)}</p>
+        <p className="text-[28px] font-extrabold leading-8 text-ink">{faNumber(unread)}</p>
         <p className={`mt-0.5 line-clamp-2 text-[12px] font-semibold leading-5 ${style.text}`}>
           {INBOX_BUCKET_LABELS[bucket]}
         </p>
-        <p className="text-[11px] leading-4 text-muted">خوانده‌نشده</p>
+        <p className="text-[12px] leading-4 text-muted">خوانده‌نشده</p>
       </div>
       <span aria-hidden className={`absolute inset-x-4 -bottom-px h-1 rounded-t-full ${style.iconWrap}`} />
     </Link>
@@ -228,7 +228,7 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
       </span>
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
-          <p className={`min-w-0 truncate text-[15px] leading-6 text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
+          <p className={`min-w-0 truncate text-[16px] leading-6 text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
             {name}
           </p>
           {meta.priority && (
@@ -243,7 +243,7 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
         </span>
       </div>
       <div className="flex min-w-[44px] flex-col items-end gap-1.5">
-        <span className="whitespace-nowrap text-[13px] leading-5 text-muted">{recentTime(c.updatedAt)}</span>
+        <span className="whitespace-nowrap text-[14px] leading-5 text-muted">{recentTime(c.updatedAt)}</span>
         {unread && (
           <span
             className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[12px] font-semibold leading-6 text-white ${style.iconWrap}`}
@@ -357,10 +357,10 @@ export default function HomePage() {
 
   return (
     <div className="animate-fade bg-forest lg:bg-transparent">
-      <div className="home-content-bottom rounded-t-[24px] bg-warm px-3 pt-4 min-[360px]:px-4 lg:rounded-none lg:bg-transparent lg:p-0">
+      <div className="home-content-bottom rounded-t-[24px] bg-warm px-4 pt-4 lg:rounded-none lg:bg-transparent lg:p-0">
         <div className="mx-auto w-full max-w-[560px] lg:max-w-none">
           <section
-            className="relative mb-4 overflow-hidden rounded-[24px] bg-gradient-to-bl from-forest via-forest to-night p-4 text-white shadow-[0_18px_40px_-28px_rgba(0,53,45,0.9)] sm:p-5"
+            className="relative mb-5 overflow-hidden rounded-[24px] bg-gradient-to-bl from-forest via-forest to-night p-4 text-white shadow-[0_18px_40px_-28px_rgba(0,53,45,0.9)] sm:p-5"
             aria-label="خلاصه امروز"
           >
             <SectionPattern className="pointer-events-none absolute -left-10 -top-12 h-52 w-52 text-white opacity-[0.10]" />
@@ -371,17 +371,17 @@ export default function HomePage() {
                     <CalendarDays size={14} aria-hidden />
                     <span className="truncate">{formatJalaliDateLong(now)}</span>
                   </p>
-                  <h1 className="mt-1.5 text-[22px] font-bold leading-8 sm:text-[24px]">
+                  <h1 className="mt-1.5 text-[22px] font-bold leading-8 sm:text-[22px]">
                     سلام{ownerName ? `، ${ownerName}` : ''}
                   </h1>
-                  <p className="mt-1 text-[14px] leading-6 text-white/80 sm:text-[15px]">{subtitle}</p>
+                  <p className="mt-1 text-[14px] leading-6 text-white/80 sm:text-[16px]">{subtitle}</p>
                 </div>
                 <div
                   className="shrink-0 rounded-[16px] border border-white/15 bg-white/10 px-3 py-2 text-center"
                   aria-label="ساعت"
                 >
                   <p className="ltr text-[18px] font-bold leading-6">{formatClockTime(now)}</p>
-                  <p className="mt-0.5 text-[11px] leading-4 text-white/65">ساعت</p>
+                  <p className="mt-0.5 text-[12px] leading-4 text-white/65">ساعت</p>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -437,8 +437,8 @@ export default function HomePage() {
                       <Bell size={20} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-6 text-ink">پیگیری‌های سررسیده</p>
-                      <p className="text-[13px] leading-6 text-muted">
+                      <p className="text-[16px] font-semibold leading-6 text-ink">پیگیری‌های سررسیده</p>
+                      <p className="text-[14px] leading-6 text-muted">
                         {faNumber(dueFollowUps)} پیگیری منتظر تأیید شماست
                       </p>
                     </div>
@@ -454,8 +454,8 @@ export default function HomePage() {
                       <Star size={20} fill="currentColor" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-6 text-inbox-personal">پیام‌های مهم</p>
-                      <p className="text-[13px] leading-6 text-muted">
+                      <p className="text-[16px] font-semibold leading-6 text-inbox-personal">پیام‌های مهم</p>
+                      <p className="text-[14px] leading-6 text-muted">
                         {faNumber(priorityUnread)} خوانده‌نشده از {faNumber(priority.length)} گفتگو
                       </p>
                     </div>
@@ -490,7 +490,7 @@ export default function HomePage() {
                 در ۱۴ روز آینده مناسبت یا سررسیدی ندارید.
               </div>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {upcoming.slice(0, 4).map((item) => (
                   <Link
                     key={`${item.occasionId}|${item.eventDate}`}
@@ -499,7 +499,7 @@ export default function HomePage() {
                   >
                     <DateTile date={item.eventDate} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold leading-6 text-ink">
+                      <p className="truncate text-[16px] font-semibold leading-6 text-ink">
                         {item.kind === 'due' ? `${item.title} • ${item.name}` : `تولد ${item.name}`}
                       </p>
                       <p className="mt-0.5 truncate text-[12px] leading-5 text-muted">
@@ -524,8 +524,8 @@ export default function HomePage() {
             )}
           </section>
 
-          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
-            <div className="contents lg:block lg:min-w-0 lg:space-y-6">
+          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-5">
+            <div className="contents lg:block lg:min-w-0 lg:space-y-5">
               <section className="order-3 lg:order-none" aria-label="ابزارها">
                 <SectionHeading title="ابزارها" />
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -589,14 +589,14 @@ export default function HomePage() {
                       <div className="mt-4 flex w-full max-w-[300px] flex-col gap-2">
                         <Link
                           to="/inbox/new"
-                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[15px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
+                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[16px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
                         >
                           <SquarePen size={18} />
                           شروع گفتگو
                         </Link>
                         <Link
                           to="/inbox"
-                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] border border-line-strong bg-card px-4 py-2 text-[15px] font-semibold text-forest transition hover:border-evergreen hover:bg-warm"
+                          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] border border-line-strong bg-card px-4 py-2 text-[16px] font-semibold text-forest transition hover:border-evergreen hover:bg-warm"
                         >
                           <Inbox size={18} />
                           رفتن به صندوق
@@ -617,7 +617,7 @@ export default function HomePage() {
               </section>
             </div>
 
-            <div className="contents lg:block lg:space-y-6">
+            <div className="contents lg:block lg:space-y-5">
               <section className="order-5 lg:order-none" aria-label="وضعیت">
                 <SectionHeading
                   title={simpleMode ? 'سیم‌کارت' : `کمپین فعال: ${faNumber(activeCampaigns.length)}`}
@@ -644,7 +644,7 @@ export default function HomePage() {
                         <Smartphone size={20} strokeWidth={1.8} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-semibold leading-6 text-ink">
+                        <p className="truncate text-[16px] font-semibold leading-6 text-ink">
                           {selectedSim ? `سیم ${selectedSim.slot} — ${selectedSim.operator}` : 'سیم‌کارت انتخابی'}
                         </p>
                         <p className="truncate text-[14px] leading-6 text-muted">
@@ -696,7 +696,7 @@ export default function HomePage() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-6 text-ink">
+                            <p className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-6 text-ink">
                               {nextCampaign.title || 'کمپین بدون عنوان'}
                             </p>
                             <CampaignStatusBadge status={nextCampaign.status} />
@@ -731,13 +731,13 @@ export default function HomePage() {
                           <Send size={20} strokeWidth={1.8} />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[15px] font-semibold leading-6 text-ink">کمپین فعالی نیست</p>
+                          <p className="text-[16px] font-semibold leading-6 text-ink">کمپین فعالی نیست</p>
                           <p className="text-[14px] leading-6 text-muted">کمپین تازه‌ای بسازید.</p>
                         </div>
                       </div>
                       <Link
                         to="/campaigns/new"
-                        className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[15px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
+                        className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-forest px-4 py-2 text-[16px] font-semibold text-white transition hover:bg-evergreen active:bg-night"
                       >
                         <Plus size={18} />
                         ساخت کمپین

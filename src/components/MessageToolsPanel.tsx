@@ -35,7 +35,7 @@ function SnippetTitleForm({
         }}
         placeholder={`نام ${kindLabel}`}
         maxLength={40}
-        className="!h-10 min-w-[160px] flex-1 text-[14px]"
+        className="min-w-[160px] flex-1 text-[14px]"
       />
       <Button size="sm" onClick={save} disabled={!title.trim()}>
         ذخیره
@@ -102,14 +102,14 @@ export function MessageToolsPanel({
     <div className="mb-4 space-y-3 rounded-[16px] border border-line bg-warm/40 p-3">
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+          <p className="flex items-center gap-1.5 text-[16px] font-semibold text-ink">
             <FileText size={14} className="text-evergreen" /> قالب پیام
           </p>
           <button
             type="button"
             disabled={!hasBody}
             onClick={() => setAdding(adding === 'template' ? null : 'template')}
-            className="text-[13px] font-medium text-evergreen underline underline-offset-4 disabled:opacity-40"
+            className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-evergreen underline underline-offset-4 disabled:opacity-40"
           >
             ذخیره متن فعلی به‌عنوان قالب
           </button>
@@ -118,7 +118,7 @@ export function MessageToolsPanel({
           <Select
             value={template?.id ?? ''}
             onChange={(e) => setTemplateId(e.target.value)}
-            className="!h-10 min-w-0 flex-1 text-[14px]"
+            className="min-w-0 flex-1 text-[14px]"
           >
             <option value="">{templates.length > 0 ? 'انتخاب قالب…' : 'قالبی ذخیره نشده است'}</option>
             {templates.map((item) => (
@@ -139,7 +139,7 @@ export function MessageToolsPanel({
             label="حذف قالب انتخاب‌شده"
             disabled={!template}
             onClick={() => template && removeTemplate(template.id)}
-            className="!h-10 !w-10 border border-line-strong bg-card disabled:opacity-40"
+            className="!w-10 border border-line-strong bg-card disabled:opacity-40"
           >
             <Trash2 size={15} />
           </IconButton>
@@ -155,14 +155,14 @@ export function MessageToolsPanel({
 
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+          <p className="flex items-center gap-1.5 text-[16px] font-semibold text-ink">
             <Zap size={14} className="text-evergreen" /> پاسخ سریع
           </p>
           <button
             type="button"
             disabled={!hasBody}
             onClick={() => setAdding(adding === 'quick' ? null : 'quick')}
-            className="text-[13px] font-medium text-evergreen underline underline-offset-4 disabled:opacity-40"
+            className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-evergreen underline underline-offset-4 disabled:opacity-40"
           >
             ذخیره متن فعلی به‌عنوان پاسخ سریع
           </button>
@@ -177,7 +177,7 @@ export function MessageToolsPanel({
                 type="button"
                 title={item.text}
                 onClick={() => onInsert(item.text)}
-                className="h-9 max-w-[190px] truncate px-3 text-[13px] font-medium text-ink hover:bg-evergreen-soft"
+                className="min-h-[44px] max-w-[190px] truncate px-3 text-[14px] font-medium text-ink hover:bg-evergreen-soft"
               >
                 {item.title}
               </button>
@@ -185,13 +185,13 @@ export function MessageToolsPanel({
                 type="button"
                 aria-label={`حذف پاسخ سریع ${item.title}`}
                 onClick={() => removeQuickReply(item.id)}
-                className="grid h-9 w-8 place-items-center border-r border-line-soft text-muted hover:bg-error/10 hover:text-error"
+                className="grid min-h-[44px] w-11 place-items-center border-r border-line-soft text-muted hover:bg-error/10 hover:text-error"
               >
                 <X size={13} />
               </button>
             </span>
           ))}
-          {quickReplies.length === 0 && <p className="text-[13px] text-muted">هنوز پاسخ سریعی نساخته‌اید.</p>}
+          {quickReplies.length === 0 && <p className="text-[14px] text-muted">هنوز پاسخ سریعی نساخته‌اید.</p>}
         </div>
         {adding === 'quick' && (
           <SnippetTitleForm

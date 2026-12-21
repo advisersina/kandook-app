@@ -48,8 +48,8 @@ export function AppLockScreen({
       <div className="w-full max-w-[360px] rounded-[22px] bg-warm p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)]">
         <div className="flex flex-col items-center text-center">
           <YarmakMark size={52} />
-          <h1 className="mt-3 text-[22px] font-bold leading-8 text-ink sm:text-[24px]">برنامه قفل است</h1>
-          <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
+          <h1 className="mt-3 text-[22px] font-bold leading-8 text-ink sm:text-[22px]">برنامه قفل است</h1>
+          <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
             برای دیدن مخاطبان و پیام‌ها، رمز برنامه را وارد کنید.
           </p>
         </div>
@@ -74,7 +74,7 @@ export function AppLockScreen({
             />
           </Field>
           {error && (
-            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-error" role="alert">
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-error" role="alert">
               <Lock size={13} /> {error}
             </p>
           )}
@@ -83,7 +83,7 @@ export function AppLockScreen({
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-[13px] leading-5 text-muted">
+        <p className="mt-4 text-center text-[14px] leading-5 text-muted">
           رمز فقط روی همین دستگاه بررسی می‌شود. اگر رمز را فراموش کردید، رمز قابل بازیابی نیست.
         </p>
       </div>

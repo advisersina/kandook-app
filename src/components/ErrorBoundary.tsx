@@ -35,8 +35,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
           className="flex min-h-dvh items-center justify-center bg-warm px-6 text-center"
         >
           <div className="max-w-sm">
-            <p className="text-[17px] font-bold text-forest">یارمک</p>
-            <p className="mt-2 text-[15px] leading-7 text-ink/80">
+            <p className="text-[18px] font-bold text-forest">یارمک</p>
+            <p className="mt-2 text-[16px] leading-7 text-ink/80">
               در حال بارگذاری یارمک...
             </p>
             <p className="mt-3 text-[14px] leading-6 text-muted">

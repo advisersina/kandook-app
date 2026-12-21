@@ -113,7 +113,7 @@ export default function SimManagerPage() {
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="text-[15px] font-semibold">سیم {digitsFa(sim.slot)}</p>
+                        <p className="text-[16px] font-semibold">سیم {digitsFa(sim.slot)}</p>
                         <span className="text-[14px] text-muted">{sim.operator}</span>
                         {sim.selected && <Badge tone="forest" icon={<Check size={11} />}>خط پیش‌فرض</Badge>}
                       </div>
@@ -127,11 +127,11 @@ export default function SimManagerPage() {
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <label className="block">
-                    <span className="mb-1 block text-[13px] text-muted">اپراتور</span>
+                    <span className="mb-1 block text-[14px] text-muted">اپراتور</span>
                     <Select
                       value={sim.operator}
                       onChange={(e) => updateSim({ ...sim, operator: e.target.value as Operator })}
-                      className="!h-10 !text-[14px]"
+                      className="!text-[14px]"
                     >
                       <option value="همراه اول">همراه اول</option>
                       <option value="ایرانسل">ایرانسل</option>
@@ -139,11 +139,11 @@ export default function SimManagerPage() {
                     </Select>
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-[13px] text-muted">نوع خط</span>
+                    <span className="mb-1 block text-[14px] text-muted">نوع خط</span>
                     <Select
                       value={sim.lineType}
                       onChange={(e) => updateSim({ ...sim, lineType: e.target.value as LineType })}
-                      className="!h-10 !text-[14px]"
+                      className="!text-[14px]"
                     >
                       <option value="دائمی">دائمی</option>
                       <option value="اعتباری">اعتباری</option>
@@ -204,7 +204,7 @@ export default function SimManagerPage() {
                 </dl>
 
                 <div className="mt-3 flex items-center justify-between rounded-[13px] border border-line-soft px-3 py-2">
-                  <span className="text-[13px] text-muted">قاعده ارسال این خط</span>
+                  <span className="text-[14px] text-muted">قاعده ارسال این خط</span>
                   <Badge tone={gate.allowed ? 'success' : 'error'}>
                     {gate.allowed ? `سقف ${digitsFa(policy?.dailyLimit ?? 0)} در روز` : policy ? 'نیازمند بررسی' : 'ثبت نشده'}
                   </Badge>
@@ -238,7 +238,7 @@ export default function SimManagerPage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <Lightbulb size={17} />
           </span>
-          <p className="text-[15px] font-semibold">نکته‌های ارسال</p>
+          <p className="text-[16px] font-semibold">نکته‌های ارسال</p>
         </div>
         <ul className="mt-2 space-y-1.5 text-[14px] leading-7 text-muted">
           <li className="flex gap-2"><span className="mt-3 h-1.5 w-1.5 shrink-0 rounded-full bg-tools/70" />هر پیام با شناسه اشتراک همان سیم‌کارت ارسال می‌شود.</li>

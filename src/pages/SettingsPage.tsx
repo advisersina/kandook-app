@@ -64,7 +64,7 @@ function CardTitle({
       </span>
       <div className="min-w-0">
         <h2 className="text-[16px] font-bold leading-6 text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[13px] leading-6 text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-[14px] leading-6 text-muted">{subtitle}</p>}
       </div>
     </div>
   );
@@ -423,8 +423,8 @@ export default function SettingsPage() {
                       : 'border-line-strong bg-card text-ink hover:border-settings/50'
                   }`}
                 >
-                  <span className="block text-[15px] font-semibold leading-6">{option.label}</span>
-                  <span className={`block text-[13px] leading-5 ${fontSize === option.value ? 'text-white/75' : 'text-muted'}`}>
+                  <span className="block text-[16px] font-semibold leading-6">{option.label}</span>
+                  <span className={`block text-[14px] leading-5 ${fontSize === option.value ? 'text-white/75' : 'text-muted'}`}>
                     {option.hint} پیکسل
                   </span>
                 </button>
@@ -514,8 +514,8 @@ export default function SettingsPage() {
                   <Icon size={19} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium">{label}</span>
-                  <span className="block text-[13px] leading-6 text-muted">{desc}</span>
+                  <span className="block text-[16px] font-medium">{label}</span>
+                  <span className="block text-[14px] leading-6 text-muted">{desc}</span>
                 </span>
                 <ChevronLeft size={18} className="shrink-0 text-muted" />
               </Link>
@@ -647,8 +647,8 @@ export default function SettingsPage() {
             <div className="mt-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-error/25 bg-error/[0.03] p-3.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-medium text-error">پاک‌کردن همه داده‌ها</p>
-                  <p className="text-[13px] leading-6 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها برای همیشه پاک می‌شوند.</p>
+                  <p className="text-[16px] font-medium text-error">پاک‌کردن همه داده‌ها</p>
+                  <p className="text-[14px] leading-6 text-muted">همه مخاطبان، گفتگوها و کمپین‌ها برای همیشه پاک می‌شوند.</p>
                 </div>
                 <Button variant="danger" icon={<Trash2 size={16} />} onClick={() => setConfirmDelete(true)}>
                   پاک‌کردن همه
@@ -755,17 +755,17 @@ export default function SettingsPage() {
           <div className="space-y-3 text-[14px] leading-7">
             <div className="rounded-[14px] border border-line bg-warm/60 p-3">
               <p className="font-medium text-ink">{pendingRestore.source}</p>
-              <p className="mt-1 text-[13px] leading-6 text-muted">{pendingRestore.summary}</p>
+              <p className="mt-1 text-[14px] leading-6 text-muted">{pendingRestore.summary}</p>
             </div>
             <p className="rounded-[14px] border border-error/25 bg-error/[0.04] p-3 text-error">
               با تأیید، همه داده‌های فعلی این دستگاه (مخاطبان، گفتگوها، کمپین‌ها و تنظیمات) با محتوای این فایل جایگزین می‌شود. این کار قابل بازگشت نیست.
             </p>
             {pendingRestore.sims > 0 && (
-              <p className="text-[13px] leading-6 text-muted">
+              <p className="text-[14px] leading-6 text-muted">
                 شناسه سیم‌کارت‌های داخل فایل مربوط به گوشی قبلی است. بعد از بازیابی، از صفحه مدیریت سیم‌کارت دکمه «به‌روزرسانی از گوشی» را بزنید.
               </p>
             )}
-            <p className="text-[13px] leading-6 text-muted">
+            <p className="text-[14px] leading-6 text-muted">
               اگر از داده‌های فعلی نسخه پشتیبان نگرفته‌اید، ابتدا انصراف دهید و پشتیبان بگیرید.
             </p>
           </div>

@@ -54,7 +54,7 @@ export function InstallBanner() {
   return (
     <div
       dir="rtl"
-      className="mb-3 w-full"
+      className="mb-5 w-full"
       role="region"
       aria-label="نصب اپلیکیشن"
     >
@@ -79,7 +79,7 @@ export function InstallBanner() {
             <button
               type="button"
               onClick={install}
-              className="mt-2 inline-flex h-9 items-center justify-center rounded-[12px] bg-forest px-4 text-[14px] font-medium text-white"
+              className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-forest px-4 py-2 text-[14px] font-medium text-white"
             >
               نصب
             </button>
@@ -89,7 +89,7 @@ export function InstallBanner() {
           type="button"
           onClick={dismiss}
           aria-label="بستن"
-          className="shrink-0 text-muted hover:text-ink"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-muted hover:bg-warm hover:text-ink"
         >
           <X size={16} />
         </button>

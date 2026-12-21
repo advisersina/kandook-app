@@ -65,8 +65,8 @@ export default function BulkImportContactsPage() {
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
-      <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">ورود گروهی مخاطب</h1>
-      <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
+      <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">ورود گروهی مخاطب</h1>
+      <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
         برای فهرست شماره‌های بزرگ. برای فایل CSV یا Excel از «ورود فایل» در صفحه مخاطبان استفاده کنید.
       </p>
 

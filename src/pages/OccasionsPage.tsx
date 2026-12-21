@@ -244,17 +244,17 @@ export default function OccasionsPage() {
               <Send size={19} />
             </span>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-ink">صف امروز</p>
+              <p className="text-[16px] font-bold text-ink">صف امروز</p>
               <p className="mt-0.5 text-[12px] leading-5 text-muted">{plan.policyTitle}</p>
             </div>
           </div>
           <div className="mt-3 flex items-end gap-1.5">
-            <span className="text-[30px] font-extrabold leading-9 text-occasions">{digitsFa(plan.usedToday)}</span>
-            <span className="pb-1 text-[13px] text-muted">
+            <span className="text-[28px] font-extrabold leading-9 text-occasions">{digitsFa(plan.usedToday)}</span>
+            <span className="pb-1 text-[14px] text-muted">
               از {plan.cap === null ? '—' : plan.cap.toLocaleString('fa-IR')} پیامک امروز
             </span>
           </div>
-          <p className="mt-1 text-[13px] leading-6 text-muted">
+          <p className="mt-1 text-[14px] leading-6 text-muted">
             ارسال فقط {SEND_WINDOW_LABEL}. وقتی سقف پر شود، یادآوری سررسیدها پیش از تبریک تولدها ارسال می‌شوند.
           </p>
           <div className="mt-3">
@@ -271,7 +271,7 @@ export default function OccasionsPage() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-tools-soft text-tools">
               <ListChecks size={19} />
             </span>
-            <p className="text-[15px] font-bold text-ink">قواعد این بخش</p>
+            <p className="text-[16px] font-bold text-ink">قواعد این بخش</p>
           </div>
           <ul className="mt-3 space-y-1.5 text-[14px] leading-6 text-muted">
             <li>• تبریک تولد فقط در همان روز تا ساعت ۲۰:۰۰ ارسال می‌شود؛ دیرکرد پذیرفته نیست.</li>
@@ -317,7 +317,7 @@ export default function OccasionsPage() {
             </Callout>
           ) : (
             <>
-              <p className="text-[13px] leading-6 text-muted">
+              <p className="text-[14px] leading-6 text-muted">
                 سیم‌کارت: سیم {digitsFa(selectedSim.slot)} — {selectedSim.operator} • {plan.rows.filter((r) => r.runDate === today && (r.status === 'ready' || r.status === 'late') && !r.autoDisabled).length.toLocaleString('fa-IR')} مورد آماده امروز
               </p>
               {(() => {
@@ -325,7 +325,7 @@ export default function OccasionsPage() {
                   (r) => r.runDate === today && (r.status === 'ready' || r.status === 'late') && !r.autoDisabled,
                 );
                 if (pending.length === 0) {
-                  return <p className="rounded-[12px] bg-warm px-3 py-2.5 text-[13px] text-muted">امروز مورد آماده‌ای برای ارسال خودکار نیست؛ با فعال‌سازی، موارد روزهای بعد یک‌بار ارسال می‌شوند.</p>;
+                  return <p className="rounded-[12px] bg-warm px-3 py-2.5 text-[14px] text-muted">امروز مورد آماده‌ای برای ارسال خودکار نیست؛ با فعال‌سازی، موارد روزهای بعد یک‌بار ارسال می‌شوند.</p>;
                 }
                 return (
                   <ul className="max-h-60 space-y-2 overflow-y-auto">
@@ -333,7 +333,7 @@ export default function OccasionsPage() {
                       const est = smsEstimate(row.messageText);
                       const cost = estimateSmsCost(selectedSim, est.encoding, est.segments, Boolean(settings.smsPackageActive));
                       return (
-                        <li key={`${row.key}|${row.runDate}`} className="rounded-[12px] border border-line bg-warm/50 p-2.5 text-[13px] leading-6">
+                        <li key={`${row.key}|${row.runDate}`} className="rounded-[12px] border border-line bg-warm/50 p-2.5 text-[14px] leading-6">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-medium text-ink">{row.name} · {row.kind === 'due' ? row.title : 'تولد'}</span>
                             <span className="text-muted">{digitsFa(est.segments)} بخش • {settings.smsPackageActive ? 'بدون هزینه' : cost == null ? 'هزینه نامشخص' : `حدود ${cost.toLocaleString('fa-IR', { maximumFractionDigits: 1 })} تومان`}</span>
@@ -350,8 +350,8 @@ export default function OccasionsPage() {
         </div>
       </Modal>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.15fr]">
-        <Card className="h-fit p-4">
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Card className="h-fit min-w-0 p-4">
           <SectionTitle title="افزودن مناسبت" subtitle="رویداد را به یک مخاطب دفترچه تلفن وصل کنید." />
 
           <div className="mb-4 flex gap-1.5">
@@ -489,31 +489,26 @@ export default function OccasionsPage() {
           </Button>
         </Card>
 
-        <div className="space-y-3">
-          <Card className="p-4">
+        <div className="min-w-0 space-y-3">
+          <Card className="min-w-0 p-4">
             <SectionTitle title="مناسبت‌های ثبت‌شده" subtitle={`${digitsFa(occasions.length)} رویداد`} />
             {occasions.length === 0 ? (
               <p className="py-4 text-center text-[14px] text-muted">هنوز مناسبت یا سررسیدی ثبت نشده است.</p>
             ) : (
               <ul className="divide-y divide-line-soft">
                 {occasions.map((o) => (
-                  <li key={o.id} className="flex items-start gap-3 py-3">
+                  <li key={o.id} className="flex flex-wrap items-start gap-x-3 py-3">
                     <JalaliTile
                       jm={o.jalali.month}
                       jd={o.jalali.day}
                       tone={o.kind === 'due' ? 'tools' : 'occasions'}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold leading-6 text-ink">
+                      <p className="truncate text-[16px] font-semibold leading-6 text-ink">
                         {o.name}
-                        <span className="mr-1.5 text-[13px] font-normal text-muted">
+                        <span className="mr-1.5 text-[14px] font-normal text-muted">
                           {o.kind === 'due' ? `— ${o.title}` : '— تولد'}
                         </span>
-                      </p>
-                      <p className="mt-0.5 text-[12px] leading-5 text-muted">
-                        {digitsFa(o.jalali.day)} {JALALI_MONTHS[o.jalali.month - 1]}
-                        {o.jalali.year ? ` ${digitsFa(o.jalali.year)}` : ' (هر سال)'} ·{' '}
-                        {o.offsets.map(offsetLabel).join('، ')}
                       </p>
                       {o.kind === 'birthday' && o.discount?.enabled && (
                         <Badge tone="info" className="mt-1">
@@ -524,7 +519,7 @@ export default function OccasionsPage() {
                     <button
                       type="button"
                       aria-label="حذف مناسبت"
-                      className="mt-1 text-muted hover:text-error"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-muted hover:bg-error/5 hover:text-error"
                       onClick={() => {
                         deleteOccasion(o.id);
                         notify('مناسبت حذف شد.', 'info');
@@ -532,6 +527,11 @@ export default function OccasionsPage() {
                     >
                       <Trash2 size={16} />
                     </button>
+                    <p className="mt-1 w-full truncate text-[12px] leading-5 text-muted">
+                      {digitsFa(o.jalali.day)} {JALALI_MONTHS[o.jalali.month - 1]}
+                      {o.jalali.year ? ` ${digitsFa(o.jalali.year)}` : ' (هر سال)'} ·{' '}
+                      {o.offsets.map(offsetLabel).join('، ')}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -567,20 +567,21 @@ export default function OccasionsPage() {
                             </p>
                             <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-                            <span>{offsetLabel(r.offset)}</span>
-                            <span>· رویداد: {formatJalali(`${r.eventDate}T12:00:00`)}</span>
+                          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">
+                            <span className="min-w-0 max-w-full truncate">
+                              {offsetLabel(r.offset)} · رویداد: {formatJalali(`${r.eventDate}T12:00:00`)}
+                            </span>
                             {r.lateDays > 0 && <span>· دیرکرد {digitsFa(r.lateDays)} روز</span>}
                             {r.discountCode && <span className="ltr font-medium text-info">{r.discountCode}</span>}
                           </div>
                           {r.autoDisabled && (
-                            <p className="mt-1 text-[13px] leading-5 text-muted">ارسال خودکار برای این مخاطب خاموش است؛ ارسال دستی ممکن است.</p>
+                            <p className="mt-1 text-[14px] leading-5 text-muted">ارسال خودکار برای این مخاطب خاموش است؛ ارسال دستی ممکن است.</p>
                           )}
-                          {r.reason && <p className="mt-1 text-[13px] leading-5 text-warning">{r.reason}</p>}
-                          {r.note && <p className="mt-1 text-[13px] leading-5 text-info">{r.note}</p>}
+                          {r.reason && <p className="mt-1 text-[14px] leading-5 text-warning">{r.reason}</p>}
+                          {r.note && <p className="mt-1 text-[14px] leading-5 text-info">{r.note}</p>}
                           <details className="mt-1">
-                            <summary className="cursor-pointer text-[13px] text-evergreen">متن پیام</summary>
-                            <p className="mt-1 rounded-[8px] bg-warm px-2 py-1.5 text-[13px] leading-6">{r.messageText}</p>
+                            <summary className="flex min-h-[44px] cursor-pointer items-center text-[14px] text-evergreen">متن پیام</summary>
+                            <p className="mt-1 rounded-[8px] bg-warm px-2 py-1.5 text-[14px] leading-6">{r.messageText}</p>
                           </details>
                         </li>
                       ))}

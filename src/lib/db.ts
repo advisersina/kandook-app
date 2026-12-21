@@ -1,7 +1,7 @@
 import type { DbShape } from './types';
 
 const DB_NAME = 'kandook-local';
-/** v6 adds personal follow-ups. v7 reserves the next schema version for Yarmak Pro data. Existing stores are never dropped. */
+/** v6 adds personal follow-ups. v7 is the current schema for Yarmak Pro data. Existing stores are never dropped. */
 export const DB_VERSION = 7;
 export const STORES = [
   'contacts',
@@ -33,10 +33,17 @@ function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     if (!('indexedDB' in globalThis)) {
+      dbPromise = null;
       reject(new Error('IndexedDB پشتیبانی نمی‌شود'));
       return;
     }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const fail = (error: Error) => {
+      // Clear the cached promise so a later call can retry, for example after
+      // another tab releases an older v6 connection that blocked the v6 to v7 upgrade.
+      dbPromise = null;
+      reject(error);
+    };
     req.onupgradeneeded = () => {
       const db = req.result;
       STORES.forEach((name) => {
@@ -69,9 +76,18 @@ function openDb(): Promise<IDBDatabase> {
         ensureIndex('followUps', 'status', 'status');
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('خطای پایگاه داده محلی'));
-    req.onblocked = () => reject(new Error('پایگاه داده محلی توسط پنجره دیگری قفل شده است.'));
+    req.onsuccess = () => {
+      const db = req.result;
+      // When another tab opens a newer schema version (for example v6 to v7),
+      // close this connection so the upgrade is not blocked. The next call reopens it.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => fail(req.error ?? new Error('خطای پایگاه داده محلی'));
+    req.onblocked = () => fail(new Error('پایگاه داده محلی توسط پنجره دیگری قفل شده است.'));
   });
   return dbPromise;
 }

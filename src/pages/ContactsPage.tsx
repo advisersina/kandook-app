@@ -251,7 +251,7 @@ export default function ContactsPage() {
           >
             گروه‌ها
           </Button>
-          <span className="mr-auto whitespace-nowrap text-[13px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
+          <span className="mr-auto whitespace-nowrap text-[14px] text-muted">{list.length.toLocaleString('fa-IR')} نتیجه</span>
         </div>
         {duplicateIds.size > 0 && (
           <div className="mt-2.5">
@@ -365,14 +365,14 @@ export default function ContactsPage() {
       {selected.length > 0 && (
         <div className="fixed inset-x-3 bottom-[74px] z-40 mx-auto flex max-w-lg flex-wrap items-center gap-2 rounded-[15px] border border-forest/20 bg-night px-3 py-2.5 text-white shadow-lg lg:bottom-6 lg:left-6 lg:right-auto">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[13px]">{selected.length.toLocaleString('fa-IR')}</span>
+            <span className="ltr rounded-full bg-white/15 px-2 py-0.5 text-[14px]">{selected.length.toLocaleString('fa-IR')}</span>
             <span className="whitespace-nowrap text-[14px]">مخاطب انتخاب شد</span>
           </div>
           <div className="mr-auto flex flex-wrap items-center justify-end gap-1">
             <button
               type="button"
               onClick={exportCsv}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[13px] text-white hover:bg-white/10"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[14px] text-white hover:bg-white/10"
             >
               خروجی CSV
             </button>
@@ -382,7 +382,7 @@ export default function ContactsPage() {
                 setSelected([]);
                 notify('انتخاب پاک شد.', 'info');
               }}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[13px] text-white/70 hover:bg-white/10"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] px-3 py-2 text-[14px] text-white/70 hover:bg-white/10"
             >
               لغو
             </button>
@@ -507,7 +507,7 @@ export default function ContactsPage() {
           </Button>
         }
       >
-        <p className="mb-3 text-[13px] leading-6 text-muted">
+        <p className="mb-3 text-[14px] leading-6 text-muted">
           پرونده اصلی را انتخاب کنید. اطلاعات پرونده‌های دیگر با آن یکی می‌شود و لغو عضویت حفظ می‌شود. این کار قابل بازگشت نیست.
         </p>
         <div className="space-y-4">
@@ -585,7 +585,7 @@ export default function ContactsPage() {
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: g.color }} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-medium">{g.name}</p>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[14px] text-muted">
                     {contacts.filter((c) => contactGroupIds(c).includes(g.id)).length.toLocaleString('fa-IR')} مخاطب • {g.description || 'بدون توضیح'}
                   </p>
                 </div>
@@ -595,7 +595,7 @@ export default function ContactsPage() {
                     deleteGroup(g.id);
                     notify('گروه حذف شد؛ مخاطبانش بدون گروه شدند.', 'info');
                   }}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[12px] px-2 text-[13px] text-error hover:bg-error/5"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[12px] px-2 text-[14px] text-error hover:bg-error/5"
                 >
                   حذف
                 </button>
@@ -625,7 +625,7 @@ function StatBox({ label, value, tone = 'contacts' }: { label: string; value: nu
   return (
     <div className={`rounded-[18px] border px-3 py-3 ${map[tone]}`}>
       <p className="text-[12px] font-medium leading-5 opacity-90">{label}</p>
-      <p className="mt-0.5 text-[24px] font-extrabold leading-8">{value.toLocaleString('fa-IR')}</p>
+      <p className="mt-0.5 text-[22px] font-extrabold leading-8">{value.toLocaleString('fa-IR')}</p>
     </div>
   );
 }
@@ -679,23 +679,23 @@ function ContactRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[15px] font-semibold leading-6 text-ink">
+            <span className="text-[16px] font-semibold leading-6 text-ink">
               {c.favorite && <Star size={12} className="ml-1 inline fill-warning text-warning" aria-label="موردعلاقه" />}
               {fullName || 'بدون نام'}
             </span>
-            <span className="ltr text-[11px] leading-5 text-muted">{formatPhone(c.phone)}</span>
+            <span className="ltr text-[12px] leading-5 text-muted">{formatPhone(c.phone)}</span>
             {contactGroups.slice(0, 2).map((group) => (
               <span
                 key={group.id}
-                className="inline-flex items-center gap-1 rounded-full bg-contacts-soft px-2 py-0.5 text-[11px] font-medium leading-5 text-contacts"
+                className="inline-flex items-center gap-1 rounded-full bg-contacts-soft px-2 py-0.5 text-[12px] font-medium leading-5 text-contacts"
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: group.color }} />
                 {group.name}
               </span>
             ))}
-            {contactGroups.length > 2 && <span className="text-[11px] text-muted">+{contactGroups.length - 2}</span>}
+            {contactGroups.length > 2 && <span className="text-[12px] text-muted">+{contactGroups.length - 2}</span>}
             {(c.tags ?? []).map((tag) => (
-              <span key={tag} className="rounded-full bg-warm px-2 py-0.5 text-[11px] leading-5 text-muted">#{tag}</span>
+              <span key={tag} className="rounded-full bg-warm px-2 py-0.5 text-[12px] leading-5 text-muted">#{tag}</span>
             ))}
             {duplicate && <Badge tone="warning" className="!py-0 !text-[12px]">شماره تکراری</Badge>}
           </span>

@@ -309,7 +309,7 @@ export default function InboxPage() {
           centerActive
         />
         {tab === 'priority' && (
-          <p className="rounded-[14px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5 text-[13px] leading-6 text-ink/80">
+          <p className="rounded-[14px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5 text-[14px] leading-6 text-ink/80">
             <Star size={13} className="ml-1 inline fill-warning text-warning" />
             «پیام‌های مهم» یک نمای جداگانه روی هر سه صندوق است، نه دسته چهارم. نشانه‌های متن فقط اولویت را پیشنهاد می‌دهند و هویت فرستنده را تأیید نمی‌کنند.
           </p>
@@ -339,7 +339,7 @@ export default function InboxPage() {
           </div>
         )}
         {undoMove && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[13px] text-ink/80">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-forest/15 bg-forest/[0.04] px-3 py-2.5 text-[14px] text-ink/80">
             <span>انتقال اخیر را می‌توانید بازگردانید.</span>
             <Button size="sm" variant="outline" icon={<Undo2 size={14} />} onClick={undoLastMove}>
               بازگردانی
@@ -431,7 +431,7 @@ export default function InboxPage() {
 
       <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title="مدیریت قواعد فرستنده">
         <div className="space-y-3 text-[14px]">
-          <p className="text-[13px] leading-5 text-muted">
+          <p className="text-[14px] leading-5 text-muted">
             قواعد ذخیره‌شده تعیین می‌کنند پیام‌های هر فرستنده در کدام صندوق نمایش داده شوند. حذف یک قاعده، دسته‌بندی را دوباره بر پایه محتوا محاسبه می‌کند.
           </p>
           {senderRules.length === 0 ? (
@@ -487,7 +487,7 @@ export default function InboxPage() {
         }
       >
         <div className="space-y-3">
-          <p className="rounded-[14px] border border-line bg-warm/50 px-3 py-2.5 text-[13px] leading-6 text-muted">
+          <p className="rounded-[14px] border border-line bg-warm/50 px-3 py-2.5 text-[14px] leading-6 text-muted">
             به دلیل محدودیت امنیتی گوگل، یارمک صندوق پیامک گوشی را مستقیم نمی‌خواند. متن پیامک دریافتی را از برنامه پیام‌رسان کپی کنید و اینجا وارد کنید. پیام فقط روی همین دستگاه ذخیره می‌شود.
           </p>
           <Field label="فرستنده" required hint="شماره موبایل، کد کوتاه یا نام فرستنده">
@@ -506,7 +506,7 @@ export default function InboxPage() {
             />
           </Field>
           {manualError && (
-            <p className="text-[13px] leading-6 text-error" role="alert">
+            <p className="text-[14px] leading-6 text-error" role="alert">
               {manualError}
             </p>
           )}
@@ -555,19 +555,19 @@ function ConversationRow({
             ) : inbox?.bucket === 'advertising' ? (
               <Megaphone size={19} strokeWidth={1.9} aria-hidden />
             ) : (
-              <span className="text-[15px] font-bold">{(c.name || '؟').slice(0, 1)}</span>
+              <span className="text-[16px] font-bold">{(c.name || '؟').slice(0, 1)}</span>
             )}
             {c.unread > 0 && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-warning" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <p className={`truncate text-[15px] leading-6 ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
+              <p className={`truncate text-[16px] leading-6 ${c.unread > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || 'بدون نام'}</p>
               {inbox?.priority && <Star size={12} className="shrink-0 fill-warning text-warning" aria-label="پیام مهم" />}
-              <span className="ltr shrink-0 text-[11px] text-muted">{formatPhone(c.phone)}</span>
-              <span className="mr-auto shrink-0 text-[11px] text-muted">{relativeTime(c.updatedAt)}</span>
+              <span className="ltr shrink-0 text-[12px] text-muted">{formatPhone(c.phone)}</span>
+              <span className="mr-auto shrink-0 text-[12px] text-muted">{relativeTime(c.updatedAt)}</span>
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-2">
-              <p className={`min-w-0 flex-1 truncate text-[13px] leading-6 ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
+              <p className={`min-w-0 flex-1 truncate text-[14px] leading-6 ${c.unread > 0 ? 'text-ink' : 'text-muted'}`}>
                 {last?.direction === 'out' && <span className="text-muted">شما: </span>}
                 {last?.body ?? 'بدون پیام'}
               </p>
@@ -592,7 +592,7 @@ function ConversationRow({
               {inbox?.manual && <Badge tone="neutral" className="!py-0 !text-[12px]">دسته دستی</Badge>}
               {c.archived && <Badge tone="neutral" className="!py-0 !text-[12px]">بایگانی</Badge>}
               {c.unread > 0 && (
-                <span className={`ltr mr-auto rounded-full px-1.5 text-[11px] font-semibold leading-5 text-white ${rowStyle.unread}`}>
+                <span className={`ltr mr-auto rounded-full px-1.5 text-[12px] font-semibold leading-5 text-white ${rowStyle.unread}`}>
                   {c.unread.toLocaleString('fa-IR')}
                 </span>
               )}

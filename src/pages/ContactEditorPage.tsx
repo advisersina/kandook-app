@@ -131,8 +131,8 @@ export default function ContactEditorPage() {
       <Card className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
-            <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
+            <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
+            <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
               {existing ? 'پرونده مخاطب فقط در حافظه محلی این دستگاه به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
             </p>
           </div>
@@ -205,7 +205,7 @@ export default function ContactEditorPage() {
                 </button>
               );
             })}
-            {groups.length === 0 && <span className="text-[13px] text-muted">هنوز گروهی نساخته‌اید. از صفحه مخاطبان گروه بسازید.</span>}
+            {groups.length === 0 && <span className="text-[14px] text-muted">هنوز گروهی نساخته‌اید. از صفحه مخاطبان گروه بسازید.</span>}
           </div>
         </div>
 
@@ -216,7 +216,7 @@ export default function ContactEditorPage() {
               {(form.customFields ?? []).map((field, index) => (
                 <div key={`${field.label}-${index}`} className="flex items-center gap-2 rounded-[12px] border border-line bg-card px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] text-muted">{field.label}</p>
+                    <p className="text-[14px] text-muted">{field.label}</p>
                     <p className="truncate text-[14px]">{field.value}</p>
                   </div>
                   <button
@@ -232,8 +232,8 @@ export default function ContactEditorPage() {
             </div>
           )}
           <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
-            <Input value={newField.label} onChange={(e) => setNewField((s) => ({ ...s, label: e.target.value }))} placeholder="عنوان فیلد" className="!h-10 !text-[14px]" />
-            <Input value={newField.value} onChange={(e) => setNewField((s) => ({ ...s, value: e.target.value }))} placeholder="مقدار" className="!h-10 !text-[14px]" />
+            <Input value={newField.label} onChange={(e) => setNewField((s) => ({ ...s, label: e.target.value }))} placeholder="عنوان فیلد" className="!text-[14px]" />
+            <Input value={newField.value} onChange={(e) => setNewField((s) => ({ ...s, value: e.target.value }))} placeholder="مقدار" className="!text-[14px]" />
             <Button
               size="sm"
               variant="outline"
@@ -263,7 +263,7 @@ export default function ContactEditorPage() {
               <div className="flex h-12 items-center rounded-field border border-line bg-card px-3">
                 <Badge tone={CONSENT_LABELS[form.consent].tone}>{CONSENT_LABELS[form.consent].label}</Badge>
                 <button
-                  className="mr-auto text-[13px] text-evergreen"
+                  className="mr-auto text-[14px] text-evergreen"
                   onClick={() => update({ consentDate: isoNow() })}
                   type="button"
                 >
@@ -281,7 +281,7 @@ export default function ContactEditorPage() {
               description="مخاطب در فهرست سراسری عدم ارسال قرار می‌گیرد و در هیچ کمپینی قابل انتخاب نیست."
             />
             {form.unsubscribed && form.unsubscribedAt && (
-              <p className="mt-1 text-[13px] text-muted">تاریخ لغو عضویت: {formatJalali(form.unsubscribedAt)}</p>
+              <p className="mt-1 text-[14px] text-muted">تاریخ لغو عضویت: {formatJalali(form.unsubscribedAt)}</p>
             )}
           </div>
 
@@ -302,7 +302,7 @@ export default function ContactEditorPage() {
         </div>
 
         {existing && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[14px] text-muted">
             <Badge tone="neutral">منبع: {SOURCE_LABELS[existing.source]}</Badge>
             <span>تاریخ ثبت: {formatJalali(existing.createdAt)}</span>
             <span className="ltr">{formatPhone(existing.phone)}</span>
@@ -339,7 +339,7 @@ export default function ContactEditorPage() {
                     <span className="ltr">{formatJalali(m.at, true)}</span>
                   </div>
                   <p className="mt-1 line-clamp-2 text-[14px] leading-6 text-ink/80">{m.body}</p>
-                  <Link to={`/inbox/${m.conversationId}`} className="mt-1 inline-block text-[13px] text-evergreen hover:underline">مشاهده گفتگو</Link>
+                  <Link to={`/inbox/${m.conversationId}`} className="mt-1 inline-block text-[14px] text-evergreen hover:underline">مشاهده گفتگو</Link>
                 </li>
               ))}
             </ul>

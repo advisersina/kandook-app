@@ -115,7 +115,7 @@ export function SectionTitle({
     <div className="mb-3 flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-[18px] font-bold text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[15px] leading-7 text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-[16px] leading-7 text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -218,8 +218,8 @@ export const TextArea = React.forwardRef<
 
 export function Select({ className = '', children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <div className="relative">
-      <select {...rest} className={`field appearance-none pl-10 ${className}`}>
+    <div className="relative min-w-0">
+      <select {...rest} className={`field min-w-0 appearance-none pl-10 ${className}`}>
         {children}
       </select>
       <ChevronDown
@@ -858,16 +858,16 @@ function DateTileShell({
   className: string;
 }) {
   const style = TONE_STYLE[tone];
-  const dims = size === 'sm' ? 'h-10 w-10 rounded-[12px]' : 'h-12 w-12 rounded-[14px]';
+  const dims = size === 'sm' ? 'min-h-10 min-w-10 rounded-[12px] px-1' : 'min-h-12 min-w-12 rounded-[14px] px-1.5';
   return (
     <span
       aria-hidden
       className={`flex shrink-0 flex-col items-center justify-center ${dims} ${style.soft} ${style.text} ${className}`}
     >
-      <span className={`${size === 'sm' ? 'text-[15px]' : 'text-[18px]'} font-extrabold leading-5`}>
+      <span className={`${size === 'sm' ? 'text-[16px]' : 'text-[18px]'} font-extrabold leading-5`}>
         {jd.toLocaleString('fa-IR')}
       </span>
-      <span className={`${size === 'sm' ? 'text-[9px]' : 'text-[10px]'} font-medium leading-4 opacity-80`}>
+      <span className="w-full truncate whitespace-nowrap text-center text-[12px] font-medium leading-4 opacity-80">
         {JALALI_MONTHS[jm - 1]}
       </span>
     </span>
@@ -932,8 +932,8 @@ export function PageHeader({
     return (
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[24px]">{title}</h1>
-          {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">{subtitle}</p>}
+          <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[22px]">{title}</h1>
+          {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">{subtitle}</p>}
         </div>
         {actions && (
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">{actions}</div>
@@ -962,8 +962,8 @@ export function PageHeader({
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[24px]">{title}</h1>
-            {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">{subtitle}</p>}
+            <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[22px]">{title}</h1>
+            {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">{subtitle}</p>}
           </div>
         </div>
         {actions && (

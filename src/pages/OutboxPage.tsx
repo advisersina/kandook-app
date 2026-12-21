@@ -111,8 +111,8 @@ export default function OutboxPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <p className="truncate text-[14px] font-medium">{m.name || 'بدون نام'}</p>
-                      <span className="ltr shrink-0 text-[13px] text-muted">{formatPhone(m.phone)}</span>
-                      <span className="mr-auto shrink-0 text-[13px] text-muted">{relativeTime(m.at)}</span>
+                      <span className="ltr shrink-0 text-[14px] text-muted">{formatPhone(m.phone)}</span>
+                      <span className="mr-auto shrink-0 text-[14px] text-muted">{relativeTime(m.at)}</span>
                     </div>
                     <p className="mt-1 truncate text-[14px] text-muted">{m.body}</p>
                     <div className="mt-1.5 flex items-center gap-1.5">
@@ -133,7 +133,7 @@ export default function OutboxPage() {
             <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-tools-soft text-tools" aria-hidden>
               <CalendarHeart size={16} />
             </span>
-            <h2 className="text-[15px] font-semibold">ارسال‌های مناسبت</h2>
+            <h2 className="text-[16px] font-semibold">ارسال‌های مناسبت</h2>
           </div>
           <Card className="list-rise divide-y divide-line-soft overflow-hidden">
             {sends.slice(0, 50).map((s) => (
@@ -144,7 +144,7 @@ export default function OutboxPage() {
                     <p className="truncate text-[14px] font-medium">{s.name}</p>
                     <Badge tone={OCCASION_TONE[s.status]}>{s.status === 'sent' ? 'ارسال‌شده' : s.status === 'missed' ? 'از دست رفته' : 'متوقف'}</Badge>
                   </div>
-                  <p className="mt-0.5 text-[13px] text-muted">
+                  <p className="mt-0.5 text-[14px] text-muted">
                     {s.kind === 'due' ? 'یادآوری' : 'تبریک'} • {relativeTime(s.at)}
                   </p>
                 </div>

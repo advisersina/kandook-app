@@ -47,10 +47,10 @@ export default function CompliancePage() {
                   <ShieldCheck size={18} />
                 </span>
                 <div>
-                  <p className="text-[15px] font-semibold">
+                  <p className="text-[16px] font-semibold">
                     {p.operator} • {p.lineType}
                   </p>
-                  <p className="mt-0.5 text-[13px] text-muted">{p.country}</p>
+                  <p className="mt-0.5 text-[14px] text-muted">{p.country}</p>
                 </div>
               </div>
               <div className="flex flex-col items-end gap-1">
@@ -62,7 +62,7 @@ export default function CompliancePage() {
             </div>
 
             <div className="mt-3 rounded-[13px] border border-tools/15 bg-tools-soft/50 px-3 py-2.5">
-              <p className="text-[13px] text-muted">سقف ارسال روزانه</p>
+              <p className="text-[14px] text-muted">سقف ارسال روزانه</p>
               <p className="mt-0.5 text-[16px] font-bold text-tools">
                 {p.dailyLimit != null ? `${digitsFa(p.dailyLimit)} پیامک` : 'نامشخص'}
               </p>
@@ -75,7 +75,7 @@ export default function CompliancePage() {
               <Detail label="تعرفه" value={p.cost || 'ثبت نشده'} />
             </dl>
 
-            {p.notes && <p className="mt-2 rounded-[12px] bg-tools-soft/40 px-2.5 py-1.5 text-[13px] leading-6 text-muted">{p.notes}</p>}
+            {p.notes && <p className="mt-2 rounded-[12px] bg-tools-soft/40 px-2.5 py-1.5 text-[14px] leading-6 text-muted">{p.notes}</p>}
           </Card>
         ))}
       </div>
@@ -86,9 +86,9 @@ export default function CompliancePage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <MessageSquare size={17} />
           </span>
-          <p className="text-[15px] font-semibold">پیشنهاد از پیامک اپراتور (فقط پیشنهاد)</p>
+          <p className="text-[16px] font-semibold">پیشنهاد از پیامک اپراتور (فقط پیشنهاد)</p>
         </div>
-        <p className="mt-2 text-[13px] leading-6 text-muted">
+        <p className="mt-2 text-[14px] leading-6 text-muted">
           متن پیامک اپراتور را اینجا بچسبانید. یارمک فقط پیشنهاد می‌دهد و هیچ چیز را خودکار عوض نمی‌کند. اعمال تغییرات
           فقط توسط مالک و از طریق فایل به‌روزرسانی انجام می‌شود.
         </p>
@@ -102,9 +102,9 @@ export default function CompliancePage() {
         </div>
         {numbers.length > 0 && (
           <div className="mt-3 rounded-[13px] border border-warning/30 bg-warning/[0.07] px-3 py-2.5">
-            <p className="text-[13px] font-medium text-warning">اعداد یافت‌شده (پیشنهاد):</p>
-            <p className="ltr mt-1 text-[13px] leading-6 text-muted">{numbers.join(' ، ')}</p>
-            <p className="mt-1 text-[13px] leading-5 text-muted">
+            <p className="text-[14px] font-medium text-warning">اعداد یافت‌شده (پیشنهاد):</p>
+            <p className="ltr mt-1 text-[14px] leading-6 text-muted">{numbers.join(' ، ')}</p>
+            <p className="mt-1 text-[14px] leading-5 text-muted">
               این موارد فقط پیشنهاد هستند و به‌صورت خودکار اعمال نمی‌شوند.
             </p>
           </div>
@@ -118,16 +118,16 @@ export default function CompliancePage() {
             <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <Ban size={17} />
             </span>
-            <p className="text-[15px] font-semibold">فهرست سراسری عدم ارسال</p>
+            <p className="text-[16px] font-semibold">فهرست سراسری عدم ارسال</p>
           </div>
           <Badge tone="neutral">{suppression.length.toLocaleString('fa-IR')} شماره</Badge>
         </div>
-        <p className="mt-2 text-[13px] leading-6 text-muted">
+        <p className="mt-2 text-[14px] leading-6 text-muted">
           شماره‌های این فهرست در هیچ کمپینی ارسال نمی‌شوند. لغو عضویت مخاطب هم به‌صورت خودکار اینجا ثبت می‌شود. تحویل ناموفق به‌معنای لغو عضویت نیست.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1.2fr_auto]">
-          <Input value={suppressPhone} onChange={(e) => setSuppressPhone(e.target.value)} placeholder="09xxxxxxxxx" className="ltr text-left !h-10 !text-[14px]" inputMode="tel" />
-          <Input value={suppressReason} onChange={(e) => setSuppressReason(e.target.value)} placeholder="دلیل (اختیاری)" className="!h-10 !text-[14px]" />
+          <Input value={suppressPhone} onChange={(e) => setSuppressPhone(e.target.value)} placeholder="09xxxxxxxxx" className="ltr text-left !text-[14px]" inputMode="tel" />
+          <Input value={suppressReason} onChange={(e) => setSuppressReason(e.target.value)} placeholder="دلیل (اختیاری)" className="!text-[14px]" />
           <Button
             size="sm"
             variant="outline"
@@ -163,7 +163,7 @@ export default function CompliancePage() {
                 <button
                   type="button"
                   onClick={() => removeSuppression(entry.id)}
-                  className="shrink-0 text-[13px] text-error hover:underline"
+                  className="shrink-0 text-[14px] text-error hover:underline"
                 >
                   حذف از فهرست
                 </button>
@@ -186,7 +186,7 @@ export default function CompliancePage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <Clock size={17} />
           </span>
-          <p className="text-[15px] font-semibold">اصل غیرقابل مذاکره</p>
+          <p className="text-[16px] font-semibold">اصل غیرقابل مذاکره</p>
         </div>
         <p className="mt-2 text-[14px] leading-7 text-muted">
           بدون سقف روزانه معتبر، ارسال انبوه شروع نمی‌شود. یارمک هیچ سازوکاری برای دور زدن محدودیت اپراتور یا شناسایی اسپم

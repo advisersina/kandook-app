@@ -163,7 +163,7 @@ export default function FollowUpsPage() {
             description={TAB_EMPTY[tab]}
             action={
               tab !== 'done' ? (
-                <Link to="/inbox" className="text-[14px] font-medium text-gold-ink underline decoration-dotted">
+                <Link to="/inbox" className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-gold-ink underline decoration-dotted">
                   رفتن به صندوق پیام‌ها
                 </Link>
               ) : undefined
@@ -193,7 +193,7 @@ export default function FollowUpsPage() {
                       {item.text}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] leading-5 text-muted">
                       <span className="inline-flex items-center gap-1">
                         <CalendarClock size={12} className="shrink-0" />
                         یادآوری: {formatJalali(item.dueAt, true)}

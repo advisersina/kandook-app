@@ -36,7 +36,7 @@ function Metric({
   return (
     <div className={`rounded-[16px] border px-3 py-2.5 text-center transition ${surface}`}>
       <p className={`text-[18px] font-bold leading-7 ${color}`}>{digitsFa(value)}</p>
-      <p className="text-[13px] text-muted">{label}</p>
+      <p className="text-[14px] text-muted">{label}</p>
       {hint && <p className="mt-0.5 text-[12px] leading-4 text-muted">{hint}</p>}
     </div>
   );
@@ -72,9 +72,9 @@ function ReportCard({
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] ${style.soft} ${style.text}`} aria-hidden>
           {icon}
         </span>
-        <p className="text-[15px] font-semibold">{title}</p>
+        <p className="text-[16px] font-semibold">{title}</p>
       </div>
-      <p className="mt-2 text-[13px] leading-6 text-muted">{description}</p>
+      <p className="mt-2 text-[14px] leading-6 text-muted">{description}</p>
       <div className="mt-2">{children}</div>
     </Card>
   );

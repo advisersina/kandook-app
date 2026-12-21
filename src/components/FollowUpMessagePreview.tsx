@@ -25,7 +25,7 @@ export function FollowUpMessagePreview({
   const cost = sim ? estimateSmsCost(sim, estimate.encoding, segments, smsPackageActive) : null;
   return (
     <div className="rounded-[16px] border border-evergreen/25 bg-evergreen-soft/60 p-3.5">
-      <p className="mb-2 flex items-center gap-1.5 text-[15px] font-semibold text-forest">
+      <p className="mb-2 flex items-center gap-1.5 text-[16px] font-semibold text-forest">
         <FileText size={15} /> پیش‌نمایش پیگیری
       </p>
       <dl className="space-y-1.5 text-[14px] leading-6">

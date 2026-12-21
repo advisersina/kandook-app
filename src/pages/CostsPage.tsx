@@ -57,9 +57,9 @@ export default function CostsPage() {
             <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <Banknote size={17} />
             </span>
-            <p className="text-[15px] font-semibold">بستهٔ پیامکی</p>
+            <p className="text-[16px] font-semibold">بستهٔ پیامکی</p>
           </div>
-          <p className="mt-2 text-[13px] leading-6 text-muted">
+          <p className="mt-2 text-[14px] leading-6 text-muted">
             اگر بستهٔ پیامکی فعال است، همهٔ هزینه‌ها صفر نمایش داده می‌شوند.
           </p>
           <div className="mt-3">
@@ -78,7 +78,7 @@ export default function CostsPage() {
             <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
               <Calculator size={17} />
             </span>
-            <p className="text-[15px] font-semibold">محاسبهٔ هزینهٔ یک پیام</p>
+            <p className="text-[16px] font-semibold">محاسبهٔ هزینهٔ یک پیام</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Field label="اپراتور">
@@ -109,7 +109,7 @@ export default function CostsPage() {
             <MiniStat label="هزینه (تومان)" value={digitsFa(cost)} />
           </div>
           {packageActive && (
-            <p className="mt-2 text-[13px] text-success">بستهٔ پیامکی فعال است: هزینهٔ صفر.</p>
+            <p className="mt-2 text-[14px] text-success">بستهٔ پیامکی فعال است: هزینهٔ صفر.</p>
           )}
         </Card>
       </div>
@@ -120,7 +120,7 @@ export default function CostsPage() {
           <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-tools-soft text-tools" aria-hidden>
             <Receipt size={17} />
           </span>
-          <p className="text-[15px] font-semibold">تعرفهٔ هر صفحه (تومان، بدون مالیات)</p>
+          <p className="text-[16px] font-semibold">تعرفهٔ هر صفحه (تومان، بدون مالیات)</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[14px]">
@@ -149,7 +149,7 @@ export default function CostsPage() {
           </table>
         </div>
         {packageActive && (
-          <p className="mt-2 text-[13px] text-success">بستهٔ پیامکی فعال است: همهٔ تعرفه‌ها صفر.</p>
+          <p className="mt-2 text-[14px] text-success">بستهٔ پیامکی فعال است: همهٔ تعرفه‌ها صفر.</p>
         )}
       </Card>
     </div>

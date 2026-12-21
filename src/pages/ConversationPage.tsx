@@ -365,12 +365,12 @@ export default function ConversationPage() {
         </div>
 
         {openFollowUp && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-warm/60 px-4 py-2.5 text-[13px]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-warm/60 px-4 py-2.5 text-[14px]">
             <Flag size={14} className="shrink-0 fill-warning text-warning" />
             <span className="min-w-0 flex-1">
               پیگیری باز تا {formatJalali(openFollowUp.dueAt, true)} — {openFollowUp.text}
             </span>
-            <button type="button" onClick={openFollowUpModal} className="inline-flex min-h-9 items-center gap-1 font-medium text-evergreen underline">
+            <button type="button" onClick={openFollowUpModal} className="inline-flex min-h-[44px] items-center gap-1 font-medium text-evergreen underline">
               <BellRing size={13} /> مشاهده و ارسال
             </button>
           </div>
@@ -411,13 +411,13 @@ export default function ConversationPage() {
 
         <div className="border-t border-line p-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[13px] text-muted">
+            <div className="flex items-center gap-1.5 text-[14px] text-muted">
               <span>ارسال از</span>
               <div className="relative">
                 <Select
                   value={selectedSim}
                   onChange={(e) => setSelectedSim(e.target.value)}
-                  className="!h-9 !w-auto !rounded-full !border-line !py-0 !pl-7 !pr-3 !text-[13px]"
+                  className="!w-auto !rounded-full !border-line !py-0 !pl-7 !pr-3 !text-[14px]"
                   aria-label="انتخاب سیم‌کارت"
                 >
                   {sims.length === 0 && <option value="">سیم‌کارتی شناسایی نشده</option>}
@@ -430,7 +430,7 @@ export default function ConversationPage() {
                 <ChevronDown size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
               </div>
             </div>
-            <span className="text-[13px] text-muted">
+            <span className="text-[14px] text-muted">
               {estimate.chars.toLocaleString('fa-IR')} نویسه • {estimate.segments.toLocaleString('fa-IR')} بخش
             </span>
           </div>
@@ -471,7 +471,7 @@ export default function ConversationPage() {
 
           <div className="rounded-[14px] border border-line bg-warm/50 p-3">
             <p className="text-[14px] font-semibold">تغییر دسته‌بندی</p>
-            <p className="mt-1 text-[13px] leading-5 text-muted">تغییر شما برای همین فرستنده ذخیره می‌شود و روی پیام‌های بعدی هم اعمال می‌گردد.</p>
+            <p className="mt-1 text-[14px] leading-5 text-muted">تغییر شما برای همین فرستنده ذخیره می‌شود و روی پیام‌های بعدی هم اعمال می‌گردد.</p>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               {INBOX_BUCKETS.map((bucket: InboxBucket) => (
                 <button
@@ -481,7 +481,7 @@ export default function ConversationPage() {
                     setConversationBucket(conversation.id, bucket);
                     notify(`دسته‌بندی به «${INBOX_BUCKET_LABELS[bucket]}» تغییر کرد.`);
                   }}
-                  className={`min-h-11 rounded-[13px] border px-2 text-[13px] leading-5 transition ${
+                  className={`min-h-11 rounded-[13px] border px-2 text-[14px] leading-5 transition ${
                     inbox.bucket === bucket
                       ? 'border-forest bg-forest text-white'
                       : 'border-line bg-card text-ink/75 hover:border-evergreen/40'
@@ -500,7 +500,7 @@ export default function ConversationPage() {
                   setConversationsBucket([conversation.id], 'organizational');
                   notify('به سازمانی منتقل شد. قاعده برای همین فرستنده ذخیره شد.', 'success');
                 }}
-                className="mt-2 min-h-11 w-full rounded-[13px] border border-forest bg-forest text-[13px] text-white transition hover:bg-evergreen"
+                className="mt-2 min-h-11 w-full rounded-[13px] border border-forest bg-forest text-[14px] text-white transition hover:bg-evergreen"
               >
                 انتقال به سازمانی (همین فرستنده از این به بعد)
               </button>
@@ -515,7 +515,7 @@ export default function ConversationPage() {
                   setUndoMove(null);
                   notify('انتقال بازگردانده شد.', 'info');
                 }}
-                className="mt-2 min-h-11 w-full rounded-[13px] border border-line text-[13px] text-ink/75 hover:border-evergreen/40"
+                className="mt-2 min-h-11 w-full rounded-[13px] border border-line text-[14px] text-ink/75 hover:border-evergreen/40"
               >
                 بازگردانی انتقال
               </button>
@@ -527,7 +527,7 @@ export default function ConversationPage() {
                   setConversationPriority(conversation.id, true);
                   notify('به پیام‌های مهم اضافه شد.');
                 }}
-                className="min-h-11 rounded-[13px] border border-line text-[13px] text-ink/75 hover:border-evergreen/40"
+                className="min-h-11 rounded-[13px] border border-line text-[14px] text-ink/75 hover:border-evergreen/40"
               >
                 علامت‌گذاری مهم
               </button>
@@ -537,7 +537,7 @@ export default function ConversationPage() {
                   setConversationPriority(conversation.id, false);
                   notify('از پیام‌های مهم حذف شد.');
                 }}
-                className="min-h-11 rounded-[13px] border border-line text-[13px] text-ink/75 hover:border-evergreen/40"
+                className="min-h-11 rounded-[13px] border border-line text-[14px] text-ink/75 hover:border-evergreen/40"
               >
                 حذف از مهم‌ها
               </button>
@@ -545,15 +545,15 @@ export default function ConversationPage() {
           </div>
 
           <details className="rounded-[14px] border border-line bg-warm/30 p-3">
-            <summary className="cursor-pointer text-[13px] font-medium text-evergreen">جزئیات فنی دسته‌بندی</summary>
-            <p className="mt-2 text-[13px] leading-5 text-muted">منبع: {SOURCE_LABELS[inbox.classificationSource]}</p>
+            <summary className="cursor-pointer text-[14px] font-medium text-evergreen">جزئیات فنی دسته‌بندی</summary>
+            <p className="mt-2 text-[14px] leading-5 text-muted">منبع: {SOURCE_LABELS[inbox.classificationSource]}</p>
             <ul className="mt-1.5 space-y-1">
               {inbox.signals.map((signal) => (
-                <li key={signal} className="text-[13px] leading-5 text-ink/75">• {signal}</li>
+                <li key={signal} className="text-[14px] leading-5 text-ink/75">• {signal}</li>
               ))}
             </ul>
             {inbox.priority && inbox.priorityReasons.length > 0 && (
-              <p className="mt-2 text-[13px] leading-5 text-warning">
+              <p className="mt-2 text-[14px] leading-5 text-warning">
                 دلیل مهم‌بودن: {inbox.priorityReasons.join('؛ ')}
               </p>
             )}
@@ -607,7 +607,7 @@ export default function ConversationPage() {
             </Callout>
 
             {openFollowUp && (
-              <div className="rounded-[14px] border border-line bg-warm/50 p-3 text-[13px]">
+              <div className="rounded-[14px] border border-line bg-warm/50 p-3 text-[14px]">
                 <p className="font-medium text-ink">پیگیری باز</p>
                 <p className="mt-1 leading-6 text-muted">یادآوری: {formatJalali(openFollowUp.dueAt, true)}</p>
                 {openFollowUp.lastSentAt && (
@@ -662,8 +662,8 @@ export default function ConversationPage() {
 
             {!openFollowUp && followUpText.trim() && (
               <div className="rounded-[14px] border border-line bg-warm/50 p-3">
-                <p className="mb-1 text-[13px] font-semibold">پیش‌نمایش یادآوری</p>
-                <p className="whitespace-pre-wrap break-words rounded-[12px] bg-card p-2.5 text-[13px] leading-6">
+                <p className="mb-1 text-[14px] font-semibold">پیش‌نمایش یادآوری</p>
+                <p className="whitespace-pre-wrap break-words rounded-[12px] bg-card p-2.5 text-[14px] leading-6">
                   {followUpText.trim()}
                 </p>
                 <p className="mt-1.5 text-[12px] text-muted">

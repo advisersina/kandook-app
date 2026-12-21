@@ -103,7 +103,7 @@ export default function GuidePage() {
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-[13px] font-bold ${isOpen ? 'bg-tools text-white' : 'bg-tools-soft text-tools'}`}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-[14px] font-bold ${isOpen ? 'bg-tools text-white' : 'bg-tools-soft text-tools'}`}
                     aria-hidden
                   >
                     {digitsFa(i + 1)}
@@ -116,7 +116,7 @@ export default function GuidePage() {
                 <div className="animate-fade border-t border-line-soft bg-tools-soft/25 px-4 py-3">
                   <ul className="space-y-2">
                     {s.body.map((b, j) => (
-                      <li key={j} className="flex gap-2 text-[15px] leading-7 text-ink/80">
+                      <li key={j} className="flex gap-2 text-[16px] leading-7 text-ink/80">
                         <span className="mt-3 h-1.5 w-1.5 shrink-0 rounded-full bg-tools/70" aria-hidden />
                         <span>{b}</span>
                       </li>
@@ -128,7 +128,7 @@ export default function GuidePage() {
           );
         })}
       </div>
-      <div className="mt-4 flex items-center gap-2 text-[13px] text-muted">
+      <div className="mt-4 flex items-center gap-2 text-[14px] text-muted">
         <BookOpen size={14} /> این راهنما برای نسخه یارمک است.
       </div>
     </div>

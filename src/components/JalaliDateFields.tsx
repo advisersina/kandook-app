@@ -43,7 +43,7 @@ export function JalaliDateFields({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium text-ink/80">{label}</p>
+      <p className="mb-1.5 text-[14px] font-medium text-ink/80">{label}</p>
       <div className="grid grid-cols-3 gap-2">
         <Select
           aria-label={`${label} — روز`}

@@ -122,8 +122,8 @@ export default function ComposePage() {
       </Link>
 
       <Card className="p-4 sm:p-5">
-        <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">نوشتن پیام جدید</h1>
-        <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
+        <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">نوشتن پیام جدید</h1>
+        <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
           پیام تک‌نفره از سیم‌کارت انتخابی روی همین گوشی ارسال می‌شود. می‌توانید همین حالا بفرستید یا برای آینده زمان‌بندی کنید.
         </p>
         {!isNativeApp() && (
@@ -140,7 +140,7 @@ export default function ComposePage() {
             role="tab"
             aria-selected={mode === 'now'}
             onClick={() => setMode('now')}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
               mode === 'now' ? 'bg-forest text-white' : 'text-ink/75 hover:bg-card'
             }`}
           >
@@ -151,7 +151,7 @@ export default function ComposePage() {
             role="tab"
             aria-selected={mode === 'schedule'}
             onClick={() => setMode('schedule')}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[11px] px-3.5 text-[14px] font-medium transition ${
               mode === 'schedule' ? 'bg-forest text-white' : 'text-ink/75 hover:bg-card'
             }`}
           >
@@ -197,7 +197,7 @@ export default function ComposePage() {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="جستجوی مخاطب در دفترچه یارمک…"
-                    className="!h-10 !bg-card pr-9 text-[14px]"
+                    className="!bg-card pr-9 text-[14px]"
                   />
                 </div>
                 <div className="max-h-40 space-y-1 overflow-y-auto">
@@ -210,15 +210,15 @@ export default function ComposePage() {
                         setPicked(`${c.firstName} ${c.lastName}`.trim());
                         setError('');
                       }}
-                      className="flex min-h-10 w-full items-center justify-between gap-2 rounded-[12px] px-2 py-1.5 text-right hover:bg-card"
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[12px] px-2 py-1.5 text-right hover:bg-card"
                     >
                       <span className="truncate text-[14px]">
                         {c.firstName} {c.lastName}
                       </span>
-                      <span className="ltr shrink-0 text-[13px] text-muted">{formatPhone(c.phone)}</span>
+                      <span className="ltr shrink-0 text-[14px] text-muted">{formatPhone(c.phone)}</span>
                     </button>
                   ))}
-                  {suggestions.length === 0 && <p className="text-[13px] text-muted">مخاطبی پیدا نشد.</p>}
+                  {suggestions.length === 0 && <p className="text-[14px] text-muted">مخاطبی پیدا نشد.</p>}
                 </div>
               </div>
 
@@ -253,8 +253,8 @@ export default function ComposePage() {
 
               {(body.trim() || phone.trim()) && (
                 <div className="mb-4 rounded-[14px] border border-line bg-warm/50 p-3">
-                  <p className="mb-1.5 text-[13px] font-semibold text-ink">پیش‌نمایش پیش از ارسال</p>
-                  <dl className="space-y-1 text-[13px] leading-6">
+                  <p className="mb-1.5 text-[14px] font-semibold text-ink">پیش‌نمایش پیش از ارسال</p>
+                  <dl className="space-y-1 text-[14px] leading-6">
                     <PreviewRow label="گیرنده">{recipientLabel}</PreviewRow>
                     <PreviewRow label="زمان ارسال">همین حالا (پس از تأیید شما)</PreviewRow>
                     <PreviewRow label="تعداد بخش">{digitsFa(estimate.segments)} بخش</PreviewRow>

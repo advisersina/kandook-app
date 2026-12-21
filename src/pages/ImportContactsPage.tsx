@@ -212,17 +212,17 @@ export default function ImportContactsPage() {
         <ArrowRight size={17} /> مخاطبان
       </Link>
 
-      <h1 className="text-[22px] font-bold leading-8 sm:text-[24px]">ورود مخاطب از فایل</h1>
-      <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[15px]">
+      <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">ورود مخاطب از فایل</h1>
+      <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
         فایل CSV یا Excel را انتخاب کنید. خواندن، اعتبارسنجی و ذخیره‌سازی فقط در همین مرورگر انجام می‌شود و فایل به هیچ سروری
         فرستاده نمی‌شود.
       </p>
 
-      <div className="mt-4 flex items-center gap-1.5 text-[13px]">
+      <div className="mt-4 flex items-center gap-1.5 text-[14px]">
         {(['upload', 'map', 'preview'] as Stage[]).map((s, i) => (
           <div key={s} className="flex flex-1 items-center gap-1.5">
             <span
-              className={`grid h-6 w-6 place-items-center rounded-full text-[13px] font-medium ${
+              className={`grid h-6 w-6 place-items-center rounded-full text-[14px] font-medium ${
                 stage === s ? 'bg-forest text-white' : ['upload', 'map', 'preview'].indexOf(stage) > i ? 'bg-success text-white' : 'bg-line text-muted'
               }`}
             >
@@ -245,7 +245,7 @@ export default function ImportContactsPage() {
             >
               <Upload size={24} className="text-evergreen" strokeWidth={1.6} />
               <span className="text-[14px] font-medium">انتخاب فایل CSV یا Excel</span>
-              <span className="text-[13px] text-muted">فرمت‌های .csv، .xlsx و .xls پشتیبانی می‌شوند</span>
+              <span className="text-[14px] text-muted">فرمت‌های .csv، .xlsx و .xls پشتیبانی می‌شوند</span>
             </button>
             <input
               ref={fileRef}
@@ -266,7 +266,7 @@ export default function ImportContactsPage() {
               <Button variant="outline" size="sm" icon={<FileSpreadsheet size={15} />} onClick={() => void downloadSampleXlsx()}>
                 فایل نمونه Excel
               </Button>
-              <span className="text-[13px] text-muted">حداقل ستون لازم: شماره موبایل</span>
+              <span className="text-[14px] text-muted">حداقل ستون لازم: شماره موبایل</span>
             </div>
             <div className="mt-4">
               <SimulationNotice>
@@ -280,10 +280,10 @@ export default function ImportContactsPage() {
           <div>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-[15px] font-semibold">نگاشت ستون‌ها</p>
-                <p className="text-[13px] text-muted">{fileName} • {rows.length.toLocaleString('fa-IR')} سطر</p>
+                <p className="text-[16px] font-semibold">نگاشت ستون‌ها</p>
+                <p className="text-[14px] text-muted">{fileName} • {rows.length.toLocaleString('fa-IR')} سطر</p>
               </div>
-              <button className="text-[13px] text-muted" onClick={() => setStage('upload')}>تغییر فایل</button>
+              <button className="text-[14px] text-muted" onClick={() => setStage('upload')}>تغییر فایل</button>
             </div>
             <div className="grid gap-x-3 sm:grid-cols-2">
               {FIELDS.map((f) => (
@@ -307,7 +307,7 @@ export default function ImportContactsPage() {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge tone="success">{validRows.length.toLocaleString('fa-IR')} معتبر</Badge>
               <Badge tone="error">{preview.filter((p) => p.issue).length.toLocaleString('fa-IR')} دارای مشکل</Badge>
-              <span className="mr-auto text-[13px] text-muted">{selected.length.toLocaleString('fa-IR')} انتخاب‌شده</span>
+              <span className="mr-auto text-[14px] text-muted">{selected.length.toLocaleString('fa-IR')} انتخاب‌شده</span>
             </div>
 
             <div className="mb-3 grid gap-x-3 sm:grid-cols-2">
@@ -351,7 +351,7 @@ export default function ImportContactsPage() {
                         <p className="truncate text-[14px] font-medium">
                           {p.firstName} {p.lastName} {p.city && <span className="font-normal text-muted">• {p.city}</span>}
                         </p>
-                        <p className="ltr mt-0.5 text-right text-[13px] text-muted">{p.normalized ?? p.phone ?? '—'}</p>
+                        <p className="ltr mt-0.5 text-right text-[14px] text-muted">{p.normalized ?? p.phone ?? '—'}</p>
                         {(p.consent || p.unsubscribed != null) && (
                           <p className="mt-0.5 text-[12px] text-muted">
                             {p.consent ? CONSENT_LABELS[p.consent].label : 'رضایت از انتخاب شما'} •{' '}
@@ -359,7 +359,7 @@ export default function ImportContactsPage() {
                           </p>
                         )}
                         {p.issue && (
-                          <p className={`mt-1 text-[13px] ${p.duplicateInFile || p.duplicateInDb ? 'text-warning' : 'text-error'}`}>
+                          <p className={`mt-1 text-[14px] ${p.duplicateInFile || p.duplicateInDb ? 'text-warning' : 'text-error'}`}>
                             {p.issue}
                           </p>
                         )}

@@ -178,7 +178,7 @@ export function Layout() {
                     to={to}
                     end={end}
                     className={({ isActive }) =>
-                      `relative flex min-h-[46px] items-center gap-3 rounded-[12px] px-3 py-2 text-[15px] transition
+                      `relative flex min-h-[46px] items-center gap-3 rounded-[12px] px-3 py-2 text-[16px] transition
                        ${collapsed ? 'justify-center' : ''}
                        ${isActive ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-forest/5'}`
                     }
@@ -210,7 +210,7 @@ export function Layout() {
                 type="button"
                 onClick={() => setAdvancedOpen((v) => !v)}
                 aria-expanded={advancedOpen}
-                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-[13px] font-medium text-muted hover:bg-forest/5 hover:text-ink"
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-[14px] font-medium text-muted hover:bg-forest/5 hover:text-ink"
               >
                 <span>ابزارهای پیشرفته</span>
                 <ChevronDown size={17} className={`transition ${advancedOpen ? 'rotate-180' : ''}`} />
@@ -229,7 +229,7 @@ export function Layout() {
         <div className="border-t border-line p-3">
           {!collapsed && (
             <div className="mb-2 rounded-[12px] bg-warm px-3 py-3">
-              <div className="flex items-center gap-1.5 text-[13px] font-medium text-evergreen-strong">
+              <div className="flex items-center gap-1.5 text-[14px] font-medium text-evergreen-strong">
                 <Lock size={14} /> داده محلی
               </div>
               <p className="mt-1 text-[12px] leading-6 text-muted">
@@ -240,7 +240,7 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] border border-line text-[13px] text-muted hover:border-evergreen/50 hover:text-evergreen"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] border border-line text-[14px] text-muted hover:border-evergreen/50 hover:text-evergreen"
           >
             {collapsed ? <ChevronLeft size={17} /> : <><ChevronRight size={17} /> جمع کردن</>}
           </button>
@@ -279,7 +279,7 @@ export function Layout() {
           />
         ) : (
           <header className="sticky top-0 z-30 border-b border-line bg-warm/95 backdrop-blur-md lg:hidden">
-            <div className="flex h-16 items-center justify-between gap-2 px-3">
+            <div className="flex h-16 items-center justify-between gap-2 px-4">
               <BrandLockup />
               <div className="flex items-center gap-1.5">
                 <button
@@ -368,7 +368,7 @@ export function Layout() {
                     <Link
                       to={to}
                       onClick={() => setMoreOpen(false)}
-                      className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] transition ${
+                      className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[16px] transition ${
                         active ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-warm'
                       }`}
                     >
@@ -410,7 +410,7 @@ export function Layout() {
                         <Link
                           to={to}
                           onClick={() => setMoreOpen(false)}
-                          className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] transition ${
+                          className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[16px] transition ${
                             location.pathname === to ? `${tone.soft} font-semibold ${tone.text}` : 'text-ink hover:bg-warm'
                           }`}
                         >
@@ -435,7 +435,7 @@ export function Layout() {
                     <Link
                       to={to}
                       onClick={() => setMoreOpen(false)}
-                      className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[15px] text-ink transition hover:bg-warm"
+                      className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-[16px] text-ink transition hover:bg-warm"
                     >
                       <Icon size={21} strokeWidth={1.8} className={`shrink-0 ${tone.icon}`} />
                       <span className="min-w-0 flex-1">{label}</span>
