@@ -5,6 +5,7 @@ import { ContactPicker } from './ContactPicker';
 import { Badge, Button, Callout, Checkbox, Field, Input, PreviewRow, Select, TextArea, useToast } from './ui';
 import { JalaliDateFields, dateToJalaliValue, jalaliValueToDate, type JalaliValue } from './JalaliDateFields';
 import {
+  SCHEDULED_SEND_WARNING,
   SEND_RECURRENCE_LABELS,
   canProcessPlusQueue,
   evaluateJobEligibility,
@@ -125,6 +126,10 @@ export function ScheduleJobForm({
 
   return (
     <div className="space-y-4">
+      <Callout tone="warning" title="ارسال در پس‌زمینه انجام نمی‌شود">
+        {SCHEDULED_SEND_WARNING}
+      </Callout>
+
       {!canUsePlus && (
         <Callout tone="warning" title="اشتراک پلاس فعال نیست">
           زمان‌بندی جدید ثبت نمی‌شود. زمان‌بندی‌های قبلی و نوبت‌های آینده پاک نمی‌شوند و بعد از تمدید ادامه پیدا می‌کنند.

@@ -18,6 +18,10 @@ import { dayKey } from './jalali';
 /** A job that became due more than this after its time is missed, not auto-sent. */
 export const MISSED_GRACE_MS = 60_000;
 
+/** Shown wherever the user schedules a send or opens the send queue. */
+export const SCHEDULED_SEND_WARNING =
+  'ارسال زمان‌بندی‌شده فقط وقتی انجام می‌شود که برنامه باز باشد. برنامه را بسته نگه ندارید.';
+
 export const SEND_RECURRENCE_LABELS: Record<SendRecurrence, string> = {
   once: 'یک‌بار',
   daily: 'روزانه',
@@ -620,6 +624,28 @@ export function requeueSendJob(job: SendJob, now: Date = new Date()): SendJob {
     updatedAt: at,
     finishedAt: null,
   };
+}
+
+/** Jobs that were due while the app was closed or unable to send and now wait for the user. */
+export function getMissedSendJobs(jobs: SendJob[]): SendJob[] {
+  return jobs
+    .filter((job) => job.status === 'missed')
+    .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
+}
+
+/** Returns all missed jobs to the queue so they can be sent again. Other jobs stay unchanged. */
+export function requeueMissedSendJobs(
+  jobs: SendJob[],
+  now: Date = new Date(),
+): { jobs: SendJob[]; requeued: SendJob[] } {
+  const requeued: SendJob[] = [];
+  const next = jobs.map((job) => {
+    if (job.status !== 'missed') return job;
+    const updated = requeueSendJob(job, now);
+    requeued.push(updated);
+    return updated;
+  });
+  return { jobs: next, requeued };
 }
 
 export function cancelSendJob(job: SendJob, now: Date = new Date()): SendJob | null {

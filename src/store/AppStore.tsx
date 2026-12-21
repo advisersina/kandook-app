@@ -41,8 +41,10 @@ import {
   createSendSchedule as createSendScheduleLib,
   evaluateJobEligibility,
   evaluateJobQuota,
+  getMissedSendJobs,
   nextRunnableJob,
   reconcileSendJobs,
+  requeueMissedSendJobs as requeueMissedSendJobsLib,
   requeueSendJob,
   type CreateSendScheduleInput,
 } from '../lib/sendQueue';
@@ -173,6 +175,7 @@ interface AppContextValue extends AppState {
   cancelSendSchedule: (id: string) => ActionResult;
   confirmMissedSendJob: (id: string) => ActionResult;
   retrySendJob: (id: string) => ActionResult;
+  requeueMissedSendJobs: () => ActionResult;
   cancelSendJob: (id: string) => ActionResult;
   saveCampaign: (campaign: Campaign) => Promise<ActionResult>;
   removeCampaign: (id: string) => Promise<ActionResult>;
@@ -2134,6 +2137,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         quotaSkipRef.current.delete(job.id);
         setState((prev) => ({ ...prev, sendJobs: prev.sendJobs.map((j) => (j.id === id ? updated : j)) }));
         persist('sendJobs', updated);
+        return { ok: true };
+      },
+      requeueMissedSendJobs: () => {
+        const current = stateRef.current;
+        if (!canProcessPlusQueue(current.settings)) {
+          return { ok: false, error: 'اشتراک پلاس فعال نیست؛ نوبت‌های عقب‌افتاده در صف قرار نمی‌گیرند.' };
+        }
+        const missed = getMissedSendJobs(current.sendJobs);
+        if (missed.length === 0) return { ok: false, error: 'نوبت عقب‌افتاده‌ای وجود ندارد.' };
+        const result = requeueMissedSendJobsLib(current.sendJobs, new Date());
+        result.requeued.forEach((job) => {
+          quotaSkipRef.current.delete(job.id);
+          persist('sendJobs', job);
+        });
+        setState((prev) => ({ ...prev, sendJobs: result.jobs }));
         return { ok: true };
       },
       cancelSendJob: (id) => {

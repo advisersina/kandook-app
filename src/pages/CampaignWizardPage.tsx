@@ -60,6 +60,7 @@ import {
   newCampaign,
 } from '../lib/campaign';
 import { formatPhone } from '../lib/format';
+import { SCHEDULED_SEND_WARNING } from '../lib/sendQueue';
 import { clampToSendWindow, SEND_WINDOW, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { countSendsToday } from '../lib/dailyCounter';
 import { dayKey } from '../lib/jalali';
@@ -933,6 +934,9 @@ function StepAudience({
 
       <div className="mt-5 border-t border-[#EFEBDE] pt-4">
         <p className="mb-2.5 text-[14px] font-semibold">زمان‌بندی درخواستی</p>
+        <Callout tone="warning" icon={<AlertTriangle size={16} />} className="mb-3">
+          {SCHEDULED_SEND_WARNING}
+        </Callout>
         <div className="grid gap-x-3 sm:grid-cols-2">
           <Field label="تاریخ شروع">
             <Input
@@ -1304,6 +1308,9 @@ function StepFinal({
             پیش از تأیید نهایی، مرحله تست را کامل کنید.
           </Callout>
         )}
+        <Callout tone="warning" icon={<AlertTriangle size={16} />} title="ارسال زمان‌بندی‌شده">
+          {SCHEDULED_SEND_WARNING}
+        </Callout>
         <Callout tone="neutral" icon={<Info size={16} />} title="اجرای کمپین">
           با تأیید نهایی، صف ارسال آغاز می‌شود. ارسال به شماره‌های واقعی انجام می‌شود و می‌توانید اجرا را متوقف یا لغو کنید.
         </Callout>

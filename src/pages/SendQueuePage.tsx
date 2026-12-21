@@ -31,6 +31,7 @@ import {
 } from '../components/status';
 import { digitsFa, formatJalali, formatPhone, normalizePhone } from '../lib/format';
 import {
+  SCHEDULED_SEND_WARNING,
   SEND_RECURRENCE_LABELS,
   canProcessPlusQueue,
 } from '../lib/sendQueue';
@@ -178,6 +179,10 @@ export default function SendQueuePage() {
           </Button>
         }
       />
+
+      <Callout tone="warning" title="ارسال در پس‌زمینه انجام نمی‌شود" className="mb-3">
+        {SCHEDULED_SEND_WARNING}
+      </Callout>
 
       {!canUsePlus && (
         <Callout tone="warning" title="اشتراک پلاس فعال نیست" className="mb-3">

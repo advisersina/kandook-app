@@ -14,6 +14,7 @@ import {
   Lock,
   Megaphone,
   Plus,
+  RefreshCw,
   Send,
   ShieldCheck,
   Smartphone,
@@ -34,7 +35,7 @@ import { digitsFa, formatJalali, formatPhone } from '../lib/format';
 import { formatClockTime, formatJalaliDateLong } from '../lib/jalali';
 import { buildAudience, evaluatePolicy, findPolicy } from '../lib/campaign';
 import { businessToolsEnabled, planOf, proToolsVisible } from '../lib/plan';
-import { canProcessPlusQueue } from '../lib/sendQueue';
+import { canProcessPlusQueue, getMissedSendJobs } from '../lib/sendQueue';
 import { countDueFollowUps } from '../lib/followUps';
 import { upcomingOccasions } from '../lib/occasions';
 import { checkSmsPermissions, isNativeApp } from '../services/smsGateway';
@@ -258,7 +259,20 @@ function RecentRow({ conversation: c, meta }: { conversation: Conversation; meta
 }
 
 export default function HomePage() {
-  const { contacts, conversations, campaigns, occasions, sims, syncSims, inboxOf, suppression, settings, followUps } = useApp();
+  const {
+    contacts,
+    conversations,
+    campaigns,
+    occasions,
+    sims,
+    syncSims,
+    inboxOf,
+    suppression,
+    settings,
+    followUps,
+    sendJobs,
+    requeueMissedSendJobs,
+  } = useApp();
   const { notify } = useToast();
   const now = useNow();
   const ownerName = settings.ownerName?.trim();
@@ -266,6 +280,7 @@ export default function HomePage() {
   const showProTools = proToolsVisible(settings, now);
   const proAccent = planOf(settings, now) === 'pro';
   const dueFollowUps = countDueFollowUps(followUps, canProcessPlusQueue(settings, now), now);
+  const missedSendJobs = useMemo(() => getMissedSendJobs(sendJobs), [sendJobs]);
   const quickActions: QuickAction[] = [...BASE_QUICK_ACTIONS, ...(showProTools ? [QUICK.followUps, QUICK.myReport] : [])];
   const upcoming = upcomingOccasions({ occasions, contacts, days: 14 });
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -346,6 +361,12 @@ export default function HomePage() {
   const gate = evaluatePolicy(policy, nextCampaign ? buildAudience(nextCampaign, contacts, suppression).eligible.length : 0);
   const showPermissionButton = native && smsPermission === false;
 
+  const retryMissedSends = () => {
+    const result = requeueMissedSendJobs();
+    if (result.ok) notify('نوبت‌های عقب‌افتاده دوباره در صف قرار گرفتند.', 'success');
+    else notify(result.error ?? 'تلاش دوباره ناموفق بود.', 'error');
+  };
+
   const subtitle =
     unread > 0
       ? `${faNumber(unread)} پیام خوانده‌نشده در ${faNumber(activeBucketCount)} صندوق`
@@ -403,6 +424,30 @@ export default function HomePage() {
 
           <InstallBanner />
           <SmsPermissionGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+          {missedSendJobs.length > 0 && (
+            <section
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-warning/35 bg-warning/10 p-3.5"
+              aria-label="ارسال‌های عقب‌افتاده"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-warning/20 text-warning">
+                  <CalendarClock size={19} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[16px] font-semibold leading-6 text-ink">
+                    {missedSendJobs.length.toLocaleString('fa-IR')} ارسال عقب افتاد
+                  </p>
+                  <p className="text-[14px] leading-6 text-muted">
+                    برنامه در زمان ارسال باز نبود. با «تلاش دوباره» همین نوبت‌ها به صف برمی‌گردند.
+                  </p>
+                </div>
+              </div>
+              <Button size="sm" variant="outline" icon={<RefreshCw size={15} />} onClick={retryMissedSends}>
+                تلاش دوباره
+              </Button>
+            </section>
+          )}
 
           <section className="mb-5" aria-label="صندوق‌های پیام">
             <SectionHeading
