@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useMem
 import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, X } from 'lucide-react';
 import { JALALI_MONTHS, dateToJalaali } from '../lib/jalali';
+import { captureFocus, getFocusableElements, hideBackgroundElements, wrapFocusTarget } from '../lib/focusTrap';
 import { TONE_STYLE, type SectionTone } from './tones';
 
 /* ---------------------------------- Buttons --------------------------------- */
@@ -581,12 +582,32 @@ export function BottomSheet({
     setDragY(0);
     setDragging(false);
     dragRef.current = { startY: 0, dy: 0 };
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusReturn = captureFocus(document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
+    const panel = panelRef.current;
+    const portalRoot = panel?.parentElement ?? null;
+    const restoreBackground = portalRoot
+      ? hideBackgroundElements(
+          Array.from(document.body.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el !== portalRoot),
+        )
+      : () => undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const focusable = getFocusableElements(panel);
+      const target = wrapFocusTarget({
+        focusable,
+        active: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        shiftKey: e.shiftKey,
+        container: panel,
+      });
+      if (target) {
+        e.preventDefault();
+        target.focus();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -595,8 +616,9 @@ export function BottomSheet({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKey);
+      restoreBackground();
       document.body.style.overflow = prevOverflow;
-      previousFocus?.focus();
+      focusReturn.restore();
     };
   }, [open]);
 
