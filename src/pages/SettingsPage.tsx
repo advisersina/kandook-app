@@ -427,7 +427,7 @@ export default function SettingsPage() {
                   }`}
                 >
                   <span className="block text-[16px] font-semibold leading-6">{option.label}</span>
-                  <span className={`block text-[14px] leading-5 ${fontSize === option.value ? 'text-white/75' : 'text-muted'}`}>
+                  <span className={`block text-[14px] leading-5 ${fontSize === option.value ? 'text-white' : 'text-muted'}`}>
                     {option.hint} پیکسل
                   </span>
                 </button>

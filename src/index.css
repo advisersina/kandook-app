@@ -88,6 +88,19 @@
   button, a, input, select, textarea {
     touch-action: manipulation;
   }
+  /* Minimum 44x44 touch target for buttons, icon controls and links. */
+  button:not([tabindex='-1']),
+  a[href],
+  [role='button']:not([tabindex='-1']) {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+  a[href].inline-block,
+  a[href].underline,
+  a[href]:not([class]) {
+    display: inline-flex;
+    align-items: center;
+  }
   :focus-visible {
     outline: 3px solid rgb(var(--color-evergreen));
     outline-offset: 2px;
@@ -133,10 +146,10 @@
   }
   .field {
     @apply w-full min-h-[48px] px-3.5 py-2.5 rounded-field bg-card border border-line-strong text-ink text-[16px]
-           placeholder:text-muted/75 transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none;
+           placeholder:text-muted transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none;
   }
   .field-area {
-    @apply w-full p-3.5 rounded-field bg-card border border-line-strong text-ink text-[16px] placeholder:text-muted/75 leading-8
+    @apply w-full p-3.5 rounded-field bg-card border border-line-strong text-ink text-[16px] placeholder:text-muted leading-8
            transition focus:border-evergreen focus:ring-2 focus:ring-evergreen/15 focus:outline-none resize-y;
   }
   .label {

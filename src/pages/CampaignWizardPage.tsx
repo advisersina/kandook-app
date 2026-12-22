@@ -214,7 +214,7 @@ export default function CampaignWizardPage() {
             </span>
             <div className="min-w-0">
               <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">{existing ? 'ادامه ساخت کمپین' : 'کمپین جدید'}</h1>
-              <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
+              <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">
                 {draft.title || 'بدون عنوان'} • پیش‌نویس به‌صورت خودکار در حافظه محلی ذخیره می‌شود.
               </p>
             </div>

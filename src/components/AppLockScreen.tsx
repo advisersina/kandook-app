@@ -76,7 +76,7 @@ export function AppLockScreen({
         <div className="flex flex-col items-center text-center">
           <YarmakMark size={52} />
           <h1 className="mt-3 text-[22px] font-bold leading-8 text-ink sm:text-[22px]">برنامه قفل است</h1>
-          <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
+          <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">
             برای دیدن مخاطبان و پیام‌ها، رمز برنامه را وارد کنید.
           </p>
         </div>

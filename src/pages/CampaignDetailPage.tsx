@@ -159,7 +159,7 @@ export default function CampaignDetailPage() {
             </span>
             <div className="min-w-0">
               <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[22px]">{campaign.title || 'بدون عنوان'}</h1>
-              <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
+              <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">{campaign.purpose || 'بدون هدف ثبت‌شده'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

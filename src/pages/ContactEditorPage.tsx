@@ -136,7 +136,7 @@ export default function ContactEditorPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-[22px] font-bold leading-8 sm:text-[22px]">{existing ? 'ویرایش مخاطب' : 'افزودن مخاطب'}</h1>
-            <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">
+            <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">
               {existing ? 'پرونده مخاطب فقط در حافظه محلی این دستگاه به‌روزرسانی می‌شود.' : 'اطلاعات فقط روی این دستگاه ذخیره می‌شود.'}
             </p>
           </div>

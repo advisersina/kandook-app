@@ -432,7 +432,7 @@ export default function InboxPage() {
                     }`}
                   >
                     <span className="min-w-0">{ADVERTISING_KIND_LABELS[kind]}</span>
-                    <span className={`ltr shrink-0 text-[12px] ${active ? 'text-white/75' : 'text-muted'}`}>
+                    <span className={`ltr shrink-0 text-[12px] ${active ? 'text-white' : 'text-muted'}`}>
                       {advertisingKindCounts[kind].toLocaleString('fa-IR')}
                     </span>
                   </button>

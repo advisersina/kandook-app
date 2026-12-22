@@ -557,7 +557,7 @@ export default function HomePage() {
                         item.daysUntil === 0
                           ? 'bg-occasions text-white'
                           : item.daysUntil <= 2
-                            ? 'bg-warning/10 text-warning'
+                            ? 'bg-warning/[0.07] text-warning'
                             : 'bg-occasions-soft text-occasions'
                       }`}
                     >

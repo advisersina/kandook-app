@@ -130,7 +130,7 @@ type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'gold' | 'for
 const tones: Record<Tone, string> = {
   neutral: 'bg-warm text-muted border-line-strong',
   success: 'bg-success/10 text-success border-success/25',
-  warning: 'bg-warning/10 text-warning border-warning/30',
+  warning: 'bg-warning/[0.07] text-warning border-warning/30',
   error: 'bg-error/10 text-error border-error/25',
   info: 'bg-info-soft text-info border-info/20',
   gold: 'bg-gold-soft text-gold-ink border-gold/50',
@@ -850,7 +850,7 @@ export function SegmentedTabs({
             >
               {t.label}
               {typeof t.count === 'number' && (
-                <span className={`ltr text-[12px] ${active ? 'text-white/75' : 'text-muted'}`}>
+                <span className={`ltr text-[12px] ${active ? 'text-white' : 'text-muted'}`}>
                   {t.count.toLocaleString('fa-IR')}
                 </span>
               )}
@@ -908,7 +908,7 @@ function DateTileShell({
       <span className={`${size === 'sm' ? 'text-[16px]' : 'text-[18px]'} font-extrabold leading-5`}>
         {jd.toLocaleString('fa-IR')}
       </span>
-      <span className="w-full truncate whitespace-nowrap text-center text-[12px] font-medium leading-4 opacity-80">
+      <span className="w-full truncate whitespace-nowrap text-center text-[12px] font-medium leading-4">
         {JALALI_MONTHS[jm - 1]}
       </span>
     </span>
@@ -974,7 +974,7 @@ export function PageHeader({
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[22px]">{title}</h1>
-          {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">{subtitle}</p>}
         </div>
         {actions && (
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">{actions}</div>
@@ -1004,7 +1004,7 @@ export function PageHeader({
           )}
           <div className="min-w-0">
             <h1 className="text-[22px] font-bold leading-8 text-ink sm:text-[22px]">{title}</h1>
-            {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/65 sm:text-[16px]">{subtitle}</p>}
+            {subtitle && <p className="mt-1 text-[14px] leading-6 text-ink/80 sm:text-[16px]">{subtitle}</p>}
           </div>
         </div>
         {actions && (

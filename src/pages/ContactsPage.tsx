@@ -669,7 +669,7 @@ function StatBox({ label, value, tone = 'contacts' }: { label: string; value: nu
   };
   return (
     <div className={`rounded-[18px] border px-3 py-3 ${map[tone]}`}>
-      <p className="text-[12px] font-medium leading-5 opacity-90">{label}</p>
+      <p className="text-[12px] font-medium leading-5">{label}</p>
       <p className="mt-0.5 text-[22px] font-extrabold leading-8">{value.toLocaleString('fa-IR')}</p>
     </div>
   );
