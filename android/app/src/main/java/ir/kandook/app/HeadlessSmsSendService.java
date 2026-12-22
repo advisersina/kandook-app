@@ -10,4 +10,10 @@ public class HeadlessSmsSendService extends Service {
     public IBinder onBind(Intent intent) {
         return null;
     }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        stopSelf(startId);
+        return START_NOT_STICKY;
+    }
 }

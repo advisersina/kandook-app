@@ -27,6 +27,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -73,6 +76,15 @@ public class SmsSenderPlugin extends Plugin {
     }
 
     private boolean hasActiveReceiver = false;
+
+    private final BroadcastReceiver incomingSmsReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            JSObject data = new JSObject();
+            data.put("received", true);
+            notifyListeners("smsReceived", data);
+        }
+    };
 
     private final BroadcastReceiver sentReceiver = new BroadcastReceiver() {
         @Override
@@ -131,12 +143,15 @@ public class SmsSenderPlugin extends Plugin {
         Context ctx = getContext();
         IntentFilter sentFilter = new IntentFilter(ACTION_SMS_SENT);
         IntentFilter deliveredFilter = new IntentFilter(ACTION_SMS_DELIVERED);
+        IntentFilter incomingFilter = new IntentFilter(PendingInboxStore.ACTION_SMS_RECEIVED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ctx.registerReceiver(sentReceiver, sentFilter, Context.RECEIVER_NOT_EXPORTED);
             ctx.registerReceiver(deliveredReceiver, deliveredFilter, Context.RECEIVER_NOT_EXPORTED);
+            ctx.registerReceiver(incomingSmsReceiver, incomingFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             ctx.registerReceiver(sentReceiver, sentFilter);
             ctx.registerReceiver(deliveredReceiver, deliveredFilter);
+            ctx.registerReceiver(incomingSmsReceiver, incomingFilter);
         }
         hasActiveReceiver = true;
     }
@@ -324,6 +339,24 @@ public class SmsSenderPlugin extends Plugin {
             return;
         } finally {
             if (cursor != null) cursor.close();
+        }
+        JSObject ret = new JSObject();
+        ret.put("messages", arr);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void drainPendingInbox(PluginCall call) {
+        JSONArray rows = PendingInboxStore.drain(getContext());
+        JSArray arr = new JSArray();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject item = rows.optJSONObject(i);
+            if (item == null) continue;
+            JSObject o = new JSObject();
+            o.put("phoneNumber", item.optString("phoneNumber", ""));
+            o.put("body", item.optString("body", ""));
+            o.put("date", item.optLong("date", 0L));
+            arr.put(o);
         }
         JSObject ret = new JSObject();
         ret.put("messages", arr);

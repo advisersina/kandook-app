@@ -98,12 +98,14 @@ import {
   SETTINGS_SYNC_STORAGE_KEY,
 } from '../lib/settingsSync';
 import {
+  drainPendingDeviceSms,
   getDeviceSims,
   isNativeApp,
   onSmsDelivered,
   onSmsFailed,
   onSmsPartDelivered,
   onSmsPartSent,
+  onSmsReceived,
   onSmsSent,
   operatorFromCarrier,
   sendSms,
@@ -111,6 +113,7 @@ import {
   type DeviceSms,
   type SmsEvent,
 } from '../services/smsGateway';
+import { filterNewInboxMessages, mapDeviceInboxMessages } from '../lib/deviceInbox';
 
 interface AppState {
   contacts: Contact[];
@@ -2645,6 +2648,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       reload: bootstrap,
     };
   }, [state, ready, error, log, persist, writeSettingsPatch, enqueueWrite, notifySettingsChanged, bootstrap, sendPersonalSms]);
+
+  // Live incoming SMS: drain the native shared queue and feed the existing import path.
+  const importIncomingRef = useRef(value.importIncoming);
+  importIncomingRef.current = value.importIncoming;
+  const inboxDrainRef = useRef(false);
+  useEffect(() => {
+    if (!ready || !isNativeApp()) return;
+    let cancelled = false;
+    const drain = async () => {
+      if (inboxDrainRef.current) return;
+      inboxDrainRef.current = true;
+      try {
+        const raw = await drainPendingDeviceSms();
+        if (cancelled || raw.length === 0) return;
+        const fresh = filterNewInboxMessages(
+          mapDeviceInboxMessages(raw),
+          stateRef.current.conversations,
+        );
+        if (fresh.length === 0) return;
+        const result = importIncomingRef.current(fresh);
+        window.dispatchEvent(new CustomEvent('kandook:inbox-updated', { detail: result }));
+      } catch {
+        // Draining is best-effort; the next open or inbox sync retries.
+      } finally {
+        inboxDrainRef.current = false;
+      }
+    };
+    void drain();
+    const off = onSmsReceived(() => {
+      void drain();
+    });
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [ready]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

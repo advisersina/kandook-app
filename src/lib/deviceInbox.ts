@@ -20,7 +20,7 @@ export function mapDeviceInboxMessages(messages: DeviceSms[]): DeviceSms[] {
     const key = `${senderKey(sender.phone)}|${date}|${body}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ phoneNumber: senderRaw, body, date });
+    out.push({ phoneNumber: sender.displayName ?? sender.phone, body, date });
   }
   return out;
 }

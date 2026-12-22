@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Conversation, SmsMessage } from './types';
+import type { Contact, Conversation, SmsMessage } from './types';
 import { filterNewInboxMessages, mapDeviceInboxMessages } from './deviceInbox';
+import { isOptOutMessage } from './inboxClassifier';
+import { planOptOut } from './optOut';
 
 const at = '2026-12-22T10:00:00.000Z';
 const msg = (body: string): SmsMessage => ({
@@ -38,6 +40,48 @@ describe('mapDeviceInboxMessages', () => {
       { phoneNumber: '09121234567', body: 'سلام', date: 1000 },
       { phoneNumber: 'بانک ملت', body: 'موجودی حساب', date: 2000 },
     ]);
+  });
+
+  it('normalizes international mobile numbers to the local format', () => {
+    const mapped = mapDeviceInboxMessages([
+      { phoneNumber: '+98 912 123 4567', body: 'کد ورود', date: 1000 },
+      { phoneNumber: '00989121234567', body: 'کد ورود', date: 1001 },
+    ]);
+    expect(mapped.map((m) => m.phoneNumber)).toEqual(['09121234567', '09121234567']);
+  });
+
+  it('routes a received «لغو ۱۱» message to the opt-out path', () => {
+    const [row] = mapDeviceInboxMessages([{ phoneNumber: '+989121234567', body: ' لطفاً لغو ۱۱ ', date: 1000 }]);
+    expect(row.phoneNumber).toBe('09121234567');
+    expect(row.body).toBe('لطفاً لغو ۱۱');
+    expect(isOptOutMessage(row.body)).toBe(true);
+
+    const contact: Contact = {
+      id: 'ct_1',
+      firstName: 'سارا',
+      lastName: 'احمدی',
+      phone: '09121234567',
+      city: '',
+      business: '',
+      groupId: null,
+      createdAt: at,
+      source: 'manual',
+      consent: 'granted',
+      consentDate: null,
+      unsubscribed: false,
+      unsubscribedAt: null,
+      notes: '',
+    };
+    const plan = planOptOut({
+      sender: row.phoneNumber,
+      text: row.body,
+      contacts: [contact],
+      suppression: [],
+      now: new Date(row.date),
+    });
+    expect(plan?.changed).toBe(true);
+    expect(plan?.changedContact?.unsubscribed).toBe(true);
+    expect(plan?.addedSuppression?.source).toBe('opt_out');
   });
 
   it('does not add the same device message twice in one batch', () => {

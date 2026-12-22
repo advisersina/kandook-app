@@ -49,6 +49,10 @@ export interface SmsSendResult {
   partCount: number;
 }
 
+export interface SmsReceivedEvent {
+  received?: boolean;
+}
+
 interface SmsSenderPlugin {
   getSimCards(): Promise<{ sims: DeviceSim[]; fallbackDefault?: boolean }>;
   sendSms(options: {
@@ -63,11 +67,16 @@ interface SmsSenderPlugin {
   isDefaultSmsApp(): Promise<{ isDefault: boolean; packageName?: string }>;
   openDefaultSmsSettings(): Promise<void>;
   listInbox(options: { limit: number }): Promise<{ messages: DeviceSms[] }>;
+  drainPendingInbox(): Promise<{ messages: DeviceSms[] }>;
   requestPermissions(): Promise<{ sms?: string; phone?: string }>;
   checkPermissions(): Promise<{ sms?: string; phone?: string }>;
   addListener(
     eventName: 'smsSent' | 'smsFailed' | 'smsDelivered' | 'smsPartSent' | 'smsPartDelivered',
     cb: (data: SmsEvent) => void,
+  ): Promise<{ remove: () => void }>;
+  addListener(
+    eventName: 'smsReceived',
+    cb: (data: SmsReceivedEvent) => void,
   ): Promise<{ remove: () => void }>;
 }
 
@@ -80,9 +89,10 @@ const deliveryListeners = new Set<(data: SmsEvent) => void>();
 const failureListeners = new Set<(data: SmsEvent) => void>();
 const partSentListeners = new Set<(data: SmsEvent) => void>();
 const partDeliveredListeners = new Set<(data: SmsEvent) => void>();
+const smsReceivedListeners = new Set<(data: SmsReceivedEvent) => void>();
 let listenersReady = false;
 
-function emit(set: Set<(data: SmsEvent) => void>, data: SmsEvent) {
+function emit<T>(set: Set<(data: T) => void>, data: T) {
   set.forEach((cb) => cb(data));
 }
 
@@ -94,6 +104,7 @@ function initListeners() {
   void SmsSender.addListener('smsFailed', (d) => emit(failureListeners, d));
   void SmsSender.addListener('smsPartSent', (d) => emit(partSentListeners, d));
   void SmsSender.addListener('smsPartDelivered', (d) => emit(partDeliveredListeners, d));
+  void SmsSender.addListener('smsReceived', (d) => emit(smsReceivedListeners, d));
 }
 
 export function onSmsSent(cb: (data: SmsEvent) => void): () => void {
@@ -124,6 +135,13 @@ export function onSmsPartDelivered(cb: (data: SmsEvent) => void): () => void {
   initListeners();
   partDeliveredListeners.add(cb);
   return () => partDeliveredListeners.delete(cb);
+}
+
+/** Fires when the native receiver stored a new incoming SMS. */
+export function onSmsReceived(cb: (data: SmsReceivedEvent) => void): () => void {
+  initListeners();
+  smsReceivedListeners.add(cb);
+  return () => smsReceivedListeners.delete(cb);
 }
 
 export async function requestSmsPermissions(): Promise<boolean> {
@@ -180,6 +198,13 @@ export async function openDefaultSmsSettings(): Promise<void> {
 export async function readDeviceInbox(limit = 200): Promise<DeviceSms[]> {
   if (!isNativeApp()) throw new Error('خواندن صندوق گوشی فقط در برنامه اندروید ممکن است.');
   const res = await SmsSender.listInbox({ limit });
+  return res.messages ?? [];
+}
+
+/** Drains messages that the native receiver saved while the web view was closed. */
+export async function drainPendingDeviceSms(): Promise<DeviceSms[]> {
+  if (!isNativeApp()) return [];
+  const res = await SmsSender.drainPendingInbox();
   return res.messages ?? [];
 }
 

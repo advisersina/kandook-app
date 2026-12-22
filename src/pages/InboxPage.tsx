@@ -9,6 +9,7 @@ import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 import { INBOX_BUCKET_LABELS, normalizeSenderAddress, senderKey } from '../lib/inboxClassifier';
 import type { Conversation, InboxBucket, InboxMeta, SenderRule } from '../lib/types';
+import type { OptOutUndoInfo } from '../lib/optOut';
 
 const TABS = [
   { key: 'all', label: 'همه پیام‌ها' },
@@ -169,6 +170,33 @@ export default function InboxPage() {
       setSyncing(false);
     }
   };
+
+  useEffect(() => {
+    const onInboxUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ added: number; optOuts: OptOutUndoInfo[] }>).detail;
+      if (!detail) return;
+      if (detail.optOuts.length > 0) {
+        const first = detail.optOuts[0];
+        const undone = detail.optOuts;
+        notify(`پیام تازه رسید. شماره ${formatPhone(first.phone)} لغو عضویت شد.`, 'info', {
+          label: 'بازگرداندن',
+          onClick: () => {
+            let ok = true;
+            undone.forEach((item) => {
+              const outcome = undoOptOut(item);
+              if (!outcome.ok) ok = false;
+            });
+            if (ok) notify('لغو عضویت بازگردانده شد.', 'success');
+            else notify('بازگرداندن لغو عضویت کامل نشد.', 'error');
+          },
+        });
+      } else if (detail.added > 0) {
+        notify(`${detail.added.toLocaleString('fa-IR')} پیامک تازه رسید.`, 'success');
+      }
+    };
+    window.addEventListener('kandook:inbox-updated', onInboxUpdated);
+    return () => window.removeEventListener('kandook:inbox-updated', onInboxUpdated);
+  }, [notify, undoOptOut]);
 
   useEffect(() => {
     const view = searchParams.get('view');
