@@ -76,24 +76,7 @@ export function isoDaysFromNow(days: number, hour = 10, minute = 0): string {
 }
 
 /** Estimated SMS segments. Persian text is encoded as UCS-2 by carriers. */
-export function smsEstimate(text: string): {
-  chars: number;
-  segments: number;
-  encoding: 'gsm7' | 'unicode';
-  perSegment: number;
-  remaining: number;
-} {
-  const chars = Array.from(text).length;
-  const gsmRe = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\[~\]|€]*$/;
-  const encoding: 'gsm7' | 'unicode' = gsmRe.test(text) ? 'gsm7' : 'unicode';
-  const single = encoding === 'gsm7' ? 160 : 70;
-  const multi = encoding === 'gsm7' ? 153 : 67;
-  const segments = chars === 0 ? 0 : chars <= single ? 1 : Math.ceil(chars / multi);
-  const perSegment = segments <= 1 ? single : multi;
-  const used = chars % perSegment;
-  const remaining = chars === 0 ? single : segments <= 1 ? single - chars : perSegment - used;
-  return { chars, segments, encoding, perSegment, remaining };
-}
+export { smsEstimate, type SmsEstimate, type SmsEncoding } from './smsLength';
 
 export const PERSONALIZATION_TOKENS = [
   { token: '{نام}', label: 'نام', sample: 'سارا' },

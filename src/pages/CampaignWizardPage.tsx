@@ -39,6 +39,7 @@ import {
 } from '../components/ui';
 import { CampaignStatusBadge, PolicyStatusBadge } from '../components/status';
 import { TabFadeOverlay, useTabFadeSides } from '../components/ScrollFades';
+import { SmsLengthCounter, smsOverLimitMessage } from '../components/SmsCounter';
 import {
   digitsFa,
   downloadFile,
@@ -61,6 +62,7 @@ import {
   newCampaign,
 } from '../lib/campaign';
 import { formatPhone } from '../lib/format';
+import { MAX_SMS_CHARS, smsLimitInfo } from '../lib/smsLength';
 import { SCHEDULED_SEND_WARNING } from '../lib/sendQueue';
 import { clampToSendWindow, SEND_WINDOW, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { countSendsToday } from '../lib/dailyCounter';
@@ -117,6 +119,8 @@ export default function CampaignWizardPage() {
   });
   const gate = evaluatePolicy(policy, analysis.eligible.length, campaignScheduleDate(draft), usedToday);
   const estimate = smsEstimate(draft.messageText);
+  const limitInfo = smsLimitInfo(draft.messageText);
+  const overLimit = limitInfo.overLimit;
   const duration = estimateDurationMinutes(analysis.eligible.length, draft.schedule.intervalMin);
 
   if (id && !existing) {
@@ -132,6 +136,7 @@ export default function CampaignWizardPage() {
     if (target >= 2 && draft.title.trim().length < 3) return 'عنوان کمپین را کامل کنید.';
     if (target >= 3 && !draft.simId) return 'یک سیم‌کارت انتخاب کنید.';
     if (target >= 4 && draft.messageText.trim().length === 0) return 'متن پیامک را بنویسید.';
+    if (target >= 4 && overLimit) return smsOverLimitMessage();
     if (target >= 5 && analysis.totalRaw === 0) return 'حداقل یک مخاطب یا شماره اضافه کنید.';
     if (target >= 6 && analysis.eligible.length === 0) return 'هیچ مخاطب واجد شرایطی وجود ندارد.';
     if (target >= 6 && sim && draft.schedule.intervalMin < 1) return 'فاصله ارسال باید حداقل یک دقیقه باشد.';
@@ -155,6 +160,12 @@ export default function CampaignWizardPage() {
   const approve = async (confirmed: boolean) => {
     if (!confirmed) {
       setError('تأیید نهایی را فعال کنید.');
+      return;
+    }
+    if (overLimit) {
+      const message = smsOverLimitMessage();
+      setError(message);
+      notify(message, 'error');
       return;
     }
     if (!gate.allowed) {
@@ -339,7 +350,7 @@ export default function CampaignWizardPage() {
           ) : (
             <Button
               onClick={() => approve(finalChecked || Boolean(draft.approvedAt))}
-              disabled={!gate.allowed || !draft.testConfirmed || analysis.eligible.length === 0}
+              disabled={!gate.allowed || !draft.testConfirmed || analysis.eligible.length === 0 || overLimit}
               icon={<CheckCircle2 size={17} />}
               className="w-full whitespace-nowrap sm:mr-3 sm:w-auto"
             >
@@ -450,16 +461,18 @@ function StepMessage({
       <Field
         label="متن پیامک"
         required
-        hint={`${digitsFa(estimate.chars)} نویسه • تخمین ${digitsFa(estimate.segments)} بخش پیامک • ${
-          estimate.encoding === 'unicode' ? 'رمزگذاری یونیکد' : 'رمزگذاری GSM-7'
-        }`}
+        htmlFor="campaign-message"
+        hint="حداکثر ۱۰ بخش پیامک (۱۴۰۰ کاراکتر)"
       >
         <TextArea
+          id="campaign-message"
           value={draft.messageText}
           onChange={(e) => update({ messageText: e.target.value })}
           rows={6}
+          maxLength={MAX_SMS_CHARS}
           placeholder={'سلام {نام} عزیز،\n…'}
         />
+        <SmsLengthCounter text={draft.messageText} />
       </Field>
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5">

@@ -15,6 +15,7 @@ import {
   useToast,
 } from '../components/ui';
 import { MessageToolsPanel } from '../components/MessageToolsPanel';
+import { SmsLengthCounter, smsOverLimitMessage } from '../components/SmsCounter';
 import { ScheduleJobForm } from '../components/ScheduleJobForm';
 import { digitsFa, formatPhone, normalizePhone, smsEstimate } from '../lib/format';
 import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
@@ -23,6 +24,7 @@ import { buildFinalMessage, insertTextAtCursor, resolveMessageTools } from '../l
 import { canProcessPlusQueue } from '../lib/sendQueue';
 import { planOf } from '../lib/plan';
 import { estimateSmsCost } from '../lib/tariffs';
+import { MAX_SMS_CHARS, smsLimitInfo } from '../lib/smsLength';
 
 export default function ComposePage() {
   const navigate = useNavigate();
@@ -52,6 +54,8 @@ export default function ComposePage() {
   }, [contacts, query]);
 
   const estimate = smsEstimate(finalBody);
+  const limitInfo = smsLimitInfo(finalBody);
+  const overLimit = limitInfo.overLimit;
   const sim = sims.find((s) => s.id === simId) ?? null;
   const cost = sim ? estimateSmsCost(sim, estimate.encoding, estimate.segments, Boolean(settings.smsPackageActive)) : null;
 
@@ -74,6 +78,10 @@ export default function ComposePage() {
     }
     if (!body.trim()) {
       setError('متن پیام را وارد کنید.');
+      return;
+    }
+    if (overLimit) {
+      setError(smsOverLimitMessage());
       return;
     }
     if (!isNativeApp()) {
@@ -238,17 +246,19 @@ export default function ComposePage() {
               <Field
                 label="متن پیام"
                 required
-                hint={`${digitsFa(estimate.chars)} نویسه • تخمین ${digitsFa(estimate.segments)} بخش پیامک (${
-                  estimate.encoding === 'unicode' ? 'یونیکد فارسی' : 'GSM-7'
-                })`}
+                htmlFor="compose-message"
+                hint="حداکثر ۱۰ بخش پیامک (۱۴۰۰ کاراکتر)"
               >
                 <TextArea
+                  id="compose-message"
                   ref={bodyRef}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={5}
+                  maxLength={MAX_SMS_CHARS}
                   placeholder="متن پیام را بنویسید…"
                 />
+                <SmsLengthCounter text={finalBody} />
               </Field>
 
               {(body.trim() || phone.trim()) && (
@@ -285,7 +295,13 @@ export default function ComposePage() {
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => void submitNow()} loading={sending} icon={<Send size={16} />} className="flex-1 sm:flex-none">
+                <Button
+                  onClick={() => void submitNow()}
+                  loading={sending}
+                  disabled={overLimit}
+                  icon={<Send size={16} />}
+                  className="flex-1 sm:flex-none"
+                >
                   ارسال پیامک
                 </Button>
                 <Button variant="outline" onClick={() => navigate('/inbox')}>
