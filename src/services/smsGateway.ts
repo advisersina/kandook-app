@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { normalizeDeviceSims } from '../lib/simSelection';
 
 /**
  * پل بومی ارسال پیامک.
@@ -7,6 +8,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
  */
 
 export interface DeviceSim {
+  id?: string;
+  label?: string;
   slotIndex: number;
   carrierName: string;
   displayName: string;
@@ -46,11 +49,11 @@ export interface SmsSendResult {
 }
 
 interface SmsSenderPlugin {
-  getSimCards(): Promise<{ sims: DeviceSim[] }>;
+  getSimCards(): Promise<{ sims: DeviceSim[]; fallbackDefault?: boolean }>;
   sendSms(options: {
     phoneNumber: string;
     message: string;
-    subscriptionId: number;
+    subscriptionId?: number;
     attemptId?: string;
     messageId?: string;
     recipientId?: string;
@@ -140,15 +143,23 @@ export async function checkSmsPermissions(): Promise<{ sms: boolean; phone: bool
 }
 
 export async function getDeviceSims(): Promise<DeviceSim[]> {
-  if (!isNativeApp()) return [];
-  const granted = await requestSmsPermissions();
-  if (!granted) return [];
-  const res = await SmsSender.getSimCards();
-  return res.sims ?? [];
+  if (!isNativeApp()) return normalizeDeviceSims([], true);
+  try {
+    // Ask for permissions once; denial is not an error. The list falls back to «پیشفرض».
+    try {
+      await requestSmsPermissions();
+    } catch {
+      // Ignore permission errors; getSimCards returns the fallback option.
+    }
+    const res = await SmsSender.getSimCards();
+    return normalizeDeviceSims(res?.sims ?? [], Boolean(res?.fallbackDefault));
+  } catch {
+    return normalizeDeviceSims([], true);
+  }
 }
 
 export async function sendSms(
-  subscriptionId: number,
+  subscriptionId: number | null,
   phoneNumber: string,
   message: string,
   meta?: SmsSendMeta,
@@ -158,15 +169,16 @@ export async function sendSms(
   }
   const granted = await requestSmsPermissions();
   if (!granted) throw new Error('دسترسی ارسال پیامک و خواندن وضعیت تلفن داده نشده است.');
-  const res = await SmsSender.sendSms({
+  const payload: Parameters<SmsSenderPlugin['sendSms']>[0] = {
     phoneNumber,
     message,
-    subscriptionId,
     attemptId: meta?.attemptId,
     messageId: meta?.messageId,
     recipientId: meta?.recipientId,
     campaignId: meta?.campaignId,
-  });
+  };
+  if (subscriptionId != null && subscriptionId >= 0) payload.subscriptionId = subscriptionId;
+  const res = await SmsSender.sendSms(payload);
   return { submitted: Boolean(res?.submitted), partCount: res?.partCount ?? 1 };
 }
 

@@ -30,6 +30,7 @@ import {
   useToast,
 } from '../components/ui';
 import { digitsFa, downloadFile, isoNow } from '../lib/format';
+import { DEFAULT_SIM_ID, getSimOptionLabel } from '../lib/simSelection';
 import { encryptBackup, decryptBackup } from '../lib/encryptedBackup';
 import { UpdateModal } from '../components/UpdateModal';
 import { SmsPermissionGuide } from '../components/SmsPermissionGuide';
@@ -467,15 +468,18 @@ export default function SettingsPage() {
             <Field label="امضای پیش‌فرض پیام" hint="اگر امضای خودکار روشن باشد، به انتهای متن پیام اضافه می‌شود.">
               <Input value={settings.signature} onChange={(e) => updateSettings({ signature: e.target.value })} placeholder="مثلاً نام کسب‌وکار شما" />
             </Field>
-            <Field label="سیم‌کارت پیش‌فرض">
+            <Field
+              label="سیم‌کارت ارسال"
+              hint="ارسال تک‌بخشی و چندبخشی با همین سیم‌کارت انجام می‌شود. انتخاب شما ذخیره می‌شود."
+            >
               <Select
                 value={settings.defaultSimId ?? ''}
-                onChange={(e) => e.target.value && selectSim(e.target.value)}
+                onChange={(e) => selectSim(e.target.value || DEFAULT_SIM_ID)}
               >
-                {sims.length === 0 && <option value="">سیم‌کارتی شناسایی نشده است</option>}
+                {sims.length === 0 && <option value="">پیش‌فرض</option>}
                 {sims.map((s) => (
                   <option key={s.id} value={s.id}>
-                    سیم {s.slot} — {s.operator} ({s.lineType})
+                    {getSimOptionLabel(s)}
                   </option>
                 ))}
               </Select>

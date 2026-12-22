@@ -139,40 +139,96 @@ public class SmsSenderPlugin extends Plugin {
 
     @PluginMethod
     public void getSimCards(PluginCall call) {
-        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            call.reject("permission_denied_phone_state");
-            return;
-        }
         JSArray arr = new JSArray();
-        try {
-            SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
-            List<SubscriptionInfo> subs = sm != null ? sm.getActiveSubscriptionInfoList() : null;
-            if (subs != null) {
-                for (SubscriptionInfo info : subs) {
-                    JSObject o = new JSObject();
-                    o.put("slotIndex", info.getSimSlotIndex());
-                    CharSequence carrier = info.getCarrierName();
-                    o.put("carrierName", carrier != null ? carrier.toString() : "");
-                    CharSequence display = info.getDisplayName();
-                    o.put("displayName", display != null ? display.toString() : "");
-                    o.put("subscriptionId", info.getSubscriptionId());
-                    String number = "";
-                    try {
-                        number = info.getNumber() != null ? info.getNumber() : "";
-                    } catch (SecurityException ignored) {
-                        // READ_PHONE_NUMBERS may be denied; the slot still works as a sending handle.
+        boolean fallbackDefault = false;
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            // No permission: the web layer shows only the «پیشفرض» option and no error.
+            fallbackDefault = true;
+        } else {
+            try {
+                SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                List<SubscriptionInfo> subs = sm != null ? sm.getActiveSubscriptionInfoList() : null;
+                if (subs != null) {
+                    for (SubscriptionInfo info : subs) {
+                        JSObject o = new JSObject();
+                        int subId = info.getSubscriptionId();
+                        o.put("id", "sim_" + subId);
+                        o.put("slotIndex", info.getSimSlotIndex());
+                        CharSequence carrier = info.getCarrierName();
+                        String carrierName = carrier != null ? carrier.toString() : "";
+                        o.put("carrierName", carrierName);
+                        CharSequence display = info.getDisplayName();
+                        String displayName = display != null ? display.toString() : "";
+                        o.put("displayName", displayName);
+                        String label = !displayName.isEmpty() ? displayName : (!carrierName.isEmpty() ? carrierName : "سیم " + (info.getSimSlotIndex() + 1));
+                        o.put("label", label);
+                        o.put("subscriptionId", subId);
+                        String number = "";
+                        try {
+                            number = info.getNumber() != null ? info.getNumber() : "";
+                        } catch (SecurityException ignored) {
+                            // READ_PHONE_NUMBERS may be denied; the slot still works as a sending handle.
+                        }
+                        o.put("number", number);
+                        arr.put(o);
                     }
-                    o.put("number", number);
-                    arr.put(o);
                 }
+                if (arr.length() == 0) fallbackDefault = true;
+            } catch (Exception e) {
+                fallbackDefault = true;
+                arr = new JSArray();
             }
-        } catch (Exception e) {
-            call.reject("read_sims_failed: " + e.getMessage());
-            return;
         }
         JSObject ret = new JSObject();
         ret.put("sims", arr);
+        ret.put("fallbackDefault", fallbackDefault);
         call.resolve(ret);
+    }
+
+    private static boolean containsSubscription(List<SubscriptionInfo> subs, int subId) {
+        if (subs == null) return false;
+        for (SubscriptionInfo info : subs) {
+            if (info.getSubscriptionId() == subId) return true;
+        }
+        return false;
+    }
+
+    /** Returns the requested active subscription ID, or the default SMS subscription, or INVALID (-1). */
+    private int resolveSubscriptionId(Integer requested) {
+        SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+        List<SubscriptionInfo> subs = null;
+        if (sm != null) {
+            try {
+                subs = sm.getActiveSubscriptionInfoList();
+            } catch (SecurityException ignored) {
+                // Without READ_PHONE_STATE the active list is unavailable; trust a non-negative handle.
+            }
+        }
+        if (requested != null && requested >= 0) {
+            if (subs == null || containsSubscription(subs, requested)) return requested;
+        }
+        int defaultId = SubscriptionManager.getDefaultSmsSubscriptionId();
+        if (defaultId >= 0 && (subs == null || containsSubscription(subs, defaultId))) return defaultId;
+        return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    }
+
+    private SmsManager smsManagerFor(int subscriptionId) {
+        if (subscriptionId < 0) return SmsManager.getDefault();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SmsManager base = getContext().getSystemService(SmsManager.class);
+            if (base != null) {
+                try {
+                    return base.createForSubscriptionId(subscriptionId);
+                } catch (Exception ignored) {
+                    // Fall through to the default manager.
+                }
+            }
+            return SmsManager.getDefault();
+        }
+        // Android 8 to 11 (API 26-30): the static per-subscription factory works since API 22.
+        @SuppressWarnings("deprecation")
+        SmsManager manager = SmsManager.getSmsManagerForSubscriptionId(subscriptionId);
+        return manager != null ? manager : SmsManager.getDefault();
     }
 
     private PendingIntent makePendingIntent(String action, PluginCall call, int subscriptionId, int requestCode, int partIndex, int totalParts) {
@@ -198,8 +254,8 @@ public class SmsSenderPlugin extends Plugin {
     public void sendSms(PluginCall call) {
         String phoneNumber = call.getString("phoneNumber");
         String message = call.getString("message");
-        Integer subscriptionId = call.getInt("subscriptionId");
-        if (phoneNumber == null || phoneNumber.trim().isEmpty() || message == null || message.isEmpty() || subscriptionId == null) {
+        Integer requestedSubscriptionId = call.getInt("subscriptionId");
+        if (phoneNumber == null || phoneNumber.trim().isEmpty() || message == null || message.isEmpty()) {
             call.reject("missing_params");
             return;
         }
@@ -208,20 +264,9 @@ public class SmsSenderPlugin extends Plugin {
             return;
         }
         try {
-            SmsManager smsManager;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                smsManager = SmsManager.getSmsManagerForSubscriptionId(subscriptionId);
-            } else {
-                // Before Android 12 there is no public subscription-specific SmsManager.
-                // Never silently fall back to another SIM: allow only the system default subscription.
-                SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
-                int defaultSubId = sm != null ? SubscriptionManager.getDefaultSmsSubscriptionId() : -1;
-                if (defaultSubId != subscriptionId) {
-                    call.reject("subscription_requires_android_12");
-                    return;
-                }
-                smsManager = SmsManager.getDefault();
-            }
+            // Missing or invalid subscription ID falls back to the default SMS SIM.
+            int subscriptionId = resolveSubscriptionId(requestedSubscriptionId);
+            SmsManager smsManager = smsManagerFor(subscriptionId);
             if (smsManager == null) {
                 call.reject("sms_manager_unavailable");
                 return;

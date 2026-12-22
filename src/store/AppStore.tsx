@@ -85,6 +85,12 @@ import { migrateConversations, migrateSenderRules } from '../lib/inboxMigration'
 import { mergeRestoredSettings, normalizeContact, validateBackup } from '../lib/backup';
 import { createWriteQueue } from '../lib/writeQueue';
 import {
+  DEFAULT_SIM_ID,
+  DEFAULT_SIM_LABEL,
+  DEFAULT_SIM_SUBSCRIPTION_ID,
+  resolveSendSim,
+} from '../lib/simSelection';
+import {
   isSettingsSyncMessage,
   mergeSettingsPatch,
   SETTINGS_SYNC_CHANNEL,
@@ -273,16 +279,39 @@ function normalizeSim(sim: Sim): Sim {
 }
 
 function deviceSimToSim(device: DeviceSim, existing: Sim[]): Sim {
+  if (device.subscriptionId === DEFAULT_SIM_SUBSCRIPTION_ID || device.id === DEFAULT_SIM_ID) {
+    const previous = existing.find((s) => s.id === DEFAULT_SIM_ID);
+    return {
+      id: DEFAULT_SIM_ID,
+      slot: 0,
+      operator: previous?.operator ?? 'همراه اول',
+      lineType: previous?.lineType ?? 'دائمی',
+      label: DEFAULT_SIM_LABEL,
+      connection: 'active',
+      selected: previous?.selected ?? false,
+      lastStatus: 'سیم‌کارت پیش‌فرض گوشی',
+      lastStatusAt: isoNow(),
+      campaignId: previous?.campaignId ?? null,
+      check: {
+        level: 'device',
+        detectedAt: isoNow(),
+        deviceId: null,
+        subscriptionId: DEFAULT_SIM_SUBSCRIPTION_ID,
+      },
+      simulated: false,
+      dailyQuotaParts: previous?.dailyQuotaParts ?? null,
+    };
+  }
   const previous =
     existing.find((s) => s.check.subscriptionId === device.subscriptionId) ??
     existing.find((s) => s.slot === device.slotIndex + 1);
   const operator = operatorFromCarrier(device.carrierName);
   return {
-    id: previous?.id ?? `sim_${device.subscriptionId}`,
+    id: previous?.id ?? device.id ?? `sim_${device.subscriptionId}`,
     slot: device.slotIndex + 1,
     operator: operator === 'سایر' ? (previous?.operator ?? 'همراه اول') : operator,
     lineType: previous?.lineType ?? 'دائمی',
-    label: device.displayName || device.carrierName || `سیم ${device.slotIndex + 1}`,
+    label: device.label || device.displayName || device.carrierName || `سیم ${device.slotIndex + 1}`,
     connection: 'active',
     selected: previous?.selected ?? false,
     lastStatus: 'شناسایی شد از دستگاه',
@@ -366,13 +395,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (args: { simId: string | null; phone: string; body: string; attemptId?: string; messageId?: string }): Promise<SendResult> => {
       const run = async (): Promise<SendResult> => {
         const current = stateRef.current;
-        const sim = current.sims.find((x) => x.id === args.simId) ?? current.sims.find((x) => x.selected) ?? null;
-        const subId = sim?.check.subscriptionId;
-        if (!sim || subId == null) {
-          return { ok: false, error: 'سیم‌کارت انتخاب‌شده شناسایی نشده است. از صفحه سیم‌کارت‌ها دستگاه را به‌روز کنید.' };
-        }
+        const resolved = resolveSendSim({
+          sims: current.sims,
+          requestedSimId: args.simId,
+          defaultSimId: current.settings.defaultSimId,
+        });
         try {
-          await sendSms(subId, args.phone, args.body, { attemptId: args.attemptId, messageId: args.messageId });
+          await sendSms(resolved.subscriptionId, args.phone, args.body, {
+            attemptId: args.attemptId,
+            messageId: args.messageId,
+          });
           return { ok: true };
         } catch (e) {
           return { ok: false, error: e instanceof Error ? e.message : 'ارسال پیامک ناموفق بود.' };
@@ -2349,21 +2381,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncSims: async () => {
         try {
           const devices = await getDeviceSims();
-          if (devices.length === 0) {
-            return { ok: false, count: 0, error: 'سیم‌کارتی پیدا نشد یا دسترسی داده نشد.' };
-          }
           const next = devices.map((d) => deviceSimToSim(d, stateRef.current.sims));
-          const anySelected = next.some((x) => x.selected);
-          const normalized = next.map((x) => ({ ...x, selected: anySelected ? x.selected : x.id === next[0].id }));
+          const preferredId =
+            next.find((x) => x.id === stateRef.current.settings.defaultSimId)?.id ??
+            next.find((x) => x.selected)?.id ??
+            next[0]?.id;
+          const normalized = next.map((x) => ({ ...x, selected: x.id === preferredId }));
           setState((prev) => ({
             ...prev,
             sims: normalized,
             settings: {
               ...prev.settings,
-              defaultSimId: normalized.find((x) => x.selected)?.id ?? prev.settings.defaultSimId,
+              defaultSimId: preferredId ?? prev.settings.defaultSimId,
             },
           }));
           normalized.forEach((x) => void dbPut('sims', x));
+          if (preferredId && preferredId !== stateRef.current.settings.defaultSimId) {
+            void writeSettingsPatch({ defaultSimId: preferredId }).catch(() => undefined);
+          }
           return { ok: true, count: normalized.length };
         } catch (e) {
           return { ok: false, count: 0, error: e instanceof Error ? e.message : 'خواندن سیم‌کارت‌ها ناموفق بود.' };
