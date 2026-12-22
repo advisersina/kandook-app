@@ -123,7 +123,11 @@ export default function CampaignsPage() {
                                 {digitsFa(c.stats.sent + c.stats.failed)} / {digitsFa(c.stats.eligible)}
                               </span>
                             </div>
-                            <Progress value={campaignProgress(c)} tone="campaigns" />
+                            <Progress
+                              value={campaignProgress(c)}
+                              tone="campaigns"
+                              label={`پیشرفت ارسال کمپین «${c.title}»`}
+                            />
                           </div>
                         )}
 

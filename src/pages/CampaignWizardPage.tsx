@@ -38,6 +38,7 @@ import {
   useToast,
 } from '../components/ui';
 import { CampaignStatusBadge, PolicyStatusBadge } from '../components/status';
+import { TabFadeOverlay, useTabFadeSides } from '../components/ScrollFades';
 import {
   digitsFa,
   downloadFile,
@@ -78,6 +79,7 @@ export default function CampaignWizardPage() {
   const [finalChecked, setFinalChecked] = useState(false);
   const lastSaved = useRef('');
   const stepStripRef = useRef<HTMLDivElement>(null);
+  const stepFadeSides = useTabFadeSides(stepStripRef, [draft.step, id]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -224,8 +226,9 @@ export default function CampaignWizardPage() {
       </div>
 
       {/* stepper */}
-      <div ref={stepStripRef} className="mt-4 overflow-x-auto no-scrollbar">
-        <div className="flex w-max items-center gap-1 px-[calc(50%_-_3.1rem)]">
+      <div className="relative mt-4">
+        <div ref={stepStripRef} className="overflow-x-auto no-scrollbar">
+          <div className="flex w-max items-center gap-1 px-[calc(50%_-_3.1rem)]">
           {CAMPAIGN_STEPS.map((label, i) => {
             const n = i + 1;
             const done = n < step;
@@ -245,10 +248,12 @@ export default function CampaignWizardPage() {
               </button>
             );
           })}
+          </div>
         </div>
+        <TabFadeOverlay sides={stepFadeSides} />
       </div>
       <div className="mt-2.5">
-        <Progress value={(step / 8) * 100} tone="campaigns" />
+        <Progress value={(step / 8) * 100} tone="campaigns" label="پیشرفت ساخت کمپین" />
       </div>
 
       <Card className="relative mt-4 overflow-hidden border-campaigns/20 p-4 sm:p-5">

@@ -76,7 +76,10 @@ export default function PrivacyPage() {
           <span className="ltr font-medium">{digitsFa(granted)} / {digitsFa(contacts.length)}</span>
         </div>
         <div className="mt-2">
-          <Progress value={contacts.length ? (Math.round((granted / contacts.length) * 100)) : 0} />
+          <Progress
+            value={contacts.length ? (Math.round((granted / contacts.length) * 100)) : 0}
+            label="درصد مخاطبان دارای رضایت و بدون لغو عضویت"
+          />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[14px] text-muted sm:grid-cols-4">
           <span className="rounded-[12px] bg-tools-soft/60 px-2 py-2">گیرندگان صف<br /><strong className="ltr text-ink">{digitsFa(campaignRecipients.length)}</strong></span>

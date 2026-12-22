@@ -180,7 +180,11 @@ export default function ReportsPage() {
                       </div>
                     </div>
                     <div className="mt-2.5">
-                      <Progress value={row.percent} tone={row.percent >= 90 ? 'warning' : 'reports'} />
+                      <Progress
+                        value={row.percent}
+                        tone={row.percent >= 90 ? 'warning' : 'reports'}
+                        label={`سهم مصرف‌شده روزانه سیم‌کارت ${digitsFa(row.sim.slot)} — ${row.sim.operator}`}
+                      />
                     </div>
                     <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-center text-[12px] sm:grid-cols-4">
                       <span className="min-w-0 break-words rounded-[12px] bg-reports-soft/60 px-1 py-1.5 text-muted">باقی‌مانده<br /><strong className="ltr text-ink">{digitsFa(row.remaining)}</strong></span>

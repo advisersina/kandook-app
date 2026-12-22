@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, X } from 'lucide-react';
 import { JALALI_MONTHS, dateToJalaali } from '../lib/jalali';
 import { captureFocus, getFocusableElements, hideBackgroundElements, wrapFocusTarget } from '../lib/focusTrap';
+import { progressAria } from '../lib/progress';
+import { TabFadeOverlay, useTabFadeSides } from './ScrollFades';
 import { TONE_STYLE, type SectionTone } from './tones';
 
 /* ---------------------------------- Buttons --------------------------------- */
@@ -429,10 +431,13 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function Progress({
   value,
   tone = 'forest',
+  label = 'میزان پیشرفت',
 }: {
   value: number;
+  label?: string;
   tone?: 'forest' | 'success' | 'warning' | 'campaigns' | 'reports' | 'gold' | 'tools';
 }) {
+  const aria = progressAria(value, label);
   const bg =
     tone === 'warning'
       ? 'bg-warning'
@@ -448,8 +453,8 @@ export function Progress({
                 ? 'bg-tools'
                 : 'bg-evergreen';
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={value}>
-      <div className={`h-full rounded-full ${bg} transition-all duration-500`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+    <div className="h-2 w-full overflow-hidden rounded-full bg-line" {...aria}>
+      <div className={`h-full rounded-full ${bg} transition-all duration-500`} style={{ width: `${aria['aria-valuenow']}%` }} />
     </div>
   );
 }
@@ -821,6 +826,7 @@ export function SegmentedTabs({
   centerActive?: boolean;
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
+  const fadeSides = useTabFadeSides(stripRef, [value, tabs.length, scrollable, centerActive]);
 
   useEffect(() => {
     if (!centerActive || !stripRef.current) return;
@@ -829,11 +835,12 @@ export function SegmentedTabs({
   }, [centerActive, value]);
 
   return (
-    <div
-      ref={stripRef}
-      className={`no-scrollbar ${scrollable ? 'overflow-x-auto pb-1' : ''} ${centerActive ? 'snap-x snap-mandatory' : ''}`}
-      role="tablist"
-    >
+    <div className="relative">
+      <div
+        ref={stripRef}
+        className={`no-scrollbar ${scrollable ? 'overflow-x-auto pb-1' : ''} ${centerActive ? 'snap-x snap-mandatory' : ''}`}
+        role="tablist"
+      >
       <div className={`flex gap-1.5 ${centerActive ? 'w-max px-[calc(50%_-_3.1rem)]' : ''}`}>
         {tabs.map((t) => {
           const active = t.key === value;
@@ -855,9 +862,11 @@ export function SegmentedTabs({
                 </span>
               )}
             </button>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
+      <TabFadeOverlay sides={scrollable ? fadeSides : { showLeft: false, showRight: false }} />
     </div>
   );
 }

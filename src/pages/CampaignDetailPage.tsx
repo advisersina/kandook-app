@@ -233,7 +233,11 @@ export default function CampaignDetailPage() {
               <span>پیشرفت صف ماندگار</span>
               <span className="ltr">{digitsFa(progress)}%</span>
             </div>
-            <Progress value={progress} tone={campaign.status === 'completed' ? 'success' : 'campaigns'} />
+            <Progress
+              value={progress}
+              tone={campaign.status === 'completed' ? 'success' : 'campaigns'}
+              label={`پیشرفت ارسال کمپین «${campaign.title}»`}
+            />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-1.5 text-center sm:grid-cols-4">
             {[
