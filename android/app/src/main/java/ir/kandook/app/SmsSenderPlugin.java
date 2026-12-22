@@ -8,7 +8,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+import android.provider.Telephony;
 import android.telephony.SmsManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -30,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @CapacitorPlugin(
     name = "SmsSender",
     permissions = {
-        @Permission(strings = {Manifest.permission.SEND_SMS}, alias = "sms"),
+        @Permission(strings = {Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS}, alias = "sms"),
         @Permission(strings = {Manifest.permission.READ_PHONE_STATE}, alias = "phone")
     }
 )
@@ -248,6 +252,82 @@ public class SmsSenderPlugin extends Plugin {
             intent,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
+    }
+
+    private boolean isDefaultSmsAppInternal() {
+        try {
+            String defaultPackage = Telephony.Sms.getDefaultSmsPackage(getContext());
+            return getContext().getPackageName().equals(defaultPackage);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @PluginMethod
+    public void isDefaultSmsApp(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("isDefault", isDefaultSmsAppInternal());
+        ret.put("packageName", getContext().getPackageName());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openDefaultSmsSettings(PluginCall call) {
+        Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
+        intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, getContext().getPackageName());
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(intent);
+        } catch (Exception firstError) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                fallback.setData(Uri.parse("package:" + getContext().getPackageName()));
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(fallback);
+            } catch (Exception secondError) {
+                call.reject("open_default_sms_settings_failed: " + secondError.getMessage());
+                return;
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void listInbox(PluginCall call) {
+        if (!isDefaultSmsAppInternal()) {
+            call.reject("not_default_sms_app");
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            call.reject("permission_denied_read_sms");
+            return;
+        }
+        int requested = call.getInt("limit", 200);
+        int limit = Math.max(1, Math.min(requested, 500));
+        JSArray arr = new JSArray();
+        Cursor cursor = null;
+        try {
+            cursor = getContext().getContentResolver().query(
+                Uri.parse("content://sms/inbox"),
+                new String[]{"_id", "address", "body", "date"},
+                null, null, "date DESC");
+            while (cursor != null && cursor.moveToNext() && arr.length() < limit) {
+                JSObject o = new JSObject();
+                o.put("deviceId", cursor.getString(0) != null ? cursor.getString(0) : "");
+                o.put("phoneNumber", cursor.getString(1) != null ? cursor.getString(1) : "");
+                o.put("body", cursor.getString(2) != null ? cursor.getString(2) : "");
+                o.put("date", cursor.getLong(3));
+                arr.put(o);
+            }
+        } catch (Exception e) {
+            call.reject("read_inbox_failed: " + e.getMessage());
+            return;
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        JSObject ret = new JSObject();
+        ret.put("messages", arr);
+        call.resolve(ret);
     }
 
     @PluginMethod

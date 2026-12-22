@@ -2,9 +2,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { normalizeDeviceSims } from '../lib/simSelection';
 
 /**
- * پل بومی ارسال پیامک.
+ * پل بومی ارسال و خواندن پیامک.
  * ارسال با SmsManager و اشتراک انتخاب‌شده انجام می‌شود.
- * مجوز READ_SMS درخواست نمی‌شود؛ Google Play Protect اپ‌های نصب مستقیم با این مجوز را مسدود می‌کند.
+ * خواندن صندوق ورودی فقط وقتی انجام می‌شود که یارمک اپ پیش‌فرض پیامک باشد و مجوز READ_SMS داده شده باشد.
  */
 
 export interface DeviceSim {
@@ -18,6 +18,7 @@ export interface DeviceSim {
 }
 
 export interface DeviceSms {
+  deviceId?: string;
   phoneNumber: string;
   body: string;
   date: number;
@@ -59,6 +60,9 @@ interface SmsSenderPlugin {
     recipientId?: string;
     campaignId?: string;
   }): Promise<{ submitted: boolean; partCount?: number }>;
+  isDefaultSmsApp(): Promise<{ isDefault: boolean; packageName?: string }>;
+  openDefaultSmsSettings(): Promise<void>;
+  listInbox(options: { limit: number }): Promise<{ messages: DeviceSms[] }>;
   requestPermissions(): Promise<{ sms?: string; phone?: string }>;
   checkPermissions(): Promise<{ sms?: string; phone?: string }>;
   addListener(
@@ -156,6 +160,27 @@ export async function getDeviceSims(): Promise<DeviceSim[]> {
   } catch {
     return normalizeDeviceSims([], true);
   }
+}
+
+export async function isDefaultSmsApp(): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const res = await SmsSender.isDefaultSmsApp();
+    return Boolean(res?.isDefault);
+  } catch {
+    return false;
+  }
+}
+
+export async function openDefaultSmsSettings(): Promise<void> {
+  if (!isNativeApp()) throw new Error('این کار فقط در برنامه اندروید ممکن است.');
+  await SmsSender.openDefaultSmsSettings();
+}
+
+export async function readDeviceInbox(limit = 200): Promise<DeviceSms[]> {
+  if (!isNativeApp()) throw new Error('خواندن صندوق گوشی فقط در برنامه اندروید ممکن است.');
+  const res = await SmsSender.listInbox({ limit });
+  return res.messages ?? [];
 }
 
 export async function sendSms(

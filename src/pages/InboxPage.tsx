@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Building2, Inbox, Megaphone, MessageSquarePlus, Plus, Search, Settings2, SlidersHorizontal, Star, Undo2 } from 'lucide-react';
+import { Archive, Building2, Inbox, Megaphone, MessageSquarePlus, Plus, RefreshCw, Search, Settings2, SlidersHorizontal, Star, Undo2 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
-import { Badge, BottomSheet, Button, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
+import { Badge, BottomSheet, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, SearchInput, SegmentedTabs, Select, TextArea, useToast } from '../components/ui';
+import { checkSmsPermissions, isDefaultSmsApp, isNativeApp, openDefaultSmsSettings, readDeviceInbox, requestSmsPermissions } from '../services/smsGateway';
+import { filterNewInboxMessages, mapDeviceInboxMessages } from '../lib/deviceInbox';
 import { MessageStatusBadge, bucketTone } from '../components/status';
 import { formatPhone, relativeTime } from '../lib/format';
 import { INBOX_BUCKET_LABELS, normalizeSenderAddress, senderKey } from '../lib/inboxClassifier';
@@ -84,6 +86,89 @@ export default function InboxPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [undoMove, setUndoMove] = useState<{ items: UndoMoveItem[] } | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [defaultSms, setDefaultSms] = useState<boolean | null>(null);
+  const [defaultBusy, setDefaultBusy] = useState(false);
+  const native = isNativeApp();
+
+  useEffect(() => {
+    if (!native) {
+      setDefaultSms(false);
+      return;
+    }
+    let active = true;
+    const refreshDefaultSms = async () => {
+      const value = await isDefaultSmsApp();
+      if (active) setDefaultSms(value);
+    };
+    void refreshDefaultSms();
+    window.addEventListener('focus', refreshDefaultSms);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshDefaultSms);
+    };
+  }, [native]);
+
+  const makeDefaultSmsApp = async () => {
+    if (!native) {
+      notify('این کار فقط در برنامه اندروید ممکن است.', 'info');
+      return;
+    }
+    setDefaultBusy(true);
+    try {
+      const permission = await checkSmsPermissions();
+      if (!permission.sms) {
+        const granted = await requestSmsPermissions();
+        if (!granted) {
+          notify('اجازه خواندن پیامک داده نشد. برای خواندن صندوق، مجوز پیامک را روشن کنید.', 'error');
+          return;
+        }
+      }
+      await openDefaultSmsSettings();
+      notify('یارمک را در صفحه پیش‌فرض پیامک انتخاب کنید و به برنامه برگردید.', 'info');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'باز کردن تنظیمات پیش‌فرض پیامک ناموفق بود.', 'error');
+    } finally {
+      setDefaultBusy(false);
+    }
+  };
+
+  const syncInbox = async () => {
+    if (!native) {
+      notify('خواندن صندوق گوشی فقط در برنامه اندروید ممکن است.', 'info');
+      return;
+    }
+    setSyncing(true);
+    try {
+      const isDefault = await isDefaultSmsApp();
+      setDefaultSms(isDefault);
+      if (!isDefault) {
+        notify('برای خواندن صندوق، ابتدا یارمک را اپ پیش‌فرض پیامک کنید.', 'info');
+        return;
+      }
+      const permission = await checkSmsPermissions();
+      if (!permission.sms) {
+        const granted = await requestSmsPermissions();
+        if (!granted) {
+          notify('اجازه خواندن پیامک داده نشد.', 'error');
+          return;
+        }
+      }
+      const raw = await readDeviceInbox(200);
+      const fresh = filterNewInboxMessages(mapDeviceInboxMessages(raw), conversations);
+      const result = importIncoming(fresh);
+      notify(
+        result.added > 0
+          ? `${result.added.toLocaleString('fa-IR')} پیامک از گوشی اضافه شد.`
+          : 'پیامک جدیدی پیدا نشد.',
+        result.added > 0 ? 'success' : 'info',
+      );
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'خواندن پیامک‌های گوشی ناموفق بود.', 'error');
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   useEffect(() => {
     const view = searchParams.get('view');
@@ -291,7 +376,30 @@ export default function InboxPage() {
         }
       />
 
+      {native && defaultSms === false && (
+        <div className="mb-3">
+          <Callout tone="warning" title="یارمک هنوز اپ پیش‌فرض پیامک نیست">
+            برای خواندن صندوق ورودی گوشی، یارمک باید اپ پیش‌فرض پیامک باشد. با زدن دکمه، صفحه تنظیمات پیش‌فرض پیامک باز می‌شود؛ یارمک را انتخاب کنید و به برنامه برگردید. اگر مجوز خواندن پیامک داده نشده باشد، اول از شما پرسیده می‌شود.
+            <div className="mt-2">
+              <Button size="sm" onClick={() => void makeDefaultSmsApp()} loading={defaultBusy}>
+                پیش‌فرض کردن برنامه
+              </Button>
+            </div>
+          </Callout>
+        </div>
+      )}
+
       <div className="mb-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<RefreshCw size={15} />}
+          loading={syncing}
+          onClick={() => void syncInbox()}
+          className="grow whitespace-nowrap"
+        >
+          پیامک‌های گوشی
+        </Button>
         <Button size="sm" variant="outline" icon={<Plus size={15} />} onClick={openAddMessage} className="grow whitespace-nowrap">
           افزودن پیام
         </Button>
