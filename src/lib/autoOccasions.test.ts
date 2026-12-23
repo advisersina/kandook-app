@@ -125,7 +125,7 @@ describe('automatic occasion sending', () => {
     expect(autoOccasionRows(plan, [sent], NOW)).toHaveLength(0);
   });
 
-  it('skips contacts without consent, unsubscribed contacts and outside the send window', () => {
+  it('skips contacts without consent and unsubscribed contacts, and allows personal occasions at night', () => {
     for (const patch of [
       { consent: 'pending' as const },
       { consent: 'denied' as const },
@@ -138,8 +138,8 @@ describe('automatic occasion sending', () => {
 
     const lateNight = new Date(2026, 11, 17, 22, 0, 0);
     const plan = planFor({ now: lateNight });
-    expect(plan.rows[0].status).toBe('waiting');
-    expect(autoOccasionRows(plan, [], lateNight)).toHaveLength(0);
+    expect(plan.rows[0].status).toBe('ready');
+    expect(autoOccasionRows(plan, [], lateNight)).toHaveLength(1);
   });
 
   it('does not let opted-out rows use daily capacity for automatic sending', () => {

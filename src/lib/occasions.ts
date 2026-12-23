@@ -10,7 +10,6 @@ import type {
 } from './types';
 import { countSendsToday } from './dailyCounter';
 import { formatJalali, renderTemplate } from './format';
-import { isWithinSendWindow } from './operatorRules';
 import {
   addDaysKey,
   dateToJalaali,
@@ -129,7 +128,6 @@ export function buildOccasionPlan(args: {
   const days = args.days ?? 14;
   const today = dayKey(now);
   const currentJy = dateToJalaali(now).jy;
-  const inWindow = isWithinSendWindow(now);
   const cap = policy?.dailyLimit ?? null;
 
   const contactById = new Map(contacts.map((c) => [c.id, c]));
@@ -218,8 +216,6 @@ export function buildOccasionPlan(args: {
 
     if (!policy || cap === null)
       return rowOf(c, key, lateDays, 'blocked', 'قاعده اپراتور برای این خط ثبت نشده است.', contact, code);
-    if (isToday && !inWindow)
-      return rowOf(c, key, lateDays, 'waiting', 'بیرون از بازه مجاز ۰۸:۰۰ تا ۲۰:۰۰.', contact, code);
     if (capacity <= 0)
       return rowOf(
         c,

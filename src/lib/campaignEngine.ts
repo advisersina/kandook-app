@@ -462,7 +462,7 @@ export function canSubmitNow(args: {
 }): { ok: boolean; reason: string } {
   const { campaign, recipient, contacts, suppressions } = args;
   const now = args.now ?? new Date();
-  if (!isWithinSendWindow(now)) return { ok: false, reason: 'outside_window' };
+  if (!isWithinSendWindow(now, 'campaign')) return { ok: false, reason: 'outside_window' };
   if (!recipient.phoneNormalized) return { ok: false, reason: 'شماره مقصد معتبر نیست.' };
   if (recipient.eligibility !== 'VALID') return { ok: false, reason: 'این مخاطب برای ارسال واجد شرایط نیست.' };
   const suppressed = suppressions.some(

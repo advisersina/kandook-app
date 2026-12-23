@@ -29,6 +29,8 @@ export interface ScheduleJobFormProps {
   initialPhone?: string;
   initialText?: string;
   initialSimId?: string;
+  /** Campaign schedules stay inside the operator window; personal sends can use any time. */
+  kind?: 'campaign' | 'personal';
   onCreated?: () => void;
 }
 
@@ -36,6 +38,7 @@ export function ScheduleJobForm({
   initialPhone = '',
   initialText = '',
   initialSimId,
+  kind = 'personal',
   onCreated,
 }: ScheduleJobFormProps) {
   const { contacts, sims, settings, suppression, createSendSchedule } = useApp();
@@ -94,6 +97,8 @@ export function ScheduleJobForm({
     ? estimateSmsCost(sim, estimate.encoding, estimate.segments, Boolean(settings.smsPackageActive))
     : null;
 
+  const isCampaign = kind === 'campaign';
+
   let problem = '';
   if (!canUsePlus) problem = 'اشتراک پلاس فعال نیست؛ زمان‌بندی جدید ثبت نمی‌شود.';
   else if (!normalized) problem = 'شماره موبایل معتبر نیست. قالب درست: 09xxxxxxxxx';
@@ -102,7 +107,7 @@ export function ScheduleJobForm({
   else if (eligibility && !eligibility.ok) problem = eligibility.reason;
   else if (!quota.ok) problem = quota.reason;
   else if (due.getTime() <= Date.now()) problem = 'زمان انتخاب‌شده گذشته است؛ یک زمان آینده انتخاب کنید.';
-  else if (!isWithinSendWindow(due)) problem = `ارسال فقط بین ساعت ${SEND_WINDOW_LABEL} به وقت تهران مجاز است.`;
+  else if (isCampaign && !isWithinSendWindow(due, 'campaign')) problem = `ارسال فقط بین ساعت ${SEND_WINDOW_LABEL} به وقت تهران مجاز است.`;
   else if (recurrence !== 'once' && hasEndDate && endDay < tehranDayKey(due)) {
     problem = 'تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.';
   }
@@ -207,12 +212,12 @@ export function ScheduleJobForm({
         <JalaliDateFields label="تاریخ شروع (به وقت تهران)" value={startDate} onChange={setStartDate} years={years} />
         <Field
           label="ساعت شروع (به وقت تهران)"
-          hint={`فقط ${SEND_WINDOW_LABEL} • منطقه زمانی: ${TEHRAN_TIME_ZONE}`}
+          hint={isCampaign ? `فقط ${SEND_WINDOW_LABEL} • منطقه زمانی: ${TEHRAN_TIME_ZONE}` : `منطقه زمانی: ${TEHRAN_TIME_ZONE}`}
         >
           <Input
             type="time"
-            min={`${String(SEND_WINDOW.startHour).padStart(2, '0')}:00`}
-            max={`${String(SEND_WINDOW.endHour - 1).padStart(2, '0')}:59`}
+            min={isCampaign ? `${String(SEND_WINDOW.startHour).padStart(2, '0')}:00` : undefined}
+            max={isCampaign ? `${String(SEND_WINDOW.endHour - 1).padStart(2, '0')}:59` : undefined}
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
             className="ltr text-left"
@@ -220,7 +225,10 @@ export function ScheduleJobForm({
         </Field>
       </div>
       <p className="flex items-center gap-1.5 rounded-[12px] border border-line-soft bg-warm/50 px-3 py-2 text-[12px] leading-5 text-muted">
-        <CalendarClock size={13} className="shrink-0" /> پنجره ارسال به وقت تهران است ({SEND_WINDOW_LABEL}). ساعت فعلی تهران:{' '}
+        <CalendarClock size={13} className="shrink-0" />{' '}
+        {isCampaign
+          ? `پنجره ارسال به وقت تهران است (${SEND_WINDOW_LABEL}). ساعت فعلی تهران:`
+          : 'ساعت‌ها به وقت تهران است. ساعت فعلی تهران:'}{' '}
         {formatTehranClock(now)}
       </p>
 

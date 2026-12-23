@@ -18,7 +18,6 @@ import { MessageToolsPanel } from '../components/MessageToolsPanel';
 import { SmsLengthCounter, smsOverLimitMessage } from '../components/SmsCounter';
 import { ScheduleJobForm } from '../components/ScheduleJobForm';
 import { digitsFa, formatPhone, normalizePhone, smsEstimate } from '../lib/format';
-import { isWithinSendWindow, SEND_WINDOW_LABEL } from '../lib/operatorRules';
 import { isNativeApp } from '../services/smsGateway';
 import { buildFinalMessage, insertTextAtCursor, resolveMessageTools } from '../lib/messageTools';
 import { canProcessPlusQueue } from '../lib/sendQueue';
@@ -86,10 +85,6 @@ export default function ComposePage() {
     }
     if (!isNativeApp()) {
       setError('ارسال واقعی پیامک فقط در برنامه اندروید ممکن است. در مرورگر می‌توانید مخاطب و متن را آماده کنید.');
-      return;
-    }
-    if (!isWithinSendWindow(new Date())) {
-      setError(`ارسال پیام فقط از ساعت ${SEND_WINDOW_LABEL} مجاز است.`);
       return;
     }
     setError('');

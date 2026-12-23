@@ -136,7 +136,7 @@ export default function CampaignDetailPage() {
       notify('ارسال واقعی فقط در برنامه اندروید ممکن است. در مرورگر می‌توانید کمپین را آماده و زمان‌بندی کنید.', 'error');
       return;
     }
-    if (!isWithinSendWindow(new Date())) {
+    if (!isWithinSendWindow(new Date(), 'campaign')) {
       notify(`ارسال فقط از ساعت ${SEND_WINDOW_LABEL} مجاز است.`, 'error');
       return;
     }

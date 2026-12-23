@@ -255,7 +255,7 @@ export function evaluatePolicy(policy: PolicyRule | null, eligibleCount: number,
       detail: `سقف روزانه این خط ${policy.dailyLimit.toLocaleString('fa-IR')} پیامک است؛ ${used.toLocaleString('fa-IR')} پیامک امروز استفاده شده و ${eligibleCount.toLocaleString('fa-IR')} مخاطب جدید انتخاب شده است.`,
     };
   }
-  if (startAt && !isWithinSendWindow(startAt)) {
+  if (startAt && !isWithinSendWindow(startAt, 'campaign')) {
     return {
       allowed: false,
       status: 'outside_window',

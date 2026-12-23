@@ -55,6 +55,16 @@ describe('campaign', () => {
     expect(gate.allowed).toBe(true);
   });
 
+  it('evaluatePolicy keeps campaigns inside 08:00-20:00 Tehran', () => {
+    const p = findPolicy(sim)!;
+    const tehran = (time: string) => new Date(`2026-12-21T${time}+03:30`);
+    expect(evaluatePolicy(p, 10, tehran('23:00'), 0).status).toBe('outside_window');
+    expect(evaluatePolicy(p, 10, tehran('03:00'), 0).status).toBe('outside_window');
+    expect(evaluatePolicy(p, 10, tehran('08:00'), 0).allowed).toBe(true);
+    expect(evaluatePolicy(p, 10, tehran('19:59'), 0).allowed).toBe(true);
+    expect(evaluatePolicy(p, 10, tehran('20:00'), 0).status).toBe('outside_window');
+  });
+
   it('buildAudience marks duplicates', () => {
     const campaign: Campaign = {
       id: 'cmp',

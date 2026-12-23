@@ -54,12 +54,25 @@ describe('Tehran send window', () => {
     expect(tehranMinutesOfDay(new Date('2026-12-21T20:30:00.000Z'))).toBe(0);
   });
 
-  it('rejects sending outside the window at any hour', () => {
+  it('rejects campaign sending outside the window at any hour', () => {
     for (let hour = 0; hour < 24; hour += 1) {
       const date = tehran(`2026-12-21T${String(hour).padStart(2, '0')}:30`);
       const expected = hour >= SEND_WINDOW.startHour && hour < SEND_WINDOW.endHour;
-      expect(isWithinSendWindow(date)).toBe(expected);
+      expect(isWithinSendWindow(date, 'campaign')).toBe(expected);
     }
+  });
+
+  it('allows personal sending at 23:00 and 03:00 while campaigns stay restricted', () => {
+    for (const time of ['23:00', '03:00']) {
+      const date = tehran(`2026-12-21T${time}`);
+      expect(isWithinSendWindow(date, 'personal')).toBe(true);
+      expect(isWithinSendWindow(date, 'campaign')).toBe(false);
+    }
+    expect(isWithinSendWindow(tehran('2026-12-21T08:00'), 'personal')).toBe(true);
+    expect(isWithinSendWindow(tehran('2026-12-21T20:00'), 'personal')).toBe(true);
+    expect(isWithinSendWindow(tehran('2026-12-21T08:00'), 'campaign')).toBe(true);
+    expect(isWithinSendWindow(tehran('2026-12-21T19:59'), 'campaign')).toBe(true);
+    expect(isWithinSendWindow(tehran('2026-12-21T20:00'), 'campaign')).toBe(false);
   });
 });
 

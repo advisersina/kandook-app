@@ -661,7 +661,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (!isWithinSendWindow(now)) return;
+      if (!isWithinSendWindow(now, 'campaign')) return;
 
       // Start scheduled campaigns when their time arrives.
       const due = snap.campaigns.filter(
@@ -1204,7 +1204,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const now = new Date();
       if (!snap.settings.autoOccasionEnabled) return;
       if (!canProcessPlusQueue(snap.settings, now)) return;
-      if (!isWithinSendWindow(now)) return;
       const sim = snap.sims.find((s) => s.selected) ?? snap.sims[0] ?? null;
       if (!sim || sim.check.subscriptionId == null) return;
       const policy = findPolicy(sim);

@@ -53,8 +53,14 @@ export function sendWindowBounds(): { start: number; end: number } {
   return { start: SEND_WINDOW.startHour * 60, end: SEND_WINDOW.endHour * 60 };
 }
 
-/** True when the instant is inside the allowed window in Tehran time, regardless of device time zone. */
-export function isWithinSendWindow(date: Date): boolean {
+export type SendWindowKind = 'campaign' | 'personal';
+
+/**
+ * True when the instant is inside the allowed window in Tehran time, regardless of device time zone.
+ * The 08:00–20:00 window applies only to campaigns; personal sends are allowed at any hour.
+ */
+export function isWithinSendWindow(date: Date, kind: SendWindowKind = 'campaign'): boolean {
+  if (kind === 'personal') return true;
   const minutes = tehranMinutesOfDay(date);
   const { start, end } = sendWindowBounds();
   return minutes >= start && minutes < end;
