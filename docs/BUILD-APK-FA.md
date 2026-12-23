@@ -1,6 +1,6 @@
 # ساخت و نصب APK یارمک (اندروید)
 
-نسخه فعلی: `2.0.0-beta.4` — `versionCode` ۹ — `applicationId` همچنان `ir.kandook.app`.
+نسخه فعلی: `2.0.0-beta.5` — `versionCode` ۱۰ — `applicationId` همچنان `ir.kandook.app`.
 `versionCode` باید از نسخه نصب‌شده روی گوشی بزرگ‌تر باشد تا به‌روزرسانی مستقیم ممکن بماند.
 `targetSdkVersion` برابر ۳۶ (اندروید ۱۶) و `compileSdkVersion` برابر ۳۷ است.
 
@@ -49,7 +49,7 @@ workflow با نام **Build Android APK** همین مراحل را اجرا م�
 `kandook-release-apk` ساخته می‌شود. برای ساخت GitHub Release یکی از این دو کار را انجام دهید:
 
 - در تب Actions، workflow **Build Android APK** را از شاخه `main` با دکمه **Run workflow** اجرا کنید.
-- یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.4` و سپس `git push origin v2.0.0-beta.4`).
+- یا تگ نسخه را push کنید (مثلاً `git tag v2.0.0-beta.5` و سپس `git push origin v2.0.0-beta.5`).
 
 فقط اجرای دستی از شاخه `main` یا push تگ `v*` در GitHub Release منتشر می‌شود. تگ باید دقیقاً برابر
 `v<version>` با مقدار `version` در `package.json` باشد. workflow پیش از انتشار، بسته و نسخه داخل APK را هم
